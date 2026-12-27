@@ -50,6 +50,8 @@ public final class Audit {
         Shape sh = at.createTransformedShape(v.getVisualBounds().createIntersection(v.getLogicalBounds()));
         Rectangle2D w = v.getVisualBounds(); w.setRect(w.getX() + x, w.getY() + y, w.getWidth(), w.getHeight());
         Txt t = new Txt(); t.s = s; t.size = (float) (p.size * (onScreen ? at.getScaleY() : 1)); t.b = at.createTransformedShape(w).getBounds2D();
+        Shape cut = c.g.getClip();
+        if (cut != null && !at.createTransformedShape(cut).contains(t.b)) return;   // a list's row on its way out at an edge
         if (t.size < MIN - 0.01) found.add("small " + t.size + ": " + s);
         // what's behind, just left of and above the text
         int px = (int) t.b.getX() - 3, py = (int) t.b.getCenterY();

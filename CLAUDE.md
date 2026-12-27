@@ -235,7 +235,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   the bars, cards see-through (`glassy`), on-screen "Back" buttons left out (`wayBack`, which the bar's back and the car's Back use: a new page or sheet needs a "Back"/"Done"/"Cancel" `button`
   or its own `wayBack`). ccNC's font is wider: `squeeze`. The Charging, Energy and Plan pages have layouts of their own there (`roomy`: `chargingCcnc`, `energyCcnc`, `planCcnc`; Nick, 2026-12-26): in the screen's own
   pixels (`native720`), 28 px text, lists on the wallpaper, tiles only for what's tapped, the wallpaper less dimmed. A change to any of them goes in both versions. Sheets are drawn at full size there.
-  The other pages (Settings, History, places, detail pages) are the plain ones at 85 %, with small text drawn larger there (`least`, `grown`: 24 px on the screen or more), so a change to their layout
+  Settings there is as ccNC's own Setup (Nick, 2026-12-26; `settingsCcnc`, from its `Page.java`): the sections' names on the left with a bar at the open one, one scrolling list on the wallpaper (`beginList`/`endList`; rows `item`, `check`,
+  `tick`, `segments`, `spin`, `heading`, `note`), the explanation beside it (`guide`); a row's choices open as a list of their own (`menuSub`, `remotePage`; named in the bar by `crumbs`). The actions are shared with the plain sections
+  (`switchChanges`, `askRate`, `flip`, ...): a new setting goes in both, with one action. Scrolling: `scroll`/`fling`; a drag never taps. Preview `24-list-*` shows every list to its end.
+  Panels there have no box (`flat`: a thin line between two side by side), tabs are filled (`chip`), rows end in a line. Sheets keep their panel.
+  The other pages (History, places, detail pages) are the plain ones at 85 %, with small text drawn larger there (`least`, `grown`: 24 px on the screen or more), so a change to their layout
   is made once; where that needs more room, `least > 0` moves or shortens things. Preview `24-*`, and `KW_LOOK=nebula,day tools/preview/run.sh` draws every screen in those themes with the same checks: run it after any UI change.
   Tests: `CoreTest.handover`/`skin`/`shared`, `SmartSim.elsewhere`. Not yet on a car.
 - Detail pages (a drive, a trip, a charge; owner, 2026-12-25: the Energy page's look): glass cards, one big number (`hero`), a verdict in a pill under it (`badge`), a gauge or strip, slim rows

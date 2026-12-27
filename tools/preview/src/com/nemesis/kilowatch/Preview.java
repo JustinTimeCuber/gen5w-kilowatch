@@ -715,6 +715,30 @@ public final class Preview {
             v.restyle();
             shot(v, dir, "24-" + id + "-" + name);
         }
+        if (name.equals("settings")) {   // the lists: every one of them to its end, and a finger on one
+            CcncLook.Theme t = CcncLook.builtIn("nebula", 0); t.picture = sky(false); CcncLook.use(t); v.restyle();
+            int[][] all = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 2, 0, 1 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 1, 0 }, { 4, 2, 0 }, { 4, 3, 0 }, { 5, 0, 0 }, { 6, 0, 0 } };
+            for (int[] a : all) {
+                v.page = 3; v.section = a[0]; v.remotePage = a[1]; v.menuSub = a[2];
+                draw(v);
+                for (int k = 0; k < 9; k++) {
+                    shot(v, dir, "24-list-" + a[0] + a[1] + a[2] + "-" + k);
+                    if (v.listY >= v.listMax) break;
+                    v.listY += 420;
+                }
+            }
+            v.section = 6; v.remotePage = v.menuSub = 0; draw(v); v.listY = 0; draw(v);
+            boolean open = v.supportOpen, news = v.newsDue;
+            v.onTouchEvent(new MotionEvent(900, 240, MotionEvent.ACTION_DOWN));
+            for (int y = 230; y >= 100; y -= 10) v.onTouchEvent(new MotionEvent(900, y, MotionEvent.ACTION_MOVE));
+            v.onTouchEvent(new MotionEvent(900, 100, MotionEvent.ACTION_UP));
+            say("ccNC settings: a drag scrolls and taps nothing", v.listY == 140 && v.supportOpen == open && v.newsDue == news && v.page == 3);
+            v.section = 2; draw(v);
+            say("ccNC settings: another section starts at the top", v.listY == 0);
+            press(v, 900, 120); say("ccNC settings: a row opens its choices", v.menuSub == 1 && v.page == 3);
+            draw(v); v.back(); say("ccNC settings: back closes them", v.menuSub == 0 && v.page == 3);
+            v.section = 0;
+        }
         if (name.equals("charging")) {   // the bottom row works: its tabs, and back out again
             press(v, 959, 670); say("ccNC look: a tab in the bottom row", v.page == 1);
             final DashView w = v;
