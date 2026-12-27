@@ -1771,7 +1771,7 @@ final class DashView extends View {
     /** label, big number, unit, two lines, two rows (label, value) */
     private String[] status(Snapshot s) {
         Sessions.Session cur = Monitor.sessions == null ? null : Monitor.sessions.current();
-        String added = cur == null ? Format.DASH : Format.num(cur.kwh, 1) + " kWh";
+        String added = cur == null ? Format.DASH : Format.num(Math.max(cur.kwh, cur.shown), 1) + " kWh";
         if (cur != null && !Float.isNaN(cur.range0) && !Float.isNaN(cur.range1) && cur.range1 > cur.range0)
             added += " · +" + Format.dist(s, cur.range1 - cur.range0) + " " + Format.unit(s);   // range added
         switch (s.state) {

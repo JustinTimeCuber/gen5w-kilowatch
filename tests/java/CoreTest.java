@@ -865,6 +865,40 @@ public class CoreTest {
     }
 
     /** how it was driven (core/Style), and energy recovered */
+    /** the energy added on screen: grows with every reading, stays within a step of the level's, and leaves the log alone */
+    static void added() {
+        java.util.Random q = new java.util.Random(5);
+        boolean near = true, up = true, soon = true, log = true, held = true;
+        for (int n = 0; n < 300; n++) {
+            float kw = 1.3f + q.nextFloat() * 9.7f, loss = 1.02f + q.nextFloat() * 0.3f, was = 0;   // the loss isn't what it expects
+            double real = 20 + q.nextFloat() * 40, cap = 77.4;
+            long t = at(2, 18, 0), t0 = t;
+            Mem m = new Mem(); Sessions g = new Sessions(m);
+            for (int i = 0; i < 1500; i++) {
+                boolean stop = i > 600 && i < 660;   // stopped for five minutes
+                Snapshot s = new Snapshot();
+                s.time = t; s.plugged = true; s.capacityKwh = (float) cap; s.odoKm = 1000;
+                s.state = stop ? Snapshot.State.STOPPED : Snapshot.State.AC; s.powerKw = stop ? 0 : kw;
+                s.soc = (float) (Math.floor(real * 2) / 2);
+                g.update(s);
+                Sessions.Session o = g.current();
+                near &= o.shown >= o.kwh - 0.001f && o.shown <= o.kwh + 0.388f;
+                up &= o.shown >= was - 0.001f;
+                if (stop) held &= i == 601 || o.shown == was;
+                if (t - t0 == 60000) soon &= Math.abs(o.shown - kw / 1.15f / 60) < 0.02f || o.kwh > 0;
+                log &= Math.abs(o.kwh - (o.soc1 - o.soc0) / 100 * cap) < 0.001 && !o.csv().contains("shown");
+                was = o.shown;
+                if (!stop) real += kw / loss * 5 / 3600 / cap * 100;
+                t += 5000;
+            }
+        }
+        check(near, "added: within one step of the level's figure");
+        check(up, "added: never goes back");
+        check(soon, "added: counts from the first minute");
+        check(held, "added: stands still while stopped");
+        check(log, "added: the logged energy is still the level's");
+    }
+
     static void readyBy() {
         java.util.TimeZone tz = java.util.TimeZone.getTimeZone("America/New_York");
         long now = at(3, 20, 7);
@@ -1886,6 +1920,7 @@ public class CoreTest {
         energyNow();
         drives();
         style();
+        added();
         readyBy();
         backup();
         limitUnits();

@@ -52,7 +52,7 @@ public final class StatusJson {
         float o = s.odoKm;
         num(b, "odometer", Float.isNaN(o) ? o : s.miles ? o / 1.609344f : o);   // in range_unit
         num(b, "outside_temp_c", s.outsideC);
-        num(b, "session_kwh", open == null ? Float.NaN : open.kwh);
+        num(b, "session_kwh", open == null ? Float.NaN : Math.max(open.kwh, open.shown));
         num(b, "battery_temp_c", s.battTempC == Integer.MIN_VALUE ? Float.NaN : s.battTempC);
         if (s.condActive >= 0) bool(b, "conditioning", s.condActive == 1);
         else b.append("\"conditioning\":null,");
