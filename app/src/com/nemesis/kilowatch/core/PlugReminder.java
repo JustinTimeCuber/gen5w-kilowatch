@@ -14,7 +14,7 @@ public final class PlugReminder {
     /** the pop-up's text, or null when there's nothing to remind */
     public static String message(String place, boolean anywhereElse, float soc, boolean plugged, int below) {
         if (anywhereElse || plugged || Float.isNaN(soc) || below <= 0 || soc >= below) return null;
-        return "At " + place + " with " + Math.round(soc) + "% (below " + below + "%): plug in?";
+        return "At " + place + " with " + Level.whole(soc) + "% (below " + below + "%): plug in?";
     }
 
     /** a level the owner typed, kept to 10-100 %; anything else gives the default */

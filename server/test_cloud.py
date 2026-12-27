@@ -126,6 +126,7 @@ class SelfHosted(unittest.TestCase):
         b.post("/car/%d/stop" % car, {"csrf": b.csrf()})
         self.assertIn("waiting for the car", b.get("/"))
         st, r = api(base, "/api/car/status", {"state": "ac", "battery": 63.5}, tok)
+        self.assertIn(">63%<", b.get("/"), "63.5 reads 63, as in the car")
         self.assertEqual([c["kind"] for c in r["commands"]], ["stop"])
         self.assertEqual(api(base, "/api/car/status", {"state": "ac"}, tok)[1]["commands"], [], "sent once")
         api(base, "/api/car/ack", {"id": r["commands"][0]["id"], "ok": True, "message": "Limit lowered to 60%"}, tok)
@@ -196,6 +197,21 @@ class SelfHosted(unittest.TestCase):
         b.post("/link", {"csrf": b.csrf()})
         tok = api(base, "/api/link", {"code": k.q1("SELECT code FROM links")["code"], "name": "New"})[1]["token"]
         self.assertEqual(len(json.loads(raw("/api/car/backups", token=tok)[1])["backups"]), 1)
+        # drives deleted after linking again: also out of the backups from before, which keep the rest
+        old = io.BytesIO()
+        with zipfile.ZipFile(old, "w") as f:
+            for name in ("info.txt", "sessions.csv", "drives.csv"):
+                f.writestr(name, name + " text")
+        k.q("UPDATE backups SET data=?", old.getvalue())
+        k.q("INSERT INTO backups (account, car, name, created, data) VALUES (1, 0, 'x', 5, ?)", b"damaged")
+        k.q("INSERT INTO backups (account, car, name, created, data) VALUES (77, 0, 'other', 5, ?)", old.getvalue())
+        self.assertEqual(api(base, "/api/car/forget-drives", {}, tok)[0], 200)
+        left = json.loads(raw("/api/car/backups", token=tok)[1])["backups"]
+        self.assertEqual(len(left), 1)
+        with zipfile.ZipFile(io.BytesIO(raw("/api/car/backup/%d" % left[0]["id"], token=tok)[1])) as f:
+            self.assertEqual({x: f.read(x) for x in f.namelist()}, {"info.txt": b"info.txt text", "sessions.csv": b"sessions.csv text"})
+        self.assertEqual(bytes(k.q1("SELECT data FROM backups WHERE account=77")["data"]), old.getvalue(), "another account's stay as they are")
+        k.q("DELETE FROM backups WHERE account=77")
         b.post("/backups/delete", {"csrf": b.csrf()})
         self.assertNotIn("Delete all backups", b.get("/"))
         # someone else's token

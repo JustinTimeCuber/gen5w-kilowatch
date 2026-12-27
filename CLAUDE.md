@@ -7,21 +7,24 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 
 ## Rules
 
-- Only the reviewed setters in `Signals.SETTERS` (`setTargetSOC`, `setOBCCurrent`,
+- Only the reviewed setters in `Signals.SETTERS` (`setTargetSOC`, `setVCMSCurrent` (owner's OK 2026-12-26, in place of `setOBCCurrent`, which his car ignored),
   `setEconomicChargeTime`, `setDepartTimeNClimateSet`, `setBatteryConditioning`, and for the
   Precondition button only `setBattCondRouteDis`, `setBattCondRemainTime`, `setBattCondEvStation`,
   and for the charge port button only the body control service's `requestChargeLockDoor(false)` (open)
   in Park, and `requestChargeLockDoor(true)` (close) in Park, unplugged, with the door reading open (`ChargePort`, 2026-12-21); reviews in `notes/vehicle-commands.md`),
+  since 2026-12-26 `requestImmediatelyCharging` (AC stop, its release, and start: `core/ChargeSwitch`'s three requests only, through `ChargeNow`), and `setV2XDischrgLimSocVal` (20-80 % in tens) and `setUtilModeSet(2)` (on only; READY and Park; two taps), both from Plan > V2L and Utility Mode only, never by a routine, a place or remotely (`core/CarPower`);
   only through `CarWriter`, only while "Let Kilowatch change charge settings" is on (default on
   since 2026-12-18, owner's call; an owner can switch it off), each sent on the owner's tap (or
-  the owner's own automations: places on arrival, full charges, Smart charging), logged (`commands.log`) and read back. A new setter (V2L limit, `setVCMSCurrent`,
+  the owner's own automations: places on arrival, full charges, Smart charging), logged (`commands.log`) and read back. A new setter (
   `setChgStopSta`, DC power, route conditioning, ...) needs its own review first; the notes
   say what is known about each (from the car's own EV app, `HKMC_TAppEV3`). With HMG-API, commands go through `hmgapid vehicle-do`
   once HMG-API offers them.
 - Remote viewing shows the status behind a PIN, never on the CarPlay hotspot (192.168.0.1).
   Its one action is stop/resume a charge (owner's call, 2026-12-07): POST `/api/stop` and
   `/api/resume`, logged in, with our `X-Kilowatch` header and same origin, only with its own
-  switch (`remoteStop`) and "allow changes" both on (off by default). It stops by lowering
+  switch (`remoteStop`) and "allow changes" both on (off by default). AC is stopped with the car's
+  own remote request and started again by Resume (`CarWriter.cancel`/`restart`, 0.2.0; limits untouched; the request must always be released: `cancelSent`,
+  `releaseLeft`); DC, or a car that doesn't take it, by lowering
   the limit in use with the reviewed `setTargetSOC` (`core/Stop`), not `setChgStopSta(1)`
   (offered by the car only while `VCMS_CHGSTOP_STA` is 1, not yet seen). Home Assistant (MQTT) only publishes. Both off by default.
 - Kilowatch server (`server/`, owner's call 2026-12-07): self-hosted (Docker, free). The paid
@@ -39,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.1.3 released 2026-12-24; the next is 0.2.0: drive log privacy, regular trips, backups, the new detail pages, driving style, ccNC, the EV6 and Ioniq 6 pictures, the V2L limit and Utility Mode. Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.1.3 released 2026-12-24; the next is 0.2.0: drive log privacy, regular trips, backups, the new detail pages, driving style, ccNC, the EV6 and Ioniq 6 pictures, the V2L limit and Utility Mode, the AC stop and Resume. Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -169,6 +172,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   size doesn't spoil it). Not measured (a short charge, or one while the head unit was off): the middle of the last eight, else 1.15 (two owners'
   charges in our logs: 84 and 87 % reached the battery; Ioniq5_CAN's 95 % is the converter alone). DC, and "away" faster than 12 kW: nothing added.
   Sessions from before 0.1.2 keep their cost.
+- Battery level as a whole percent: `core/Level` (Jacob, 2026-12-27: 64 % here, 63 in the car). The car sends half percents and its screens and ccNC drop the half; never `Math.round` a level (the phone page and the server too). Logs, the status JSON and Home Assistant keep the half.
+- Energy added while charging (`core/Added`, `Session.shown`; Nick, 2026-12-26): the level's half percents are some 4 min apart at 7 kW, so between them the power (AC less the usual losses) is added up,
+  kept within the level's figure and one step above it. Only shown (dash, phone page, server, Home Assistant): the log and cost use `kwh`. Test: `CoreTest.added`.
 - Energy page (`DashView.energy`, page 4, second on the rail; owner's call, 2026-12-24: its own page, not on the Charging page): the battery with a
   ribbon to each of the four, as thick as its share (regen runs back in green), this drive's totals with mi/kWh next to the usual (`Sessions.recent`, last 300 mi), a trend line per reading on its own scale, and the last 10 minutes net, with average and peak (quarter-minute averages by the clock, `Power.points`, so a short burst reads lower; counted back from now at first, which redrew the past every few seconds, seen on a car 2026-12-24). Look after a reference the owner sent (2026-12-24): darker glass cards (`glass`), a teal-to-lime line (`GLOW`), a fine grid, a gauge with a marker
   (`core/Power`, in memory). Colours (`USE`) checked for colour blindness with their names beside. Paths are made once per reading, not per frame.
@@ -200,7 +206,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   "Kilowatch backup - private", not the logs' one, as it has the places' positions; the server's copy never has them (`withoutSpots`; on restoring, a place keeps the spot the car has under that
   name). Restoring merges by start time (`merge`: the car's own line wins, overlapping charges are left out), on the main thread; settings only if chosen; it isn't an arrival (`here`). None before the odometer
   is right (`odoKm`). Server: about daily when `sum` changed (`cloudBackup`, on by default once linked), 14 newest and one a month; drives in batches (`cloudDrivesUpTo`); "Delete drives" deletes them and
-  the backups there (`cloudForget`). Home Assistant can't hold one (publish only). Tests: `CoreTest.backup`, `tests/test_backup.sh` (the app's own code against a real server).
+  the backups there (`cloudForget`), and takes them out of the ones from before the car was linked again (`forget_in_old_backups`). At most one try an hour until a backup went (`backupNext`). Home Assistant can't hold one (publish only). Tests: `CoreTest.backup`, `tests/test_backup.sh` (the app's own code against a real server).
 - The same readings for the phone page, the server and Home Assistant (owner, 2026-12-25): `StatusJson.Extra`, filled by `Remote.extra` (drives and trips cached, `drives`). A new feature with something to show
   goes there, in `Mqtt.SENSORS`, the server's `STATUS_KEYS` and page, `Pages`, and docs/home-assistant.md.
 - Support (owner, 2026-12-25): Settings > Help and privacy, a card with codes for ko-fi.com/zpoon and github.com/sponsors/zpoon. Only there, on the owner's tap: no reminders.
@@ -228,11 +234,14 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   On the Charging page the car, battery bar and glow keep Kilowatch's own state colours in every theme (`unthemed`; Nick, 2026-12-26); the theme's accent is for the tabs and controls.
   An accent picked over the theme's own isn't used for now (`CcncLook.CUSTOM_ACCENT`). Little text on that page: say only what the title and numbers don't.
   The look (`CcncLook`; Jacob's request and Nick's, 2026-12-25; on by default, only with ccNC Home installed): full screen between ccNC's bars (`CcncBar`, drawn in screen pixels, under a sheet's shade;
-  `CcncMedia` is now playing, memory only), its wallpaper, font and icons read on the unit from the installed ccNC Home, never copied here. `DashView.framed`: no rail, the page scaled to fit between
+  `CcncMedia` is now playing, memory only), its wallpaper, font and icons read on the unit from the installed ccNC Home, never copied here. The full-screen flag is only ever set, in `onCreate`: Hyundai's window code leaves no room for the car's top bar once an app has touched it, clearing included (beta.262 on Nick's car, 2026-12-26: the top 95 px hidden on every page), so another look reopens the activity (`MainActivity.frame`; confirmed on his car, beta.268, 2026-12-27). `DashView.framed`: no rail, the page scaled to fit between
   the bars, cards see-through (`glassy`), on-screen "Back" buttons left out (`wayBack`, which the bar's back and the car's Back use: a new page or sheet needs a "Back"/"Done"/"Cancel" `button`
   or its own `wayBack`). ccNC's font is wider: `squeeze`. The Charging, Energy and Plan pages have layouts of their own there (`roomy`: `chargingCcnc`, `energyCcnc`, `planCcnc`; Nick, 2026-12-26): in the screen's own
-  pixels (`native720`), 28 px text, lists on the wallpaper, tiles only for what's tapped, the wallpaper less dimmed. A change to any of them goes in both versions. Sheets are drawn at full size there.
-  The other pages (Settings, History, places, detail pages) are the plain ones at 85 %, with small text drawn larger there (`least`, `grown`: 24 px on the screen or more), so a change to their layout
+  pixels (`native720`), 28 px text, lists on the wallpaper, tiles only for what's tapped, the wallpaper less dimmed. Both looks share them (see Keep it clean). Sheets are drawn at full size there.
+  Settings there is as ccNC's own Setup (Nick, 2026-12-26; `settingsCcnc`, from its `Page.java`): the sections' names on the left with a bar at the open one, one scrolling list on the wallpaper (`beginList`/`endList`; rows `item`, `check`,
+  `tick`, `segments`, `spin`, `heading`, `note`), the explanation beside it (`guide`); a row's choices open as a list of their own (`menuSub`, `remotePage`; named in the bar by `crumbs`). Scrolling: `scroll`/`fling`; a drag never taps. Preview `24-list-*` shows every list to its end.
+  Panels there have no box (`flat`: a thin line between two side by side), tabs are filled (`chip`), rows end in a line. Sheets keep their panel.
+  The other pages (History, places, detail pages) are the plain ones at 85 %, with small text drawn larger there (`least`, `grown`: 24 px on the screen or more), so a change to their layout
   is made once; where that needs more room, `least > 0` moves or shortens things. Preview `24-*`, and `KW_LOOK=nebula,day tools/preview/run.sh` draws every screen in those themes with the same checks: run it after any UI change.
   Tests: `CoreTest.handover`/`skin`/`shared`, `SmartSim.elsewhere`. Not yet on a car.
 - Detail pages (a drive, a trip, a charge; owner, 2026-12-25: the Energy page's look): glass cards, one big number (`hero`), a verdict in a pill under it (`badge`), a gauge or strip, slim rows
@@ -248,6 +257,16 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   plugged in above 90 % (`careHigh`: 80/85/90, the chip on the chart; worked out again from the logs) and the average level while plugged in, from `trips.csv` and the
   sessions in between (waiting at the plug-in level, charging as a steady rise, then resting at
   the unplug level). Only from when trips.csv started; time unplugged isn't seen.
+- Keep it clean (Nick, 2026-12-26: a pass over every screen without ccNC). Charging, Energy, Plan and Settings have one layout for both looks (`charging`, `energy`, `plan`, `settings`), made for the space
+  between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; a charge has one large bar across the screen in both looks, `chargeBar`, flat and simple (Nick: no cells, gloss or glow): from where it started to now to the limit, the % and the range added taking turns in it,
+  whose handle can be dragged (`dragLimit`: steps of 1 %, 80 % always marked on the bar, never to or under the level now; the panel on the right follows, `limitPanel`; letting go only asks, "Set to 90%" sends the limit in use once,
+  `setLimit`; unanswered for 15 s, another page or the charge over: as it was). While a stop or a resume is under way (`CarWriter.doing`, until read back, about 15 s) the button is off and says so, there, on Plan and on the phone page: a tap then was lost (Nick's car, 2026-12-26; the fix confirmed there 2026-12-27). In the same place (`livePanel`, `ask`): tapped on the kW, the AC speed (`setVCMSCurrent`, sent on the choice; not on DC);
+  tapped on Time left, "Ready by" (`core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a
+  row starts with `back`). No boxes on a page, only on what's tapped (`tile`, `button`) and on sheets; panels are parted by a thin line (`flat`), rows end in one (`hair`). The accent only for what's on or picked,
+  never for a sentence. A line of explanation only where the title doesn't say it; no hint that something can be tapped. Not too bare either (Nick, the same day): in Kilowatch's own look the Charging page keeps the
+  limit by the bar, the range at it, what's in the battery, when the last session was and a line under the button; ccNC's stays shorter. While charging, both looks show the charge's power so
+  far under the kW (`powerSoFar`: the log's 30 s samples, read again every 30 s and thinned to 120 points, and the reading on screen; made once a reading, not per frame). Older notes below that name `secSmart`, `switchRow`, rows of the plain look
+  or `*Ccnc` methods mean these.
 - Simpler screens (owner's call, 2026-12-21; nothing removed): say each thing once, show a part's
   choices only while it's on, and open the rest from a one-line summary (`openRow`). The places editor
   shows limits, current and spot, with off-peak hours, departures (`placeSheet` 1/2) and cost
@@ -290,7 +309,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - Pixel mode (an easter egg, owner's pick, 2026-12-24; not in What's new, the README or release notes): seven quick taps on the rail's bolt, parked only, turn it on
   or off (`boltTapped`, kept in `pixelMode`). `drawPixels` draws the same screens without text on a bitmap a fifth the size (`BLOCK`), blows it up with hard edges
   (`canvas.scale`, then the bitmap at 0,0 with filtering off: a scaled destination is smoothed on 4.4), then puts the recorded texts on top in VT323 (`word`; OFL),
-  never wider than the plain font. Icons too small to survive are drawn by hand (`SPRITE`). Out of Park the plain look is drawn. Touch targets are the same. The preview's
+  never wider than the plain font. Icons too small to survive are drawn by hand (`SPRITE`). So are thin lines (`thin`, `hair`: one block, on the grid) and the "usual" marks (`usualAt`): use those, not a one-pixel `drawRect`. Out of Park the plain look is drawn. Touch targets are the same. The preview's
   `18*` shots; the audit's text size check doesn't apply there. Not yet on a car.
 - Pixel racer (an easter egg, owner's pick, 2026-12-24; not in What's new, the README or release notes): in pixel mode, a tap on the car on the Charging page. Four lanes, a finger on
   one steers there (`steer`, on finger-down and while sliding); cones cost battery, electrons give some back, the run ends when it's empty. The battery is 50-100, 2 per kWh of the
@@ -396,7 +415,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `CHARGE_STATE` and the inlet types don't change). DC and V2L run on guesses (the owner has
   no DC charger nearby and doesn't use V2L); parked with climate still needed.
 - Setters on the car: `setTargetSOC` works, also while AC charging (2026-12-08: read back
-  80/80, then the owner's 80 -> 100 % mid-charge took). Still open: whether 1 % limits stick, the read-back of the current, the
+  80/80, then the owner's 80 -> 100 % mid-charge took). `setVCMSCurrent` works mid-charge (2026-12-26, beta.267: 60 % took 6.6 to 3.9 kW, as the car's EV app does); `setOBCCurrent` did nothing. Uneven limits (87 %) stick (2026-12-27). Still open: the
   10-minute minute fields, and what the off-peak mode (`CR_EV_ChgCtrMode`) values mean (kept as
   read until then). The climate temperature is decoded (2-36, see Smart charging), not yet seen on a car.
 - On the car: does the head unit's Android 4.4 reach a self-hosted server (HTTP on the LAN,
@@ -427,6 +446,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   Unit and whether an app may call the service: TO CHECK on AC at home (Help's "Charging
   readings" line). The battery's own current and voltage may be in its diagnosis answers (the DC log stick). Range added (range now
   minus at plug-in, `Session.range0/range1`, in memory only) is shown with the energy added.
+- Lifetime AC/DC charge counts (a user's question, 2026-12-26): in the battery controller, `22 01 11`; no stock service has them and the car doesn't ask for them. Review in `notes/charge-counts.md`, the wider picture and next steps in `notes/diagnostic-reads-carryover.md`; asking ourselves isn't approved.
 - Planned (owner, 2026-12-23; first meant for 0.1.3, which became a crash fix): stop and resume a charge from Home Assistant, `notes/home-assistant-stop.md`.
 - HMG-API side: named readings for charging (power, time left, limits, inlet, V2L) in
   HMG-API core, then reviewed commands; the mod reads the EV service directly until then.

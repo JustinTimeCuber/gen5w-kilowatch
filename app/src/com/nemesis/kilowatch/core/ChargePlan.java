@@ -21,7 +21,7 @@ public final class ChargePlan {
     static final int DEP_HOUR = 0, DEP_MIN = 1, DEP_DAYS = 2, DEP_ON = 9;
     static final int[] PRECOND = { 20, 24 }, TEMP = { 21, 25 }, TEMP_UNIT = { 22, 26 }, DEFROST = { 23, 27 };
 
-    public static final String[] CURRENT = { "Maximum", "Reduced", "Minimum" };
+    public static final String[] CURRENT = { "100%", "90%", "60%" };   // as the car's EV settings say it (Ioniq 5 US 260903); 60 %: 6.6 -> 3.9 kW there
     public static final String[] DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 
     /**

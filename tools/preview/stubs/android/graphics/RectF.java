@@ -8,5 +8,6 @@ public class RectF {
     public float width() { return right - left; }
     public float height() { return bottom - top; }
     public void offset(float dx, float dy) { left += dx; right += dx; top += dy; bottom += dy; }
+    public void inset(float dx, float dy) { left += dx; right -= dx; top += dy; bottom -= dy; }
     public boolean contains(float x, float y) { return x >= left && x < right && y >= top && y < bottom; }
 }

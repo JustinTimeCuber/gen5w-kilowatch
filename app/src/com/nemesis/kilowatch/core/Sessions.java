@@ -32,6 +32,7 @@ public final class Sessions {
         public float wallFull = Float.NaN; // AC: kWh from the wall for 0 to 100 % at this session's measured rate (Wall); NaN: not measured
         public float freeKwh;          // of touKwh, in hours that are free
         public boolean touMixed;       // touKwh went in at more than one rate; touRate is then the average
+        public float shown;            // while open: kwh with the power added up since the level's last step (Added), for the screen; never logged
         float touCost;                 // while open: what touKwh cost, before the losses
         float battCost;                // the cost of kwh alone, before the losses
         TimeOfUse tou;                 // while open: the place's hours, for pricing as it charges
@@ -114,6 +115,7 @@ public final class Sessions {
      */
     public static final long PAUSE_MS = 60 * 60000L;
     private Session open;
+    private final Added added = new Added();
     private long lastSample;
     /** the preset or place the app last sent to the car (set by the app) */
     public String place = "";
@@ -410,8 +412,13 @@ public final class Sessions {
             float w = wall.add(open.start, s.time, s.soc, ac ? s.powerKw : Float.NaN);
             if (!Float.isNaN(w)) open.wallFull = w;   // else what was measured before a restart stays
             price(open, s.time, capacity(s));
+            open.shown = added.add(open.start, s.time, ac ? s.powerKw / lossFactor(open, capacity(s)) : s.powerKw, open.kwh, capacity(s));
             if (save) { store.write(OPEN, open.csv()); save = false; }
-        } else if (open != null && ended(s)) {
+        } else {
+            added.pause();
+            if (open != null) open.shown = Math.max(open.shown, open.kwh);   // a last step seen just as it stopped (find)
+        }
+        if (!live && open != null && ended(s)) {
             ended = close();
             base = null;   // all of it is in that session: from here on it's a new start
         }
@@ -566,11 +573,16 @@ public final class Sessions {
         boolean dc = "dc".equals(s.kind) || ("away".equals(s.kind) && s.kwh > Wall.AC_MAX_KW * h);   // too fast for AC
         if (dc || !(cap > 0)) { s.wallKwh = Float.NaN; s.cost = s.battCost; return; }
         if (!(s.wallFull >= 0.95f * cap && s.wallFull <= Wall.MAX * cap)) s.wallFull = Float.NaN;   // less than the battery gained: a bad reading
-        boolean own = !Float.isNaN(s.wallFull);
-        float full = own ? s.wallFull : usual();
-        float f = full > 0 ? Math.max(1, Math.min(own ? Wall.MAX : Wall.MAX_USUAL, full / cap)) : Wall.USUAL;
+        float f = lossFactor(s, cap);
         s.wallKwh = s.kwh * f;
         s.cost = s.battCost * f;
+    }
+
+    /** AC: kWh from the wall for each kWh the battery gains */
+    private float lossFactor(Session s, float cap) {
+        boolean own = !Float.isNaN(s.wallFull);
+        float full = own ? s.wallFull : usual();
+        return full > 0 ? Math.max(1, Math.min(own ? Wall.MAX : Wall.MAX_USUAL, full / cap)) : Wall.USUAL;
     }
 
     /** the middle of what the last sessions measured (Session.wallFull), 0 if none did */

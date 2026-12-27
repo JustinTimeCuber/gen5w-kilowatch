@@ -59,7 +59,7 @@ public class CoreTest {
 
     static void plans() {
         ChargePlan car = ChargePlan.fromCar(carWithPlan());
-        check(car.acLimit == 100 && car.dcLimit == 100 && car.current == 0, "plan: limits 100/100, current Maximum (raw 1)");
+        check(car.acLimit == 100 && car.dcLimit == 100 && car.current == 0, "plan: limits 100/100, current 100 % (raw 1)");
         check(car.weekday[0] == 23 * 60 && car.weekday[1] == 7 * 60 && car.weekend[1] == 8 * 60 + 30, "plan: off-peak hours, 10-minute steps");
         check(car.offPeakMode == 1, "plan: off-peak mode kept raw");
         check(car.deps[0].on && car.deps[0].minutes == 7 * 60 + 30 && "Weekdays".equals(car.deps[0].days()) && car.deps[0].climate,
@@ -74,7 +74,7 @@ public class CoreTest {
         Changes ch = Changes.between(car, want);
         check(ch.commands == Changes.LIMITS && ch.list.size() == 1 && "100%".equals(ch.list.get(0).from) && "83%".equals(ch.list.get(0).to),
             "changes: only the AC limit, 100% -> 83%");
-        check(ch.limitsRaw()[0] == 166 && ch.limitsRaw()[1] == 200, "changes: limits sent as half steps, DC kept (166, 200)");
+        check(ch.limitsRaw()[0] == 166 && ch.limitsRaw()[1] == 255, "changes: limits sent as half steps, DC left alone (166, 255)");
 
         want = new ChargePlan();
         want.weekday = new int[] { 22 * 60 + 10, 6 * 60 };
@@ -156,14 +156,30 @@ public class CoreTest {
         Snapshot s = Decoder.decode(realAc().set("DISPLAY_SOC", 127).set("TARGET_SOC_SLOW", 160), 0);   // 63.5 %, AC limit 80
         ChargePlan p = Stop.plan(s);
         check(p != null && p.acLimit == 60 && p.dcLimit == -1, "stop: AC limit to 60% at 63.5%, DC left alone");
+        check(Level.whole(s.soc) == 63 && Level.whole(63f) == 63 && Level.whole(64f) == 64 && Level.whole(99.5f) == 99 && Level.whole(100f) == 100
+            && Level.gain(49.5f, 63.5f) == 14 && Level.gain(63f, 63.5f) == 0, "level: 63.5 % reads 63, as in the cluster");
         Changes ch = Changes.between(ChargePlan.fromCar(s), p);
-        check(ch.commands == Changes.LIMITS && ch.limitsRaw()[0] == 120 && ch.limitsRaw()[1] == 200, "stop: one setTargetSOC (120, 200)");
+        check(ch.commands == Changes.LIMITS && ch.limitsRaw()[0] == 120 && ch.limitsRaw()[1] == 255, "stop: one setTargetSOC (120, 255: DC as it is)");
         check(Stop.plan(Decoder.decode(realAc().set("DISPLAY_SOC", 96), 0)) == null
-            && Stop.why(Decoder.decode(realAc().set("DISPLAY_SOC", 96), 0)).contains("below 50%"), "stop: refused below 50% (the lowest limit)");
+            && Stop.limitWhy(Decoder.decode(realAc().set("DISPLAY_SOC", 96), 0)).contains("below 50%"), "stop: refused below 50% (the lowest limit)");
         check(Stop.plan(Decoder.decode(driving(), 0)) == null && Stop.why(Decoder.decode(driving(), 0)).contains("isn't charging"), "stop: refused when not charging");
         Snapshot dc = Decoder.decode(realAc().set("FAST_CHARGING", 1).set("DISPLAY_SOC", 150).set("TARGET_SOC_QUICK", 180), 0);
         p = Stop.plan(dc);
         check(p != null && p.dcLimit == 70 && p.acLimit == -1, "stop: on DC, the DC limit (75% -> 70%)");
+        // the car's own stop and start (ChargeSwitch): three requests, nothing else
+        int sent = 0;
+        for (int a = -1; a <= 3; a++) for (int b = -1; b <= 3; b++) for (int r = -5; r <= 260; r++) if (ChargeSwitch.ok(a, b, r)) sent++;
+        check(sent == 2 + 61 && ChargeSwitch.ok(1, 1, 0) && ChargeSwitch.ok(0, 1, 0) && ChargeSwitch.ok(1, 0, 80) && !ChargeSwitch.ok(1, 0, 0) && !ChargeSwitch.ok(1, 0, 39),
+            "charge switch: cancel, release, start at 40-100%, and nothing else");
+        Snapshot low = Decoder.decode(realAc().set("DISPLAY_SOC", 60), 0);
+        check(ChargeSwitch.canStop(low) && Stop.why(low) == null, "charge switch: stops at 30%, where the limit can't");
+        check(!ChargeSwitch.canStop(dc) && Stop.why(dc) == null, "charge switch: not on DC, the limit does that");
+        check(!ChargeSwitch.known(Decoder.decode(new Fake(), 0)), "charge switch: a car that says nothing isn't taken for stopped");
+        Snapshot st = Decoder.decode(notCharging(realAc()).set("DISPLAY_SOC", 127).set("TARGET_SOC_SLOW", 160).set("MICOM_GEAR_P", 1), 0);
+        check(ChargeSwitch.startBlocked(st) == null, "charge switch: start plugged in, in Park, below the limit: " + ChargeSwitch.startBlocked(st));
+        check(ChargeSwitch.startBlocked(Decoder.decode(notCharging(realAc()).set("DISPLAY_SOC", 127).set("TARGET_SOC_SLOW", 160), 0)).contains("Park"), "charge switch: no start out of Park");
+        check(ChargeSwitch.startBlocked(Decoder.decode(notCharging(realAc()).set("DISPLAY_SOC", 162).set("TARGET_SOC_SLOW", 160).set("MICOM_GEAR_P", 1), 0)).contains("limit"), "charge switch: no start at the limit");
+        check(ChargeSwitch.startBlocked(Decoder.decode(driving(), 0)) != null, "charge switch: no start while driving");
         ch = Changes.between(ChargePlan.fromCar(s), Stop.resume(80, 100));
         check(ch.none(), "resume: nothing to send when the limits are already back");
     }
@@ -212,7 +228,7 @@ public class CoreTest {
         p = f.step(at, now + 20 * FullCharge.DAY, false);
         check(p != null && p.acLimit == 100 && p.dcLimit == -1 && f.kind == FullCharge.MONTHLY, "monthly: due after 30 days, AC limit only");
         ch = Changes.between(ChargePlan.fromCar(at), p);
-        check(ch.limitsRaw()[0] == 200 && ch.limitsRaw()[1] == 180, "monthly: DC limit left at 90%");
+        check(ch.limitsRaw()[0] == 200 && ch.limitsRaw()[1] == 255, "monthly: DC limit left at 90%");
         ChargePlan home = new ChargePlan(); home.name = "Home"; home.acLimit = 70; home.dcLimit = 80;
         ChargePlan kept = f.keep(home);
         check(kept.acLimit == 100 && kept.dcLimit == 80 && f.prevAc == 70 && home.acLimit == 70, "monthly: a place on arrival keeps 100% and becomes the limit to go back to");
@@ -819,7 +835,7 @@ public class CoreTest {
     static void limitUnits() {
         check(Decoder.percent(200) == 100 && Decoder.percent(160) == 80 && Decoder.percent(100) == 50,
             "limits: the car's half steps, 100 is 50 %: " + Decoder.percent(100));
-        check(Decoder.percent(161) == 80 && Decoder.percent(0) == -1 && Decoder.percent(255) == -1, "limits: odd rounds down, 0 and 255 none");
+        check(Decoder.percent(161) == 80 && Decoder.percent(60) == 30 && Decoder.percent(99) == 49 && Decoder.percent(0) == -1 && Decoder.percent(255) == -1, "limits: odd rounds down, 0 and 255 none");
     }
 
     static Snapshot dr(long t, boolean on, float km, int m, int cl, int el, int soc2) {
@@ -851,6 +867,62 @@ public class CoreTest {
     }
 
     /** how it was driven (core/Style), and energy recovered */
+    /** the energy added on screen: grows with every reading, stays within a step of the level's, and leaves the log alone */
+    static void added() {
+        java.util.Random q = new java.util.Random(5);
+        boolean near = true, up = true, soon = true, log = true, held = true;
+        for (int n = 0; n < 300; n++) {
+            float kw = 1.3f + q.nextFloat() * 9.7f, loss = 1.02f + q.nextFloat() * 0.3f, was = 0;   // the loss isn't what it expects
+            double real = 20 + q.nextFloat() * 40, cap = 77.4;
+            long t = at(2, 18, 0), t0 = t;
+            Mem m = new Mem(); Sessions g = new Sessions(m);
+            for (int i = 0; i < 1500; i++) {
+                boolean stop = i > 600 && i < 660;   // stopped for five minutes
+                Snapshot s = new Snapshot();
+                s.time = t; s.plugged = true; s.capacityKwh = (float) cap; s.odoKm = 1000;
+                s.state = stop ? Snapshot.State.STOPPED : Snapshot.State.AC; s.powerKw = stop ? 0 : kw;
+                s.soc = (float) (Math.floor(real * 2) / 2);
+                g.update(s);
+                Sessions.Session o = g.current();
+                near &= o.shown >= o.kwh - 0.001f && o.shown <= o.kwh + 0.388f;
+                up &= o.shown >= was - 0.001f;
+                if (stop) held &= i == 601 || o.shown == was;
+                if (t - t0 == 60000) soon &= Math.abs(o.shown - kw / 1.15f / 60) < 0.02f || o.kwh > 0;
+                log &= Math.abs(o.kwh - (o.soc1 - o.soc0) / 100 * cap) < 0.001 && !o.csv().contains("shown");
+                was = o.shown;
+                if (!stop) real += kw / loss * 5 / 3600 / cap * 100;
+                t += 5000;
+            }
+        }
+        check(near, "added: within one step of the level's figure");
+        check(up, "added: never goes back");
+        check(soon, "added: counts from the first minute");
+        check(held, "added: stands still while stopped");
+        check(log, "added: the logged energy is still the level's");
+    }
+
+    static void readyBy() {
+        java.util.TimeZone tz = java.util.TimeZone.getTimeZone("America/New_York");
+        long now = at(3, 20, 7);
+        check(Math.abs(ReadyBy.perPct(135, 80, 63, 6.6f, 77.4f) - 135 / 17f) < 0.01, "ready by: the car's own time left");
+        check(Math.abs(ReadyBy.perPct(-1, 80, 63, 6.6f, 77.4f) - 7.74f) < 0.01, "ready by: else by the power");
+        check(Float.isNaN(ReadyBy.perPct(-1, 80, 63, Float.NaN, 77.4f)) && Float.isNaN(ReadyBy.perPct(5, 80, Float.NaN, 7, 77)), "ready by: not offered when neither is known");
+        java.util.Random q = new java.util.Random(11);
+        boolean clock = true, time = true, range = true, moves = true;
+        for (int i = 0; i < 20000; i++) {
+            float soc = q.nextInt(198) / 2f, per = (float) Math.exp(q.nextFloat() * 6 - 1.5);   // from 0.2 to 90 minutes a percent
+            long step = ReadyBy.step(per) * 60000L, t = ReadyBy.snap(now, soc, per, now + (long) (q.nextFloat() * 120 * per * 60000), tz);
+            int v = ReadyBy.limit(now, soc, per, t);
+            clock &= (t + tz.getOffset(now)) % step == 0;
+            range &= v > soc && v >= 50 && v <= 100;
+            time &= v == ReadyBy.lowest(soc) || ReadyBy.at(now, soc, per, v) <= t + 60000;   // done by then
+            long more = ReadyBy.snap(now, soc, per, t + step, tz), less = ReadyBy.snap(now, soc, per, t - step, tz);
+            moves &= more >= t && less <= t && ReadyBy.limit(now, soc, per, more) >= v && ReadyBy.limit(now, soc, per, less) <= v && (more > t || v == 100);
+        }
+        check(clock, "ready by: whole steps on the clock"); check(range, "ready by: always over the level now, 50 to 100 %");
+        check(time, "ready by: the limit is reached by then"); check(moves, "ready by: later is more, earlier is less, up to 100 %");
+    }
+
     static void style() {
         java.util.Random q = new java.util.Random(5);
         double[] a = { 0 }, b = { 0 }, c = { 0 }, e = { 0 };
@@ -1711,6 +1783,27 @@ public class CoreTest {
         check(Skin.pack("not json", base)[1] == 2 && Skin.pack("{\"colors\":{\"background\":[]}}", base)[1] == 2, "a broken one: neither");
     }
 
+    /** the V2L limit and Utility Mode (core/CarPower): what may be sent, and when */
+    static void carPower() {
+        int good = 0;
+        for (int raw = -300; raw < 600; raw++) if (CarPower.limitRaw(raw)) { good++; if (raw < 40 || raw > 160 || raw % 20 != 0) check(false, "V2L limit " + raw); }
+        check(good == 7, "V2L limit: only 20 to 80 % in tens (" + good + ")");
+        Snapshot s = Decoder.decode(driving().set("VCU_UTILMODUSMSTA", 1).set("MICOM_GEAR_P", 1), 0);
+        check(s.v2lStopSoc == 20 && s.carOn && s.park && s.utilityState == CarPower.OFF, "V2L limit and Utility Mode read");
+        check(CarPower.limitBlocked(s, true) == null && CarPower.limitBlocked(s, false).contains("off"), "V2L limit: only while changes are allowed");
+        check(CarPower.limitBlocked(null, true) != null && CarPower.limitBlocked(Decoder.decode(driving().set("CHRG_V2XDISCHRGLIMSOCVAL_SYNC", 0), 0), true) != null
+            && CarPower.limitBlocked(Decoder.decode(driving().set("CHRG_V2XDISCHRGLIMSOCVAL_SYNC", 255), 0), true) != null, "V2L limit: not on a car that doesn't report one, or asleep");
+        s.soc = 40;
+        check(CarPower.limitNote(s, 30).isEmpty() && CarPower.limitNote(s, 50).contains("won't start"), "V2L limit above the level: said beforehand");
+        check(CarPower.limitDone(30, 30).equals("V2L stops at 30%") && CarPower.limitDone(30, 20).contains("shows 20%"), "V2L limit: what the car shows, not what was sent");
+        check(CarPower.utilityBlocked(s, true) == null && CarPower.utilityBlocked(s, false).contains("off"), "utility: READY, in Park, allowed");
+        s.park = false; check(CarPower.utilityBlocked(s, true).contains("Park"), "utility: not out of Park"); s.park = true;
+        s.carOn = false; check(CarPower.utilityBlocked(s, true).contains("READY"), "utility: not without READY"); s.carOn = true;
+        s.utilityState = 0; check(CarPower.utilityBlocked(s, true) != null && CarPower.utilityBlocked(null, true) != null, "utility: not on a car that doesn't report it");
+        s.utilityState = 2; check(CarPower.utilityBlocked(s, true).contains("already"), "utility: not twice");
+        check(CarPower.utilityDone(2, 0).contains("power button") && CarPower.utilityDone(1, 2).contains("didn't") && CarPower.utilityDone(1, 0).contains("doesn't show"), "utility: how it went");
+    }
+
     /** what other apps are told (core/Shared) */
     static void shared() {
         TimeZone tz = TimeZone.getDefault(); TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -1740,6 +1833,7 @@ public class CoreTest {
         handover();
         skin();
         shared();
+        carPower();
         racer();
         privacy();
         trips();
@@ -1828,6 +1922,10 @@ public class CoreTest {
         energyNow();
         drives();
         style();
+        java.util.List<String> set = java.util.Arrays.asList(Signals.SETTERS);
+        check(set.contains("setVCMSCurrent") && !set.contains("setOBCCurrent"), "current: the command the car's EV app uses on these cars");
+        added();
+        readyBy();
         backup();
         limitUnits();
         odometer();

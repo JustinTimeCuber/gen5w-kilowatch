@@ -15,7 +15,7 @@ public final class Shared {
     public boolean schedule, limit, departure;   // Smart charging's own are in the car, to be put back later
     public String fullCharge = "none";           // "once" or "monthly" while the limits are raised for one, or asked for
     public String precondition = "off";          // "off", "starting", "on", "stopping": Kilowatch's own request
-    public boolean stopped;                      // a limit lowered to stop a charge, until Resume or unplugging
+    public boolean stopped, lowered;             // a charge stopped, until Resume or unplugging; by lowering a limit
     public Tonight tonight;                      // null: nothing planned
     public long lastEnd = -1;                    // the last charge
     public float lastKwh = Float.NaN;
@@ -26,7 +26,7 @@ public final class Shared {
         b.append("\"api\":").append(API).append(",\"version\":\"").append(version.replaceAll("[^0-9A-Za-z.\\-]", "")).append("\",");
         boolean live = s != null && !Float.isNaN(s.soc) && now - s.time < 60000 && s.time - now < 60000;
         b.append("\"live\":").append(live).append(",\"changes_allowed\":").append(allowed).append(',');
-        b.append("\"manages\":{\"off_peak\":").append(schedule).append(",\"limit_ac\":").append(limit || !fullCharge.equals("none") || stopped)
+        b.append("\"manages\":{\"off_peak\":").append(schedule).append(",\"limit_ac\":").append(limit || !fullCharge.equals("none") || lowered)
             .append(",\"departure\":").append(departure).append(",\"precondition\":").append(!precondition.equals("off")).append("},");
         b.append("\"full_charge\":\"").append(fullCharge).append("\",\"precondition\":\"").append(precondition).append("\",\"stopped\":").append(stopped).append(',');
         b.append("\"tonight\":");
@@ -61,7 +61,7 @@ public final class Shared {
         this.now = now;
         boolean live = s != null;
         if (!live && !waiting(null, false)) return new String[] { "—", "", "No reading from the car" };
-        String at = live ? Math.round(s.soc) + "%" : "—", title = title(s, live);
+        String at = live ? Level.whole(s.soc) + "%" : "—", title = title(s, live);
         if (live && s.charging) {
             int to = s.fast ? s.targetDc : s.targetAc;
             String kw = Float.isNaN(s.powerKw) ? "" : (s.powerEstimated ? "About " : "") + num(s.powerKw) + " kW", time = s.minutesLeft > 0 ? left(s.minutesLeft) + " left" : "";
@@ -80,7 +80,7 @@ public final class Shared {
     }
 
     String line(Snapshot s, boolean live) {
-        int at = live ? Math.round(s.soc) : -1;
+        int at = live ? Level.whole(s.soc) : -1;
         if (live && s.charging) {
             int to = s.fast ? s.targetDc : s.targetAc;
             return at + "%" + (to > 0 ? " of " + to + "%" : "") + (s.minutesLeft > 0 ? " · " + left(s.minutesLeft) + " left" : "");

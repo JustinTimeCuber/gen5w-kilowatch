@@ -21,4 +21,4 @@ While the car waits, the Charging page shows when it starts and when it'll be re
 
 ![Smart charging waiting: starts 4:40 AM, ready by 7:10 AM, with Skip tonight](mockups/smart-waiting.png)
 
-![Settings > Smart charging: ready just in time, just enough for tomorrow, warm the car before I leave, and what Kilowatch has learned](mockups/smart-charging.png)
+![Settings > Smart charging: tonight's plan, ready just in time and just enough for tomorrow](mockups/smart-charging.png)

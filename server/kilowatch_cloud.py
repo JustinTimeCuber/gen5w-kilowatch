@@ -41,6 +41,7 @@ import sys
 import threading
 import time
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
@@ -128,6 +129,22 @@ def forget_car(car, backups=False):
         q("DELETE FROM %s WHERE car=?" % t, car)
     q("UPDATE backups SET car=0 WHERE car=?", car)
     q("DELETE FROM cars WHERE id=?", car)
+
+
+def forget_in_old_backups(account):
+    """the drives out of the backups from before the car was linked again, which nothing ties to it any more; the rest of each stays"""
+    for b in q("SELECT id FROM backups WHERE account=? AND car=0", account):
+        try:
+            out = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(q1("SELECT data FROM backups WHERE id=?", b["id"])["data"])) as old, \
+                    zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+                for name in old.namelist():
+                    if name != "drives.csv":
+                        new.writestr(name, old.read(name))
+        except (zipfile.BadZipFile, zlib.error, EOFError):   # nobody can restore it, and what's in it can't be told
+            q("DELETE FROM backups WHERE id=?", b["id"])
+        else:
+            q("UPDATE backups SET data=? WHERE id=?", out.getvalue(), b["id"])
 
 
 def trim_backups(car):
@@ -274,6 +291,11 @@ def fmt(v, d=0, unit=""):
     return "—" if v is None else ("%." + str(d) + "f%s") % (float(v), unit)
 
 
+def level(v):
+    """a battery level as the car shows it: the half percent dropped, not rounded up"""
+    return None if v is None else int(float(v) + 0.01)
+
+
 def car_card(car, csrf):
     s = json.loads(car["status"] or "{}")
     rows = []
@@ -314,7 +336,7 @@ def car_card(car, csrf):
         rows.append((e(s["next_trip_to"]) + " and back", "about " + fmt(s["next_trip_battery"], 0, "%")))
     pend = q("SELECT kind, state, result, created FROM commands WHERE car=? ORDER BY id DESC LIMIT 1", car["id"])
     out = ["<div class=c><div class=l>%s</div>" % e(car["name"]),
-           "<div style='font-size:44px;font-weight:300'>%s</div>" % fmt(s.get("battery"), 0, "%"),
+           "<div style='font-size:44px;font-weight:300'>%s</div>" % fmt(level(s.get("battery")), 0, "%"),
            "<div style='font-size:22px'>%s</div>" % e(STATE.get(s.get("state", "unknown"), s.get("state", ""))),
            "<p class=m>Last heard from %s%s</p>" % (ago(car["last_seen"]),
                                                    "" if now() - car["last_seen"] < 180 else ": the head unit is asleep, these are its last values"),
@@ -331,7 +353,7 @@ def car_card(car, csrf):
         label = "Resume charging" if kind == "resume" else "Stop charging"
         out.append("<form method=post action='/car/%d/%s'><input type=hidden name=csrf value='%s'>"
                    "<button class='%s'>%s</button></form>" % (car["id"], kind, csrf, "" if kind == "resume" else "amb", label))
-        out.append("<p class=m>Stopping lowers the charge limit so the car ends the charge. "
+        out.append("<p class=m>Resume starts it again. "
                    "It's sent when the car next checks in.</p>")
     else:
         out.append("<p class=m>Stopping from here is switched off in the car (Kilowatch &rsaquo; Settings &rsaquo; Remote access &rsaquo; Page for your phone &rsaquo; Let the page stop a charge).</p>")
@@ -342,7 +364,7 @@ def car_card(car, csrf):
             d = json.loads(r["data"])
             when = datetime.fromtimestamp(d.get("end", 0) / 1000, timezone.utc).strftime("%b %d")
             out.append("<div class=r><span>%s %s</span><span>%s → %s%% · %s kWh</span></div>" % (
-                when, e(d.get("place", "")), fmt(d.get("soc0")), fmt(d.get("soc1")), fmt(d.get("kwh"), 1)))
+                when, e(d.get("place", "")), fmt(level(d.get("soc0"))), fmt(level(d.get("soc1"))), fmt(d.get("kwh"), 1)))
     out.append("</div>")
     out.append(drives_card(car, s))
     return "".join(out)
@@ -711,6 +733,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/car/forget-drives":   # deleted on the car: gone here too, and from every backup it sent
             q("DELETE FROM drives WHERE car=?", car["id"])
             q("DELETE FROM backups WHERE car=?", car["id"])
+            forget_in_old_backups(car["account"])
             return self.json(200, {})
         self.json(404, {"error": "unknown"})
 

@@ -91,8 +91,13 @@ final class CcncBar {
         float y = 38 * k, m = 44 * k;
         p.setTypeface(view.strong()); p.setTextScaleX(1); p.setColor(ink());
         p.setTextAlign(Paint.Align.LEFT); p.setTextSize(30 * k);
-        String name = NAMES[page];
+        String name = NAMES[page], in = view.crumbs();
         c.drawText(name, m, y, p);
+        if (!in.isEmpty()) {   // what's open in it, as ccNC's Setup says it
+            p.setColor(soft());
+            c.drawText("\u203a  " + in, m + p.measureText(name + "  "), y, p);
+            p.setColor(ink());
+        }
         view.barHit(0, 0, m + p.measureText(name) + m, 57 * k, new Runnable() { public void run() { view.go(0); view.boltTapped(); } });   // the rail's bolt
         p.setTextAlign(Paint.Align.CENTER); p.setTextSize(28 * k);
         c.drawText(new SimpleDateFormat("EEE, MMM. d", l).format(now), w / 2f, y, p);

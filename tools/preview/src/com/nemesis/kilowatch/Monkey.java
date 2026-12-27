@@ -21,10 +21,11 @@ final class Monkey {
                     if (Monitor.latest != null) Monitor.latest.time = System.currentTimeMillis();
                 }
                 if (r.nextInt(40) == 0) v.pixelMode = !v.pixelMode;
+                if (r.nextInt(50) == 0) { CcncLook.use(CcncLook.now == null ? CcncLook.builtIn(r.nextBoolean() ? "nebula" : "day", 0) : null); v.restyle(); }
                 if (r.nextInt(60) == 0) { v.height = r.nextInt(3) == 0 ? 720 : 560 + r.nextInt(160); v.width = r.nextInt(8) == 0 ? 1280 : 1920; }
                 if (r.nextInt(30) == 0) v.page = r.nextInt(5);
                 SystemClock.now += r.nextInt(900);
-                at = "page " + v.page + (v.pixelMode ? " pixels" : "") + (v.race != null ? " race" : "");
+                at = "page " + v.page + (CcncLook.now != null ? " ccNC" : "") + (v.pixelMode ? " pixels" : "") + (v.race != null ? " race" : "");
                 draw(v);
                 if (v.race != null) races++;
                 java.util.List<float[]> t = v.targets();
@@ -34,6 +35,7 @@ final class Monkey {
                 draw(v);
                 if (v.posted != null && r.nextInt(3) == 0) v.posted.run();
                 if (r.nextInt(5) == 0) v.onTouchEvent(new MotionEvent(x + r.nextInt(200) - 100, y + r.nextInt(200) - 100, MotionEvent.ACTION_MOVE));
+                if (r.nextInt(6) == 0) for (int d = 0, way = r.nextBoolean() ? 40 : -40; d < 8; d++) { SystemClock.now += 16; y += way; v.onTouchEvent(new MotionEvent(x, y, MotionEvent.ACTION_MOVE)); }   // a list dragged
                 v.onTouchEvent(new MotionEvent(x, y, r.nextInt(20) == 0 ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP));
                 draw(v);
             } catch (Throwable e) {
@@ -44,6 +46,7 @@ final class Monkey {
                 bad.put(q, bad.containsKey(q) ? bad.get(q) + 1 : 1);
             }
         }
+        CcncLook.use(null); v.restyle();
         for (java.util.Map.Entry<String, Integer> e : bad.entrySet()) System.out.println("AUDIT TAP FAIL random taps: " + e.getValue() + " x " + e.getKey());
         System.out.println((bad.isEmpty() ? "TAP ok   " : "") + taps + " random taps (seed " + seed + "), " + races + " in the race");
         return bad.size();

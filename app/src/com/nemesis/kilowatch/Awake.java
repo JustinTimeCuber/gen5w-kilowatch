@@ -1,5 +1,6 @@
 package com.nemesis.kilowatch;
 
+import com.nemesis.kilowatch.core.Level;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -52,7 +53,7 @@ final class Awake {
 
     private static String describe(Snapshot s) {
         if (s == null) return "no reading";
-        String soc = Float.isNaN(s.soc) ? "?" : String.valueOf(Math.round(s.soc));
+        String soc = Float.isNaN(s.soc) ? "?" : String.valueOf(Level.whole(s.soc));
         String kw = Float.isNaN(s.powerKw) ? "?" : String.format(Locale.US, "%.1f", s.powerKw);
         return s.state + ", " + soc + "%, " + kw + " kW";
     }
