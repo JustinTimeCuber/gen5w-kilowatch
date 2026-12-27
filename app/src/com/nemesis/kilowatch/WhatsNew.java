@@ -19,6 +19,7 @@ final class WhatsNew {
         "Regular trips: what each one usually takes (History > Trips).",
         "Backups to a USB drive or your own server (Settings > Backup).",
         "Charging: a power graph, and one large bar. Drag its limit.",
+        "While it charges, tap the kW for its speed, or the time left.",
         "Clearer drive pages: energy recovered, and how your driving did.",
         "Switch off or delete your drive log. Saved logs hide place names.",
         "EV6 and Ioniq 6: your own car on the Charging page.",

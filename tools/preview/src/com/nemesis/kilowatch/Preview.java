@@ -132,7 +132,7 @@ public final class Preview {
                 v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP)); say("unplugged under the finger: nothing sent", v.limitDrag < 0 && v.limitAsk < 0 && v.popupTitle == null); Monitor.latest = q;
                 sp.edit().putBoolean("allowChanges", false).apply(); shot(v, out, "11g-limit-fixed"); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); say("changes off: it doesn't move", v.limitDrag < 0); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_UP)); sp.edit().putBoolean("allowChanges", true).apply();
                 shot(v, null, null); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP));
-                say("let go at 90: asked, nothing sent", v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "11h-limit-ask"); v.height = 640; v.limitAsk = 90; shot(v, out, "tb-limit-ask"); v.height = 720; v.limitAsk = 90;   // the other looks' pictures drop it, as they have no such bar
+                say("let go at 90: asked, nothing sent", v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "11h-limit-ask"); v.height = 640; v.ask = DashView.LIMIT; v.limitAsk = 90; shot(v, out, "tb-limit-ask"); v.height = 720; v.ask = DashView.LIMIT; v.limitAsk = 90;   // the other looks' pictures drop it, as they have no such bar
                 tapOn(v, "Cancel"); say("Cancel: as it was", v.limitAsk < 0 && v.popupTitle == null);
                 for (int k = 0; k < 3; k++) {
                     shot(v, null, null); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP));
@@ -146,6 +146,23 @@ public final class Preview {
                     v.onTouchEvent(new MotionEvent(c80 + cz * 10, 552, MotionEvent.ACTION_UP)); say("ccNC look: dragged and asked", on && v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "24-limit-ask");
                     v.back(); say("ccNC look: back leaves it as it was", v.limitAsk < 0 && v.page == 0);
                     CcncLook.use(null); v.restyle();
+                }
+                {   // on AC: the speed, and a finish time
+                    Snapshot fast = Monitor.latest; Monitor.latest = Decoder.decode(ac(), now); Monitor.sessions = keep1; shot(v, null, null);
+                    tapOn(v, "Maximum speed \u203a"); say("the kW opens the charging speed", v.ask == DashView.SPEED && v.popupTitle == null); shot(v, out, "1m-speed"); v.ask = DashView.SPEED;
+                    tapOn(v, "Maximum"); say("the one it has: nothing sent", v.ask == DashView.NONE && v.popupTitle == null);
+                    tapOn(v, "Maximum speed \u203a"); tapOn(v, "Reduced"); say("another: sent once", "Reduced speed".equals(v.popupTitle) && v.ask == DashView.NONE); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
+                    tapOn(v, "Time left"); say("the handle follows at once", v.limitAsk > 63); long first = v.readyAt; say("Time left opens Ready by", v.ask == DashView.TIME && v.popupTitle == null);
+                    shot(v, out, "1n-ready-by"); v.ask = DashView.TIME; shot(v, null, null);
+                    int l0 = v.limitAsk; float hx = 148 + 17.2f * l0;
+                    v.onTouchEvent(new MotionEvent(hx, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(hx + 180, 620, MotionEvent.ACTION_MOVE)); say("dragging moves the time, in whole steps", v.readyAt > first && v.readyAt / 60000 % 5 == 0 && v.limitDrag > l0); shot(v, out, "1o-ready-by-dragged"); v.ask = DashView.TIME;
+                    v.onTouchEvent(new MotionEvent(hx + 180, 620, MotionEvent.ACTION_UP)); shot(v, null, null); int l1 = v.limitAsk; say("let go: asked, nothing sent", v.ask == DashView.TIME && l1 > l0 && v.popupTitle == null);
+                    tapOn(v, "Set to " + l1 + "%"); say("confirmed: that limit, once", ("Limit " + l1 + "%").equals(v.popupTitle)); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
+                    tapOn(v, "Time left"); android.os.SystemClock.now += 16000; shot(v, null, null); say("Ready by, not answered: gone", v.ask == DashView.NONE);
+                    Monitor.latest = fast; tap(v, 1750, 170); say("no speed to choose on DC", v.ask == DashView.NONE);
+                    CcncLook.Theme t = CcncLook.builtIn("nebula", 0); t.picture = sky(false); Monitor.latest = Decoder.decode(ac(), now); CcncLook.use(t); v.restyle();
+                    tapOn(v, "Maximum speed \u203a"); shot(v, out, "24-speed"); tapOn(v, "Cancel"); tapOn(v, "Time left"); shot(v, out, "24-ready-by"); tapOn(v, "Cancel"); say("ccNC look: both close again", v.ask == DashView.NONE); CcncLook.use(null); v.restyle();
+                    Monitor.latest = fast; Monitor.sessions = new Sessions(new Monitor.FileStore(dir));
                 }
                 sp.edit().putBoolean("allowChanges", may).apply();
             }

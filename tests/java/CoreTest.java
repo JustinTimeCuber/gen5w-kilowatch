@@ -865,6 +865,28 @@ public class CoreTest {
     }
 
     /** how it was driven (core/Style), and energy recovered */
+    static void readyBy() {
+        java.util.TimeZone tz = java.util.TimeZone.getTimeZone("America/New_York");
+        long now = at(3, 20, 7);
+        check(Math.abs(ReadyBy.perPct(135, 80, 63, 6.6f, 77.4f) - 135 / 17f) < 0.01, "ready by: the car's own time left");
+        check(Math.abs(ReadyBy.perPct(-1, 80, 63, 6.6f, 77.4f) - 7.74f) < 0.01, "ready by: else by the power");
+        check(Float.isNaN(ReadyBy.perPct(-1, 80, 63, Float.NaN, 77.4f)) && Float.isNaN(ReadyBy.perPct(5, 80, Float.NaN, 7, 77)), "ready by: not offered when neither is known");
+        java.util.Random q = new java.util.Random(11);
+        boolean clock = true, time = true, range = true, moves = true;
+        for (int i = 0; i < 20000; i++) {
+            float soc = q.nextInt(198) / 2f, per = (float) Math.exp(q.nextFloat() * 6 - 1.5);   // from 0.2 to 90 minutes a percent
+            long step = ReadyBy.step(per) * 60000L, t = ReadyBy.snap(now, soc, per, now + (long) (q.nextFloat() * 120 * per * 60000), tz);
+            int v = ReadyBy.limit(now, soc, per, t);
+            clock &= (t + tz.getOffset(now)) % step == 0;
+            range &= v > soc && v >= 50 && v <= 100;
+            time &= v == ReadyBy.lowest(soc) || ReadyBy.at(now, soc, per, v) <= t + 60000;   // done by then
+            long more = ReadyBy.snap(now, soc, per, t + step, tz), less = ReadyBy.snap(now, soc, per, t - step, tz);
+            moves &= more >= t && less <= t && ReadyBy.limit(now, soc, per, more) >= v && ReadyBy.limit(now, soc, per, less) <= v && (more > t || v == 100);
+        }
+        check(clock, "ready by: whole steps on the clock"); check(range, "ready by: always over the level now, 50 to 100 %");
+        check(time, "ready by: the limit is reached by then"); check(moves, "ready by: later is more, earlier is less, up to 100 %");
+    }
+
     static void style() {
         java.util.Random q = new java.util.Random(5);
         double[] a = { 0 }, b = { 0 }, c = { 0 }, e = { 0 };
@@ -1864,6 +1886,7 @@ public class CoreTest {
         energyNow();
         drives();
         style();
+        readyBy();
         backup();
         limitUnits();
         odometer();

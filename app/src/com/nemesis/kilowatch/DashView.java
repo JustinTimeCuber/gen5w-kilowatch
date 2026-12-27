@@ -721,7 +721,7 @@ final class DashView extends View {
         else if (page == 1 && editing) places(s);
         else { lay(-22); plan(s); unlay(); }
         if (roomy) p.setTextScaleX(squeeze);
-        if (pinX < 0) limitAsk = -1;   // another page, or the charge is over: nothing left to answer
+        if (pinX < 0) ask(NONE);   // another page, or the charge is over: nothing left to answer
         least = 0;
         c.restoreToCount(base);   // also anything a page shifted and returned early from
         hx = hy = 0;
@@ -1228,13 +1228,20 @@ final class DashView extends View {
         String held = Float.isNaN(in) ? "" : "\u2248 " + Format.num(in, 1) + " kWh";
         if (idle && !at.isEmpty()) text(at, R, 262, 28, DIM, regular, Paint.Align.RIGHT);
         if (!roomy) y += 22;
-        if (limitAsk >= 0 && SystemClock.uptimeMillis() - limitAskAt > ASK_MS) limitAsk = -1;   // not answered: as it was
-        if (now1 != null && !(wide && (limitDrag >= 0 || limitAsk >= 0))) {   // the charge's power so far (Nick, 2026-12-26)
+        final boolean may = wide && ok && target > 0;
+        final float per = may ? perPct(s) : Float.NaN;
+        final int speed = may && !s.fast ? speedNow(s) : -1;
+        if (ask != NONE && limitDrag < 0 && SystemClock.uptimeMillis() - askAt > ASK_MS) ask(NONE);   // not answered: as it was
+        if (ask == SPEED && speed < 0 || ask == TIME && Float.isNaN(per)) ask(NONE);
+        if (ask == TIME && limitDrag < 0) limitAsk = com.nemesis.kilowatch.core.ReadyBy.limit(s.time, s.soc, per, readyAt);   // the charge goes on meanwhile
+        final boolean asking = may && (ask != NONE || limitDrag >= 0);
+        if (speed >= 0 && !s.derated) text(ChargePlan.CURRENT[speed] + " speed \u203a", R, 112, 28, DIM, regular, Paint.Align.RIGHT);
+        if (speed >= 0) hit(R - 320, 84, R + 8, 236, new Runnable() { public void run() { ask(ask == SPEED ? NONE : SPEED); } });
+        if (now1 != null && !asking) {   // the charge's power so far (Nick, 2026-12-26)
             powerSoFar(s, now1, A, L, R, roomy ? 250 : 262, roomy ? 308 : 340);
             y = roomy ? 386 : 428;
         }
-        final int asked = wide ? limitDrag >= 0 ? limitDrag : limitAsk : -1;
-        if (asked >= 0) limitPanel(s, asked, L, R);
+        if (asking) livePanel(s, L, R);
         else if (idle) {
             item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, null); y += step;
             final Sessions.Session last = lastSession();
@@ -1250,13 +1257,13 @@ final class DashView extends View {
             }
             y += step;
         } else {
-            item(live ? "Time left" : st[5], st[6], L, R, y, null); y += step;
+            item(live ? "Time left" : st[5], st[6], L, R, y, Float.isNaN(per) || s.soc >= 99 ? null : new Runnable() { public void run() { askReady(); } }); y += step;
             item(live ? "Added" : st[7], st[8], L, R, y, null); y += step;
             item("Range", range + (now1 != null && !at.isEmpty() ? " \u00b7 " + at.replace(" " + Format.unit(s) + " at ", " at ") : ""), L, R, y, null); y += step;
             if (!at.isEmpty() && now1 == null) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, null); y += step; }
         }
         if (!held.isEmpty()) { item("In the battery", held, L, R, y, null); y += step; }
-        if (asked < 0 && SmartCharge.tonight(ctx) != null && s.plugged) {
+        if (!asking && SmartCharge.tonight(ctx) != null && s.plugged) {
             item("Smart charging", "Tonight's plan", L, R, y, new Runnable() { public void run() { tonightOpen = true; } }); y += step;
         }
         Trips.Next nx = live || v2l ? null : nextTrip(s);
@@ -1299,7 +1306,7 @@ final class DashView extends View {
         float px = free ? Math.min(xt, rr - 26) : xt, my = (t + b) / 2;
         if (free) { pinX = px; pinL = l; pinZ = z; pinT = t; pinB = b; }
         if (target > 0) {
-            if (held) for (int k = limitLow(s); k <= 95; k += 5) { p.setColor(k <= to ? tint(A, 0xB0) : 0x66FFFFFF); r.set(l + z * k - 1.5f, b - 18, l + z * k + 1.5f, b); c.drawRect(r, p); }
+            if (held && ask != TIME) for (int k = limitLow(s); k <= 95; k += 5) { p.setColor(k <= to ? tint(A, 0xB0) : 0x66FFFFFF); r.set(l + z * k - 1.5f, b - 18, l + z * k + 1.5f, b); c.drawRect(r, p); }
             if (moved >= 0 && target < 99.5f && moved != Math.round(target)) { p.setColor(DIM); r.set(l + z * target - 1.5f, t, l + z * target + 1.5f, b); c.drawRect(r, p); }
             p.setColor(TEXT);
             if (!free) { if (to < 99.5f) { r.set(xt - 1.5f, t, xt + 1.5f, b); c.drawRect(r, p); } }
@@ -4718,7 +4725,16 @@ final class DashView extends View {
     // ---- the limit on the charging bar, dragged (Nick, 2026-12-26)
 
     int limitDrag = -1, limitAsk = -1;   // where a finger holds it now, in %; where it was let go, until confirmed. Package-visible for the preview
-    private long limitAskAt;
+    /** what the panel beside the car asks while charging: a limit let go, a finish time, the charging speed; package-visible for the preview */
+    static final int NONE = 0, LIMIT = 1, TIME = 2, SPEED = 3;
+    int ask;
+    long readyAt;                            // the finish time chosen; limitAsk is what it comes to
+    private long askAt;                      // last touched: unanswered, it goes away
+    private int speedSent = -1;
+    private long speedSentAt;
+
+    private void ask(int what) { ask = what; limitAsk = -1; askAt = SystemClock.uptimeMillis(); }
+
     private static final long ASK_MS = 15000;
     private int limitWas, limitSent = -1;   // the car's before; the one just sent, shown until the car reports it
     private long limitSentAt;
@@ -4735,54 +4751,123 @@ final class DashView extends View {
             limitDrag = -1;
             if (page != 0 || pinX < 0 || s == null || popupTitle != null || Math.abs(x - pinX) > 64 || y < pinT - 28 || y > pinB + 44) return false;
             for (Hit h : hits) if (h.r.width() > 1500) return false;   // a sheet is over it
-            limitWas = Math.round(limitNow(s)); limitDrag = limitAsk >= 0 ? limitAsk : limitWas; limitAsk = -1; grabbed = x - (pinL + pinZ * limitDrag);
+            limitWas = Math.round(limitNow(s)); limitDrag = limitAsk >= 0 ? limitAsk : limitWas; ask(ask == TIME ? TIME : LIMIT); grabbed = x - (pinL + pinZ * limitDrag);
             return true;
         }
         if (limitDrag < 0) return false;
-        if (pinX < 0 || s == null || act == MotionEvent.ACTION_CANCEL) { limitDrag = -1; return true; }   // the charge ended under the finger
+        if (pinX < 0 || s == null || act == MotionEvent.ACTION_CANCEL) { limitDrag = -1; if (ask != TIME) ask(NONE); return true; }   // the charge ended under the finger
         int v = Math.round((x - grabbed - pinL) / pinZ / 5) * 5, old = limitDrag;
+        float per = perPct(s);
+        if (ask == TIME && !Float.isNaN(per)) {   // the finish time is what's moved, by whole steps on the clock
+            long was = readyAt;
+            readyAt = com.nemesis.kilowatch.core.ReadyBy.snap(s.time, s.soc, per, com.nemesis.kilowatch.core.ReadyBy.at(s.time, s.soc, per, (x - grabbed - pinL) / pinZ), java.util.TimeZone.getDefault());
+            limitDrag = com.nemesis.kilowatch.core.ReadyBy.limit(s.time, s.soc, per, readyAt); askAt = SystemClock.uptimeMillis();
+            if (readyAt != was) playSoundEffect(SoundEffectConstants.CLICK);
+            if (act == MotionEvent.ACTION_UP) limitDrag = -1;
+            return true;
+        }
         // near where it was, it's left as it was, also one that isn't a 5
         limitDrag = Math.abs(x - grabbed - pinL - pinZ * limitWas) < pinZ * 2.5f ? limitWas : Math.max(limitLow(s), Math.min(100, v));
         if (limitDrag != old) playSoundEffect(SoundEffectConstants.CLICK);   // each step can be heard
         if (act != MotionEvent.ACTION_UP) return true;
-        if (limitDrag != limitWas) { limitAsk = limitDrag; limitAskAt = SystemClock.uptimeMillis(); }
+        int to = limitDrag;
+        ask(to != limitWas ? LIMIT : NONE);
+        if (to != limitWas) limitAsk = to;
         limitDrag = -1;
         return true;
     }
 
     private static int limitLow(Snapshot s) { return Math.max(50, Math.min(100, ((int) Math.floor(s.soc) / 5 + 1) * 5)); }
 
-    /** confirmed: only the limit of the charging under way, once, then read back, as from the Plan page */
-    private void setLimit() {
+    private static float perPct(Snapshot s) { return com.nemesis.kilowatch.core.ReadyBy.perPct(s.minutesLeft, s.targetForState(), s.soc, s.powerKw, capKwh()); }
+
+    /** confirmed: only what was chosen, once, then read back, as from the Plan page; false: nothing went out */
+    private boolean sendLive(String title, ChargePlan want) {
         final Snapshot s = Monitor.latest;
-        int to = limitAsk;
-        limitAsk = -1;
-        if (s == null || to < 0 || popupBusy) return;
-        if (to < limitLow(s)) { show("Limit " + to + "%", one("Not sent: the battery is past that by now."), 5000); return; }
-        ChargePlan want = new ChargePlan();
-        if (s.fast) want.dcLimit = to; else want.acLimit = to;
+        ask(NONE);
+        if (s == null || popupBusy) return false;
         final Changes ch = Changes.between(ChargePlan.fromCar(s), want);
-        if (ch.none()) { show("Limit " + to + "%", one(ch.skipped.isEmpty() ? "The car already has it." : "Not sent: " + ch.skipped.get(0) + "."), 5000); return; }
-        limitSent = to; limitSentAt = SystemClock.uptimeMillis();
+        if (ch.none()) { show(title, one(ch.skipped.isEmpty() ? "The car already has it." : "Not sent: " + ch.skipped.get(0) + "."), 5000); return false; }
         final Context ctx = getContext();
-        run("Limit " + to + "%", new Task() { public List<String> run() { return CarWriter.send(ctx, new HevSource(), ch); } });
+        run(title, new Task() { public List<String> run() { return CarWriter.send(ctx, new HevSource(), ch); } });
+        return true;
     }
 
-    /** a new limit, where the graph and the list are: what it means, by the car's own figures for the one it has, and once it's let go whether to set it */
-    private void limitPanel(Snapshot s, int to, float l, float rr) {
-        float is = s.targetForState();
-        text("New limit", l, roomy ? 286 : 300, 28, DIM, regular, Paint.Align.LEFT);
-        text(to + "%", rr, roomy ? 292 : 308, 56, TEXT, light, Paint.Align.RIGHT);
-        hair(l, rr, roomy ? 308 : 332);
-        float mins = s.minutesLeft > 0 && is - s.soc >= 1 ? s.minutesLeft * (to - s.soc) / (is - s.soc) : s.powerKw > 0.5f ? (to - s.soc) / 100 * capKwh() / s.powerKw * 66 : Float.NaN;
-        item("Done", Float.isNaN(mins) || mins <= 0 || mins > 3 * 1440 ? Format.DASH : "about " + Format.clock(s.time + (long) (mins * 60000)), l, rr, roomy ? 344 : 372, null);
-        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, roomy ? 391 : 428, null);
+    /** the limit of the charging under way (AC or DC), only that one */
+    private void setLimit(int to) {
+        Snapshot s = Monitor.latest;
+        if (s == null || to < 0) return;
+        if (to < com.nemesis.kilowatch.core.ReadyBy.lowest(s.soc) || to <= s.soc) { ask(NONE); show("Limit " + to + "%", one("Not sent: the battery is past that by now."), 5000); return; }
+        ChargePlan want = new ChargePlan();
+        if (s.fast) want.dcLimit = to; else want.acLimit = to;
+        if (sendLive("Limit " + to + "%", want)) { limitSent = to; limitSentAt = SystemClock.uptimeMillis(); }
+    }
+
+    private void setSpeed(int k) {
+        ChargePlan want = new ChargePlan();
+        want.current = k;
+        if (sendLive(ChargePlan.CURRENT[k] + " speed", want)) { speedSent = k; speedSentAt = SystemClock.uptimeMillis(); }
+    }
+
+    /** the AC current setting, or the one just sent while the car hasn't said it yet; -1: not known */
+    private int speedNow(Snapshot s) {
+        int is = ChargePlan.fromCar(s).current;
+        if (speedSent >= 0 && (is == speedSent || SystemClock.uptimeMillis() - speedSentAt > 12000)) speedSent = -1;
+        return speedSent >= 0 ? speedSent : is;
+    }
+
+    /**
+     * Where the graph and the list are, while something is being changed: a new limit with when it's done and the range then, a finish time with
+     * the limit it comes to, or the charging speed. All by the car's own figures for the charge under way.
+     */
+    private void livePanel(final Snapshot s, float l, float rr) {
+        final int to = limitDrag >= 0 ? limitDrag : limitAsk;
+        float is = s.targetForState(), per = perPct(s), t = roomy ? 426 : 474, b = roomy ? 500 : 558, y0 = roomy ? 286 : 300;
+        Runnable no = new Runnable() { public void run() { ask(NONE); } };
+        if (ask == SPEED) {
+            text("Charging speed", l, y0, 28, DIM, regular, Paint.Align.LEFT);
+            float w = (rr - l - 20) / 3, y = roomy ? 314 : 332;
+            for (int i = 0; i < 3; i++) {
+                final int k = i, now = speedNow(s);
+                chip(ChargePlan.CURRENT[i], l + i * (w + 10), y, l + i * (w + 10) + w, y + (roomy ? 72 : 84), now == i, new Runnable() { public void run() { if (k == now) ask(NONE); else setSpeed(k); } });
+            }
+            button("Cancel", l, t, l + 150, b, false, true, no);
+            wayBack = no;
+            return;
+        }
+        if (ask == TIME) {
+            text("Ready by", l, y0, 28, DIM, regular, Paint.Align.LEFT);
+            stepper(rr - 143, y0 - 10, Format.clock(readyAt), 150, new Runnable() { public void run() { stepReady(-1); } }, new Runnable() { public void run() { stepReady(1); } });
+        } else {
+            text("New limit", l, y0, 28, DIM, regular, Paint.Align.LEFT);
+            text(to + "%", rr, y0 + 7, 56, TEXT, light, Paint.Align.RIGHT);
+        }
+        hair(l, rr, roomy ? 312 : 334);
+        item(ask == TIME ? "Limit" : "Done", ask == TIME ? to + "%" : Float.isNaN(per) ? Format.DASH : "about " + Format.clock(com.nemesis.kilowatch.core.ReadyBy.at(s.time, s.soc, per, to)), l, rr, roomy ? 347 : 372, null);
+        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, roomy ? 393 : 428, null);
         if (limitDrag >= 0) return;
-        Runnable no = new Runnable() { public void run() { limitAsk = -1; } };
-        final float t = roomy ? 426 : 474, b = roomy ? 500 : 558;
         button("Cancel", l, t, l + 150, b, false, true, no);
-        button("Set to " + to + "%", l + 166, t, rr, b, true, true, new Runnable() { public void run() { setLimit(); } });
+        button("Set to " + to + "%", l + 166, t, rr, b, true, to != Math.round(limitNow(s)), new Runnable() { public void run() { setLimit(to); } });
         wayBack = no;
+    }
+
+    /** the finish time a step earlier or later */
+    private void stepReady(int by) {
+        Snapshot s = Monitor.latest;
+        float per = s == null ? Float.NaN : perPct(s);
+        if (Float.isNaN(per)) return;
+        readyAt = com.nemesis.kilowatch.core.ReadyBy.snap(s.time, s.soc, per, readyAt + by * com.nemesis.kilowatch.core.ReadyBy.step(per) * 60000L, java.util.TimeZone.getDefault());
+        limitAsk = com.nemesis.kilowatch.core.ReadyBy.limit(s.time, s.soc, per, readyAt);
+        askAt = SystemClock.uptimeMillis();
+    }
+
+    private void askReady() {
+        Snapshot s = Monitor.latest;
+        float per = s == null ? Float.NaN : perPct(s);
+        if (Float.isNaN(per)) return;
+        ask(TIME);
+        readyAt = com.nemesis.kilowatch.core.ReadyBy.snap(s.time, s.soc, per, com.nemesis.kilowatch.core.ReadyBy.at(s.time, s.soc, per, limitNow(s)), java.util.TimeZone.getDefault());
+        limitAsk = com.nemesis.kilowatch.core.ReadyBy.limit(s.time, s.soc, per, readyAt);
     }
 
     /** the limit in use, or the one just sent while the car hasn't said it yet (its answer takes a few seconds; after 12 the car's own again) */

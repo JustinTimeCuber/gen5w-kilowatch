@@ -44,6 +44,7 @@
 
 **Limits and places**
 - Charge limits in 1% steps, charging current, off-peak hours and departures
+- While it charges: drag the limit on the bar, tap the kW for the charging speed, or tap the time left to pick when it should be ready
 - One-tap presets, and *100% once* for a trip
 - Settings and prices for each place you charge, sent automatically when you arrive
 - Up to six time-of-use rates per place
