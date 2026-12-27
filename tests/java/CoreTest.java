@@ -156,6 +156,8 @@ public class CoreTest {
         Snapshot s = Decoder.decode(realAc().set("DISPLAY_SOC", 127).set("TARGET_SOC_SLOW", 160), 0);   // 63.5 %, AC limit 80
         ChargePlan p = Stop.plan(s);
         check(p != null && p.acLimit == 60 && p.dcLimit == -1, "stop: AC limit to 60% at 63.5%, DC left alone");
+        check(Level.whole(s.soc) == 63 && Level.whole(63f) == 63 && Level.whole(64f) == 64 && Level.whole(99.5f) == 99 && Level.whole(100f) == 100
+            && Level.gain(49.5f, 63.5f) == 14 && Level.gain(63f, 63.5f) == 0, "level: 63.5 % reads 63, as in the cluster");
         Changes ch = Changes.between(ChargePlan.fromCar(s), p);
         check(ch.commands == Changes.LIMITS && ch.limitsRaw()[0] == 120 && ch.limitsRaw()[1] == 255, "stop: one setTargetSOC (120, 255: DC as it is)");
         check(Stop.plan(Decoder.decode(realAc().set("DISPLAY_SOC", 96), 0)) == null

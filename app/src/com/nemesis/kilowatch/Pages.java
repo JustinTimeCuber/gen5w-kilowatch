@@ -46,7 +46,7 @@ final class Pages {
             + "var c=warm||j.state=='dc'||j.state=='stopped'||j.state=='v2l'?'#E8A33A':j.state=='unplugged'?'#8D99A6':'#3DC4E6';"
             + "document.getElementById('ring').setAttribute('stroke',c);"
             + "document.getElementById('ring').setAttribute('stroke-dasharray',(j.battery==null?0:j.battery*3.1416)+' 400');"
-            + "document.getElementById('soc').textContent=j.battery==null?'—':Math.round(j.battery)+'%';"
+            + "document.getElementById('soc').textContent=j.battery==null?'—':Math.floor(j.battery+.01)+'%';"
             + "document.getElementById('t').textContent=warm?'Warming the battery':(T[j.state]||j.state);"
             + "var lim=j.state=='dc'?j.limit_dc:j.limit_ac;"
             + "document.getElementById('s').textContent=(j.charging?f(j.power_kw,1)+' kW · ':'')+(lim?'limit '+lim+'%':'');"

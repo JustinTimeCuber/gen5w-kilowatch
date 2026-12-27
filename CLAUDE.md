@@ -172,6 +172,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   size doesn't spoil it). Not measured (a short charge, or one while the head unit was off): the middle of the last eight, else 1.15 (two owners'
   charges in our logs: 84 and 87 % reached the battery; Ioniq5_CAN's 95 % is the converter alone). DC, and "away" faster than 12 kW: nothing added.
   Sessions from before 0.1.2 keep their cost.
+- Battery level as a whole percent: `core/Level` (Jacob, 2026-12-27: 64 % here, 63 in the car). The car sends half percents and its screens and ccNC drop the half; never `Math.round` a level (the phone page and the server too). Logs, Home Assistant and `share` JSON keep the half.
 - Energy added while charging (`core/Added`, `Session.shown`; Nick, 2026-12-26): the level's half percents are some 4 min apart at 7 kW, so between them the power (AC less the usual losses) is added up,
   kept within the level's figure and one step above it. Only shown (dash, phone page, server, Home Assistant): the log and cost use `kwh`. Test: `CoreTest.added`.
 - Energy page (`DashView.energy`, page 4, second on the rail; owner's call, 2026-12-24: its own page, not on the Charging page): the battery with a

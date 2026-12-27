@@ -61,7 +61,7 @@ public final class Shared {
         this.now = now;
         boolean live = s != null;
         if (!live && !waiting(null, false)) return new String[] { "—", "", "No reading from the car" };
-        String at = live ? Math.round(s.soc) + "%" : "—", title = title(s, live);
+        String at = live ? Level.whole(s.soc) + "%" : "—", title = title(s, live);
         if (live && s.charging) {
             int to = s.fast ? s.targetDc : s.targetAc;
             String kw = Float.isNaN(s.powerKw) ? "" : (s.powerEstimated ? "About " : "") + num(s.powerKw) + " kW", time = s.minutesLeft > 0 ? left(s.minutesLeft) + " left" : "";
@@ -80,7 +80,7 @@ public final class Shared {
     }
 
     String line(Snapshot s, boolean live) {
-        int at = live ? Math.round(s.soc) : -1;
+        int at = live ? Level.whole(s.soc) : -1;
         if (live && s.charging) {
             int to = s.fast ? s.targetDc : s.targetAc;
             return at + "%" + (to > 0 ? " of " + to + "%" : "") + (s.minutesLeft > 0 ? " · " + left(s.minutesLeft) + " left" : "");

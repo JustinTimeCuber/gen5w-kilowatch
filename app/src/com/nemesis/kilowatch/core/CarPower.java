@@ -28,7 +28,7 @@ public final class CarPower {
     /** what the limit means at the level now, or "" */
     public static String limitNote(Snapshot s, int pct) {
         if (s == null || Float.isNaN(s.soc) || pct < s.soc) return "";
-        return "The battery is at " + Math.round(s.soc) + "%, so V2L " + (s.state == Snapshot.State.V2L ? "stops as soon as this is sent." : "won't start.");
+        return "The battery is at " + Level.whole(s.soc) + "%, so V2L " + (s.state == Snapshot.State.V2L ? "stops as soon as this is sent." : "won't start.");
     }
 
     public static String limitDone(int asked, int got) {

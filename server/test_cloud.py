@@ -126,6 +126,7 @@ class SelfHosted(unittest.TestCase):
         b.post("/car/%d/stop" % car, {"csrf": b.csrf()})
         self.assertIn("waiting for the car", b.get("/"))
         st, r = api(base, "/api/car/status", {"state": "ac", "battery": 63.5}, tok)
+        self.assertIn(">63%<", b.get("/"), "63.5 reads 63, as in the car")
         self.assertEqual([c["kind"] for c in r["commands"]], ["stop"])
         self.assertEqual(api(base, "/api/car/status", {"state": "ac"}, tok)[1]["commands"], [], "sent once")
         api(base, "/api/car/ack", {"id": r["commands"][0]["id"], "ok": True, "message": "Limit lowered to 60%"}, tok)

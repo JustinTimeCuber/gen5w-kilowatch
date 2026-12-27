@@ -32,9 +32,9 @@ public final class ChargeEnd {
         if (since == 0) { since = s.time; return null; }
         if (s.time - since < SETTLE) return null;
         was = false;
-        soc = Math.round(s.soc);
+        soc = Level.whole(s.soc);
         limit = target;
-        complete = target > 0 && soc >= target - 1;
+        complete = target > 0 && s.soc >= target - 1.5f;
         if (complete) return (fast ? "Fast charge" : "Charge") + " complete: " + soc + "%.";
         return (fast ? "Fast charging" : "Charging") + " stopped at " + soc + "%" + (target > 0 ? " (limit " + target + "%)" : "")
             + ". Still plugged in.";

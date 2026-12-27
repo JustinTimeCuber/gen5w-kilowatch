@@ -1,5 +1,6 @@
 package com.nemesis.kilowatch;
 
+import com.nemesis.kilowatch.core.Level;
 import android.content.Context;
 
 import com.nemesis.kilowatch.core.ChargeEnd;
@@ -53,7 +54,7 @@ public final class CcncOffer extends CcncExtension {
         String[] t = Share.gather(c).card(s, System.currentTimeMillis());
         Widget w = new Widget().value(t[0]).lines(t[1], t[2]).icon(CcncIcon.of(CcncIcon.CHARGE, CcncLook.light(c)));
         if (s == null) return w;
-        w.progress(Math.round(s.soc)).on(s.charging);
+        w.progress(Level.whole(s.soc)).on(s.charging);
         if (!CarWriter.allowed(c)) return w;
         Precondition p = PrecondControl.state;
         boolean port = s.park && !s.plugged;   // three at most: the door before the plug is in, the plan after

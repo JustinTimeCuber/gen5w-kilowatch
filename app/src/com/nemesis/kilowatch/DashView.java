@@ -1,5 +1,6 @@
 package com.nemesis.kilowatch;
 
+import com.nemesis.kilowatch.core.Level;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -1331,14 +1332,14 @@ final class DashView extends View {
         float gw = p.measureText(goal), gx = Math.min(rr - gw, Math.max(l, xt - gw / 2));
         if (target > 0) text(goal, gx, b + 36, 26, moved >= 0 ? TEXT : DIM, moved >= 0 ? medium : regular, Paint.Align.LEFT); else gx = rr;
         // how much came in, in it; where it began under it
-        String plus = "+" + Math.round(s.soc - from) + "%";
+        String plus = "+" + Level.gain(from, s.soc) + "%";
         float room = Math.min(xs, free ? px - 30 : xs);
         p.setTextSize(36); p.setTypeface(medium);
 // the range that came in takes turns with it, every 4 s (Nick, 2026-12-26), when it's known (not after a restart) and there's room
         String far = x == null || Float.isNaN(x.range0) || Float.isNaN(x.range1) || x.range1 - x.range0 < 1 ? "" : "+" + Format.dist(s, x.range1 - x.range0) + " " + Format.unit(s);
         long turn = now % 8000;
         boolean other = turn >= 4000 && !far.isEmpty() && room - xf > p.measureText(far) + 36;
-        if (s.soc - from >= 0.5f && room - xf > p.measureText(plus) + 36) {
+        if (Level.gain(from, s.soc) >= 1 && room - xf > p.measureText(plus) + 36) {
             boolean both = !far.isEmpty() && room - xf > p.measureText(far) + 36;
             float fade = both && animations ? Math.min(1, Math.min(turn % 4000, 4000 - turn % 4000) / 250f) : 1;
             plain = day; text(other ? far : plus, (xf + room) / 2, my + 13, 36, tint(0xFF06161C, Math.round(255 * fade)), medium, Paint.Align.CENTER); plain = false;
@@ -2826,8 +2827,8 @@ final class DashView extends View {
         text(t.start < 0 ? "no charge tonight" : t.jit ? "charges just in time" : "charges for tomorrow",
             340, top2 + 76, 24, GREY, regular, Paint.Align.LEFT);
         if (t.start < 0) {
-            levelChart(t0, t1, L, R, top2, LH, lo, t.at, -1, -1, t.departure, t.soc, Math.round(t.soc), BLUE,
-                "no charge needed \u00b7 " + Math.round(t.soc) + "% covers tomorrow");
+            levelChart(t0, t1, L, R, top2, LH, lo, t.at, -1, -1, t.departure, t.soc, Level.whole(t.soc), BLUE,
+                "no charge needed \u00b7 " + Level.whole(t.soc) + "% covers tomorrow");
         } else {
             levelChart(t0, t1, L, R, top2, LH, lo, t.at, t.start, t.end, t.departure, t.soc, t.target, GREEN,
                 "ready at " + t.target + "%" + (full[1] > 0 ? " \u00b7 " + com.nemesis.kilowatch.core.Tonight.span(full[1]) : ""));
@@ -3021,8 +3022,8 @@ final class DashView extends View {
         if (xd - xe > 1) area(xe, xd, charge ? ye : ys, charge ? ye : ys, yb, endColor, false);
         c.restoreToCount(save);
         // marks: the plug-in level, the end level, a bolt where charging starts
-        if (charge && xs - xa < 30) text(Math.round(soc) + "%", xa - 16, ys + (squeeze < 1 ? 20 : 5), 24, DIM, regular, Paint.Align.RIGHT);   // charging from plug-in
-        else text(Math.round(soc) + "%", xa + 8, ys - 12, 24, DIM, regular, Paint.Align.LEFT);
+        if (charge && xs - xa < 30) text(Level.whole(soc) + "%", xa - 16, ys + (squeeze < 1 ? 20 : 5), 24, DIM, regular, Paint.Align.RIGHT);   // charging from plug-in
+        else text(Level.whole(soc) + "%", xa + 8, ys - 12, 24, DIM, regular, Paint.Align.LEFT);
         if (charge) {
             p.setColor(0xFF0F171F); c.drawCircle(xs, ys, 11, p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(CYAN); c.drawCircle(xs, ys, 11, p); p.setStyle(Paint.Style.FILL);
@@ -3710,7 +3711,7 @@ final class DashView extends View {
         for (int k = 1; k < 10; k++) { float g = 160 + 448 * k / 10f; if (g > b0 + 3 && g < b1 - 3) c.drawRect(g, 290, g + 1.5f, 312, p); }
         String from = Format.pct(x.soc0) + "%", to = Format.pct(x.soc1) + "%";
         text(from + " \u2192 " + to, 160, 340, 26, TEXT, regular, Paint.Align.LEFT);
-        text("+" + Math.round(x.soc1 - x.soc0) + "%", 608, 340, 26, DIM, regular, Paint.Align.RIGHT);
+        text("+" + Level.gain(x.soc0, x.soc1) + "%", 608, 340, 26, DIM, regular, Paint.Align.RIGHT);
         // rows only for what is known
         float y = 394;
         if (x.wallKwh > x.kwh) {   // what the cost is for

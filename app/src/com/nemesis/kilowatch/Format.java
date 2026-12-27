@@ -17,8 +17,9 @@ final class Format {
         return String.format(Locale.US, "%." + decimals + "f", v);
     }
 
+    /** a battery level, as the car shows it */
     static String pct(float v) {
-        return Float.isNaN(v) || v < 0 ? DASH : String.format(Locale.US, "%.0f", v);
+        return Float.isNaN(v) || v < 0 ? DASH : String.valueOf(com.nemesis.kilowatch.core.Level.whole(v));
     }
 
     static String duration(int minutes) {

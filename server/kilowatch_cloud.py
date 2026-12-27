@@ -291,6 +291,11 @@ def fmt(v, d=0, unit=""):
     return "—" if v is None else ("%." + str(d) + "f%s") % (float(v), unit)
 
 
+def level(v):
+    """a battery level as the car shows it: the half percent dropped, not rounded up"""
+    return None if v is None else int(float(v) + 0.01)
+
+
 def car_card(car, csrf):
     s = json.loads(car["status"] or "{}")
     rows = []
@@ -331,7 +336,7 @@ def car_card(car, csrf):
         rows.append((e(s["next_trip_to"]) + " and back", "about " + fmt(s["next_trip_battery"], 0, "%")))
     pend = q("SELECT kind, state, result, created FROM commands WHERE car=? ORDER BY id DESC LIMIT 1", car["id"])
     out = ["<div class=c><div class=l>%s</div>" % e(car["name"]),
-           "<div style='font-size:44px;font-weight:300'>%s</div>" % fmt(s.get("battery"), 0, "%"),
+           "<div style='font-size:44px;font-weight:300'>%s</div>" % fmt(level(s.get("battery")), 0, "%"),
            "<div style='font-size:22px'>%s</div>" % e(STATE.get(s.get("state", "unknown"), s.get("state", ""))),
            "<p class=m>Last heard from %s%s</p>" % (ago(car["last_seen"]),
                                                    "" if now() - car["last_seen"] < 180 else ": the head unit is asleep, these are its last values"),
@@ -359,7 +364,7 @@ def car_card(car, csrf):
             d = json.loads(r["data"])
             when = datetime.fromtimestamp(d.get("end", 0) / 1000, timezone.utc).strftime("%b %d")
             out.append("<div class=r><span>%s %s</span><span>%s → %s%% · %s kWh</span></div>" % (
-                when, e(d.get("place", "")), fmt(d.get("soc0")), fmt(d.get("soc1")), fmt(d.get("kwh"), 1)))
+                when, e(d.get("place", "")), fmt(level(d.get("soc0"))), fmt(level(d.get("soc1"))), fmt(d.get("kwh"), 1)))
     out.append("</div>")
     out.append(drives_card(car, s))
     return "".join(out)

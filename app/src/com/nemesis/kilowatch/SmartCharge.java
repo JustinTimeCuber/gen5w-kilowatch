@@ -1,5 +1,6 @@
 package com.nemesis.kilowatch;
 
+import com.nemesis.kilowatch.core.Level;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -291,7 +292,7 @@ final class SmartCharge {
                 else if (t < 0) why.add("tomorrow usually needs your whole limit");
                 else {
                     lowered = t; chargeTo = t; want.acLimit = t;
-                    said.add(s.soc >= t - 0.5f ? "no charge needed: " + Math.round(s.soc) + "% covers tomorrow (usually " + Math.round(need) + "%)"
+                    said.add(s.soc >= t - 0.5f ? "no charge needed: " + Level.whole(s.soc) + "% covers tomorrow (usually " + Math.round(need) + "%)"
                         : "AC limit " + t + "% for tomorrow (usually uses " + Math.round(need) + "%)");
                 }
             }
@@ -310,7 +311,7 @@ final class SmartCharge {
             // the battery is low: leave it to the car's own schedule (at once, or its own off-peak hours). The car's schedule can't
             // "charge to the floor, then wait" without the head unit awake to change it mid-charge,
             // so below the floor the charge isn't held back at all
-            why.add(Math.round(s.soc) + "% is below " + floor(c) + "%, so the car's own schedule decides");
+            why.add(Level.whole(s.soc) + "% is below " + floor(c) + "%, so the car's own schedule decides");
         } else if (s.soc < chargeTo - 0.5f) {
             if (!car.hasOffPeak()) why.add("the car hasn't reported its off-peak schedule yet");
             else {
@@ -341,7 +342,7 @@ final class SmartCharge {
             float out = s.outsideC;
             if (!s.plugged && s.soc < WARM_UNPLUGGED_MIN) {
                 // unplugged it would run on the battery: wait for the plug
-                why.add("not plugged in at " + Math.round(s.soc) + "%: the warm-up waits for the plug");
+                why.add("not plugged in at " + Level.whole(s.soc) + "%: the warm-up waits for the plug");
                 warmLater = true;
             } else if (below < WARM_ALWAYS && Float.isNaN(out)) why.add("no outside temperature yet");
             else if (below < WARM_ALWAYS && out >= below) why.add("not cold enough to warm the car (" + temp(out, s.fahrenheit) + ")");
@@ -473,9 +474,9 @@ final class SmartCharge {
         if (CarWriter.cancelled(c)) return;   // the owner stopped it: not the charger's doing
         int want = s.targetAc > 0 ? Math.min(forL, s.targetAc) : forL;   // a limit lowered since (a stop) counts
         if (s.soc >= want - MISS_MARGIN) return;
-        p.edit().putString("smartPaused:" + at, s.time + "," + Math.round(s.soc) + "," + want).apply();
-        CarWriter.log(c, "smart charging: " + at + " ended at " + Math.round(s.soc) + "%, planned " + want + "%: ready just in time paused there");
-        Monitor.notice("Smart charging paused at " + at + ": the charge ended at " + Math.round(s.soc) + "%, not " + want + "%");
+        p.edit().putString("smartPaused:" + at, s.time + "," + Level.whole(s.soc) + "," + want).apply();
+        CarWriter.log(c, "smart charging: " + at + " ended at " + Level.whole(s.soc) + "%, planned " + want + "%: ready just in time paused there");
+        Monitor.notice("Smart charging paused at " + at + ": the charge ended at " + Level.whole(s.soc) + "%, not " + want + "%");
     }
 
     /** why "Ready just in time" is paused at a place, or null */

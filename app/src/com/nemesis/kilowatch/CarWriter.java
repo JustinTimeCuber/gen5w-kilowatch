@@ -1,5 +1,6 @@
 package com.nemesis.kilowatch;
 
+import com.nemesis.kilowatch.core.Level;
 import android.content.Context;
 
 import com.nemesis.kilowatch.core.CarPower;
@@ -148,7 +149,7 @@ final class CarWriter {
         String why = Stop.why(s);
         if (why != null) return "Can't stop: " + why + ".";
         if (ChargeSwitch.canStop(s)) {
-            if (!restarted && cancel(c, car, who, onScreen)) return "Charging stopped at " + Math.round(s.soc) + "%. Your limits stay as they are.";
+            if (!restarted && cancel(c, car, who, onScreen)) return "Charging stopped at " + Level.whole(s.soc) + "%. Your limits stay as they are.";
             s = Decoder.decode(car, System.currentTimeMillis());
             if (ChargeSwitch.known(s) && !s.charging) return "The charge has ended.";
             why = Stop.limitWhy(s);
