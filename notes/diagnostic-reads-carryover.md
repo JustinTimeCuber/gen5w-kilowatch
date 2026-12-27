@@ -119,3 +119,56 @@ A way with no car access: "Charges before Kilowatch", the scanner's figures type
 - Build the listening stick, and ask the user with the scanner to run it?
 - "Charges before Kilowatch": 0.2.0 or later?
 - The first request of our own (order 3): only after 1 and 2.
+
+## What it would open up, and where the line is (2026-12-26)
+
+Nick asked this straight: if the relay works, it's a big jump in what the head unit can reach in software alone. True. This section is
+for the decision, so it stays high-level on purpose. It is **not** a map of frames or a how-to. No controller is to be talked to until it
+has its own review, and nothing here changes the hard rule: **no CAN frames of our own, only reviewed reads, writes never without a
+separate review and the owner's OK.**
+
+### The jump
+
+Today each feature calls a named stock service (the EV service, the body controller, climate) and gets back what that service chose to
+expose. The relay is different in kind: it's a general request-and-answer path to the car's controllers, so it isn't limited to what a
+service author decided to surface. That's the whole reason it's powerful, and the reason to be careful.
+
+### What reads could reach (categories only)
+
+The car's own code names about 35 controllers. An Ioniq 5 has some of them. Broadly, reads could reach:
+
+- **Battery:** real current and voltage (so real DC power), module temperatures, cell voltages, lifetime energy and charge counts, insulation. The useful one for Kilowatch.
+- **Charger and 12 V converter:** temperatures, input and output. Useful for Battery Watchdog and ICCU warnings.
+- **Motor and vehicle control:** motor and inverter temperatures, drive-train state.
+- **Body, tyres, climate:** sensor values, tyre pressures, stored fault codes.
+- **Safety systems** (airbag, brakes, steering, driver assistance): named, but **off limits** — see below.
+
+Having a name is not having the data: the layout has to be worked out and checked per model, the MICOM may not pass a given controller
+on, and a controller may refuse. So "could reach" is a ceiling, not a promise.
+
+### The real concern: the same path could write
+
+Diagnostic protocols aren't read-only by design. The same relay that sends a read could, in principle, send a write: clearing fault
+codes, actuator tests, session changes, coding. As far as the code shows, the stock service doesn't check who's calling. So the power
+here cuts both ways, and the project's existing line is the right one:
+
+- **Reads only, from a fixed list in the code.** No function that takes raw bytes from anywhere else.
+- **No scanning** to discover what answers.
+- **Never** a write, a session change, a reset, an actuator test or fault-code clearing on this path. A write would be a CAN-frame-class
+  change and is out under the hard rules, full stop — not something a later review "unlocks" lightly.
+- **Safety systems left alone entirely:** airbag, brakes, steering, driver assistance. Not read, not probed.
+- **Never** the VIN, serials, keys or Plug & Charge ids, even though they pass by on the same channel.
+
+### Why keep it narrow even for reads
+
+- Every controller added is another layout to get wrong, and a wrong decode shown as fact is its own harm.
+- More reads mean more traffic on the car's network and more timing clashes with the car's own polls (see the mix-up risk above).
+- The point of the first use (charge counts, one read a day, parked) is to prove the path is safe and polite before anything leans on it.
+  Breadth comes one reviewed controller at a time, if at all — not as a "diagnostics mode".
+
+### So, for the decision
+
+Yes, it would significantly widen what the head unit can see in software. That is the upside (real DC power, battery and charger health)
+and the reason for restraint (the same door opens onto writes and safety systems). The stance stays: prove the narrow read first, keep a
+fixed allow-list, never write on this path without its own review, and leave safety controllers out. Nothing is built until Nick says yes
+to step 3 on its own.
