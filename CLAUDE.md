@@ -255,7 +255,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   sessions in between (waiting at the plug-in level, charging as a steady rise, then resting at
   the unplug level). Only from when trips.csv started; time unplugged isn't seen.
 - Keep it clean (Nick, 2026-12-26: a pass over every screen without ccNC). Charging, Energy, Plan and Settings have one layout for both looks (`charging`, `energy`, `plan`, `settings`), made for the space
-  between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; a charge has one large bar across the screen in both looks, `chargeBar`, flat and simple (Nick: no cells, gloss or glow): from where it started to now to the limit,
+  between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; a charge has one large bar across the screen in both looks, `chargeBar`, flat and simple (Nick: no cells, gloss or glow): from where it started to now to the limit, the % and the range added taking turns in it,
   whose handle can be dragged (`dragLimit`: steps of 5 %, never to or under the level now; the panel on the right follows, `limitPanel`; letting go only asks, "Set to 90%" sends the limit in use once,
   `setLimit`; unanswered for 15 s, another page or the charge over: as it was). In the same place (`livePanel`, `ask`): tapped on the kW, the AC speed (`setOBCCurrent`, sent on the choice; not on DC);
   tapped on Time left, "Ready by" (`core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a

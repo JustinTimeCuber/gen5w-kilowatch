@@ -1326,7 +1326,15 @@ final class DashView extends View {
         String plus = "+" + Math.round(s.soc - from) + "%";
         float room = Math.min(xs, free ? px - 30 : xs);
         p.setTextSize(36); p.setTypeface(medium);
-        if (s.soc - from >= 0.5f && room - xf > p.measureText(plus) + 36) { plain = day; text(plus, (xf + room) / 2, my + 13, 36, 0xFF06161C, medium, Paint.Align.CENTER); plain = false; }
+// the range that came in takes turns with it, every 4 s (Nick, 2026-12-26), when it's known (not after a restart) and there's room
+        String far = x == null || Float.isNaN(x.range0) || Float.isNaN(x.range1) || x.range1 - x.range0 < 1 ? "" : "+" + Format.dist(s, x.range1 - x.range0) + " " + Format.unit(s);
+        long turn = now % 8000;
+        boolean other = turn >= 4000 && !far.isEmpty() && room - xf > p.measureText(far) + 36;
+        if (s.soc - from >= 0.5f && room - xf > p.measureText(plus) + 36) {
+            boolean both = !far.isEmpty() && room - xf > p.measureText(far) + 36;
+            float fade = both && animations ? Math.min(1, Math.min(turn % 4000, 4000 - turn % 4000) / 250f) : 1;
+            plain = day; text(other ? far : plus, (xf + room) / 2, my + 13, 36, tint(0xFF06161C, Math.round(255 * fade)), medium, Paint.Align.CENTER); plain = false;
+        }
         if (x == null) return;
         String start = Format.pct(from) + "% at " + Format.clock(x.start);
         p.setTextSize(26); p.setTypeface(regular);
@@ -4847,7 +4855,7 @@ final class DashView extends View {
         item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, roomy ? 393 : 428, null);
         if (limitDrag >= 0) return;
         button("Cancel", l, t, l + 150, b, false, true, no);
-        button("Set to " + to + "%", l + 166, t, rr, b, true, to != Math.round(limitNow(s)), new Runnable() { public void run() { setLimit(to); } });
+        button("Set to " + to + "%", l + 166, t, rr, b, to != Math.round(limitNow(s)), to != Math.round(limitNow(s)), new Runnable() { public void run() { setLimit(to); } });
         wayBack = no;
     }
 

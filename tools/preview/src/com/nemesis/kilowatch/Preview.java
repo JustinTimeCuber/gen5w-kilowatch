@@ -117,7 +117,7 @@ public final class Preview {
                     .set("VCRM_QCHCHRGRMNTIMEVALCUSTOM", 6).set("ELECTRIC_DTE", 109 + i * 2).set("DTE_QUICK_CHARGER_SOC", 370).set("XEV_MIN_BATT_TEMP", 31), now - (28 - i) * 30000L);
                 q.powerKw = kw; q.powerEstimated = false; Monitor.sessions.update(q); Monitor.latest = q;
             }
-            shot(v, out, "11b-fast-charging-graph");
+            { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); android.os.SystemClock.now = k; }
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 640; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
             {   // the limit dragged: 80 % is at 148 + 17.2 x 80
                 android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); boolean may = sp.getBoolean("allowChanges", true); sp.edit().putBoolean("allowChanges", true).apply();
@@ -154,6 +154,7 @@ public final class Preview {
                     tapOn(v, "Maximum speed \u203a"); tapOn(v, "Reduced"); say("another: sent once", "Reduced speed".equals(v.popupTitle) && v.ask == DashView.NONE); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
                     tapOn(v, "Time left"); say("the handle follows at once", v.limitAsk > 63); long first = v.readyAt; say("Time left opens Ready by", v.ask == DashView.TIME && v.popupTitle == null);
                     shot(v, out, "1n-ready-by"); v.ask = DashView.TIME; shot(v, null, null);
+                    v.readyAt = Monitor.latest.time + 135 * 60000L; v.limitAsk = 80; shot(v, out, "1p-ready-by-as-it-is"); v.ask = DashView.TIME; shot(v, null, null);
                     int l0 = v.limitAsk; float hx = 148 + 17.2f * l0;
                     v.onTouchEvent(new MotionEvent(hx, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(hx + 180, 620, MotionEvent.ACTION_MOVE)); say("dragging moves the time, in whole steps", v.readyAt > first && v.readyAt / 60000 % 5 == 0 && v.limitDrag > l0); shot(v, out, "1o-ready-by-dragged"); v.ask = DashView.TIME;
                     v.onTouchEvent(new MotionEvent(hx + 180, 620, MotionEvent.ACTION_UP)); shot(v, null, null); int l1 = v.limitAsk; say("let go: asked, nothing sent", v.ask == DashView.TIME && l1 > l0 && v.popupTitle == null);
