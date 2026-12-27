@@ -1131,6 +1131,7 @@ final class DashView extends View {
         // only what the title and the numbers don't say (Nick, 2026-12-26: less text here)
         int to = Math.round(target);
         String sub = live ? (to > 0 ? to + "% at " : "Done at ") + Format.doneAt(s) : heat && !v2l || t[1].equals("Not plugged in") ? "" : t[1];
+        if (!roomy && (!heat || v2l)) sub = live ? (s.fast ? "DC · " : "AC · ") + sub : t[1];   // there's room for a little more in Kilowatch's own look (Nick, 2026-12-26)
         text(fitW(sub, 640, 28), l, 154, 28, s.state == Snapshot.State.STOPPED ? AMBER : DIM, regular, Paint.Align.LEFT);
         if (roomy) {
             float w = text(Format.pct(s.soc), l - 6, 298, 148, TEXT, light, Paint.Align.LEFT);
@@ -1160,11 +1161,11 @@ final class DashView extends View {
             line = "";
         } else if (SmartCharge.holding(ctx) && s.plugged && !s.charging) {
             button("Skip tonight", l, bt, rr, bb, false, ok, new Runnable() { public void run() { SmartCharge.skip(ctx); } });
-            line = "";
+            line = roomy ? "" : "Uses the car's own schedule";
         } else if (pc.offered(s) && !(s.charging && !pc.shownOn(s))) {
             boolean shown = pc.shownOn(s), cold = !shown && pc.suggest(s);
             precondButton(l, bt, rr, bb, shown, new Runnable() { public void run() { PrecondControl.toggle(ctx, s); } });
-            line = shown || cold || !pc.note.isEmpty() ? pc.status(s, System.currentTimeMillis()) : "";   // not what the button is for
+            line = !roomy || shown || cold || !pc.note.isEmpty() ? pc.status(s, System.currentTimeMillis()) : "";   // not what the button is for
             if (shown || cold) lc = AMBER;
         } else if (s.charging) {
             String why = com.nemesis.kilowatch.core.Stop.why(s);
@@ -1174,22 +1175,24 @@ final class DashView extends View {
             button("Put limits back", l, bt, rr, bb, true, ok, new Runnable() { public void run() { resumeNow(); } });
             line = "Limits return when you unplug"; lc = AMBER;
         } else line = "";
-        if (!heat || s.battTempC == Integer.MIN_VALUE) text(fitW(line, 520, 26), l, low(460), 26, lc, regular, Paint.Align.LEFT);
+        if (!roomy) text(fitW(line, rr - l, 26), (l + rr) / 2, bb + 36, 26, lc, regular, Paint.Align.CENTER);
+        else if (!heat || s.battTempC == Integer.MIN_VALUE) text(fitW(line, 520, 26), l, 460, 26, lc, regular, Paint.Align.LEFT);
 
         // under the car: the charge port, and the last thing worth telling
-        float mid = 940 + E / 2;
+        float mid = 940 + E / 2, up = roomy ? 0 : 12;
         final boolean open = s.portDoor == ChargePort.DOOR_OPEN;
         if (s.park && !s.plugged) {
-            button("", mid - 140, low(540), mid + 140, low(598), false, ok, new Runnable() { public void run() { portDoor(open); } });
+            button("", mid - 140, low(540) - up, mid + 140, low(598) - up, false, ok, new Runnable() { public void run() { portDoor(open); } });
             String label = open ? "Close port" : "Charge port";
             p.setTextSize(28); p.setTypeface(medium);
             float tw = p.measureText(label), x = mid - (tw + 34) / 2;
-            socket(x + 12, low(569), ok ? (open ? AMBER : TEXT) : GREY);
-            text(label, x + 34, low(579), 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
+            socket(x + 12, low(569) - up, ok ? (open ? AMBER : TEXT) : GREY);
+            text(label, x + 34, low(579) - up, 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
         }
         String said = Monitor.notice;
         if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, low(622), 28, TEXT, regular, Paint.Align.CENTER);
         else if (open && !s.plugged) text("Charge port open", mid, low(622), 28, AMBER, medium, Paint.Align.CENTER);
+        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, low(622), 28, DIM, regular, Paint.Align.CENTER);
 
         // right: the number of the moment over a short list
         float L = 1420 + E, R = 1876 + E, y = 300;
@@ -1203,16 +1206,33 @@ final class DashView extends View {
         String more = idle ? "" : st[4].isEmpty() ? st[3] : st[3].isEmpty() ? st[4] : st[3] + " " + st[4];
         if (!more.isEmpty()) text(fitW(more, R - L, 26), R, 262, 26, s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
         final float step = roomy ? 62 : 70;
+        // Kilowatch's own look says a little more: the range at the limit, what's in the battery, when the last session was
+        String at = roomy || Float.isNaN(s.rangeAtTargetKm) || v2l || target <= 0 ? "" : Format.dist(s, s.rangeAtTargetKm) + " " + Format.unit(s) + " at " + to + "%";
+        float in = roomy ? Float.NaN : com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
+        String held = Float.isNaN(in) ? "" : "\u2248 " + Format.num(in, 1) + " kWh";
+        if (idle && !at.isEmpty()) text(at, R, 262, 28, DIM, regular, Paint.Align.RIGHT);
+        if (!roomy) y += 22;
         if (idle) {
             item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, null); y += step;
             final Sessions.Session last = lastSession();
-            item("Last session", last == null ? Format.DASH : st[1] + " " + st[2], L, R, y, last == null ? null : new Runnable() { public void run() {
-                page = 2; session = last; drive = null; trip = null; sessionFromCharging = true; } }); y += step;
+            Runnable see = last == null ? null : new Runnable() { public void run() { page = 2; session = last; drive = null; trip = null; sessionFromCharging = true; } };
+            if (roomy || last == null) item("Last session", last == null ? Format.DASH : st[1] + " " + st[2], L, R, y, see);
+            else {   // and when, and from what to what
+                text("Last session", L, y, 28, DIM, regular, Paint.Align.LEFT);
+                text(st[1] + " " + st[2], R - 26, y, 28, TEXT, medium, Paint.Align.RIGHT);
+                text(fitW(st[3] + " \u00b7 " + st[4], R - L - 26, 26), R - 26, y + 36, 26, DIM, regular, Paint.Align.RIGHT);
+                text("\u203a", R, y + 18, 32, DIM, regular, Paint.Align.RIGHT);
+                hair(L, R, y + 57); hit(L - 8, y - 38, R + 8, y + 57, see);
+                y += 36;
+            }
+            y += step;
         } else {
             item(live ? "Time left" : st[5], st[6], L, R, y, null); y += step;
             item(live ? "Added" : st[7], st[8], L, R, y, null); y += step;
             item("Range", range, L, R, y, null); y += step;
+            if (!at.isEmpty()) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, null); y += step; }
         }
+        if (!held.isEmpty()) { item("In the battery", held, L, R, y, null); y += step; }
         if (SmartCharge.tonight(ctx) != null && s.plugged) {
             item("Smart charging", "Tonight's plan", L, R, y, new Runnable() { public void run() { tonightOpen = true; } }); y += step;
         }
@@ -1242,6 +1262,7 @@ final class DashView extends View {
         }
         float w = text(Format.pct(s.soc), cx - 14, cy + 32, 92, TEXT, light, Paint.Align.CENTER);
         text("%", cx - 14 + w / 2 + 4, cy + 32, 38, DIM, light, Paint.Align.LEFT);
+        if (target > 0) text((s.state == Snapshot.State.V2L ? "stops at " : "limit ") + Math.round(target) + "%", cx, cy + 70, 24, DIM, regular, Paint.Align.CENTER);
         if (heat) halo(cx, cy, rad + 22, now);
     }
 
