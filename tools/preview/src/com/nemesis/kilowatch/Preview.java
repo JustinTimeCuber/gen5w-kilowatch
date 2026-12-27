@@ -48,7 +48,11 @@ public final class Preview {
         return c;
     }
 
-    public static void main(String[] a) throws Exception {
+    public static void main(String[] a) {
+        try { run(a); } catch (Throwable e) { e.printStackTrace(); System.out.println("FAIL the preview stopped"); System.exit(1); }   // or its other threads keep it waiting for ever
+    }
+
+    static void run(String[] a) throws Exception {
         DashView.animations = false;   // each screen drawn once, as it settles
         // KW_HW=1 (kw.hw): draw as the head unit's GPU renderer does (the default on the car): glows as halos
         if (System.getProperty("kw.hw") != null) android.graphics.Canvas.hardware = true;
@@ -186,7 +190,7 @@ public final class Preview {
         {   // V2L and Utility Mode
             Snapshot before = Monitor.latest, pw = Decoder.decode(ac().set("STD_CHA", 0).set("CHG_STS", 0).set("EV_RDY", 1).set("CHRG_V2XDISCHRGLIMSOCVAL_SYNC", 40).set("VCU_UTILMODUSMSTA", 1).set("MICOM_GEAR_P", 1), System.currentTimeMillis());
             Monitor.latest = pw;
-            tap(v, 718, 72); say("the Plan page's V2L button opens its sheet", v.powerOpen); shot(v, out, "2i-power"); v.height = 640; shot(v, out, "tb-power"); v.height = 720;
+            tapOn(v, "V2L and Utility Mode"); say("the Plan page's V2L button opens its sheet", v.powerOpen); shot(v, out, "2i-power"); v.height = 640; shot(v, out, "tb-power"); v.height = 720;
             for (int i = 0; i < 9; i++) tap(v, 1216, 206); shot(v, out, "2j-power-limit-above-level");
             tap(v, 1355, 532); say("Utility Mode: one tap sends nothing", v.powerOpen); shot(v, out, "2k-power-utility-sure");
             tap(v, 1375, 624); say("Done closes it", !v.powerOpen);
@@ -209,8 +213,8 @@ public final class Preview {
         v.show("Road trip", took, 5000);
         shot(v, out, "3-sent-popup");
         v.popupTitle = null;
-        v.page = 1; tap(v, 1800, 57); shot(v, out, "2h-plan-edit-mode");   // Edit: presets and places open to change
-        tap(v, 1100, 508); v.planEdit = false; shot(v, out, "4-places");   // Home, in edit mode
+        v.page = 1; tapOn(v, "Edit"); shot(v, out, "2h-plan-edit-mode");   // Edit: presets and places open to change
+        tapOn(v, "Home"); v.planEdit = false; shot(v, out, "4-places");   // Home, in edit mode
         tap(v, 1200, 300);   // off-peak hours: its sheet
         shot(v, out, "5f-off-peak-as-the-car");
         tap(v, 1432, 214); tap(v, 1050, 464);   // set them here, off-peak only
@@ -263,9 +267,9 @@ public final class Preview {
         tap(v, 1640, 68); tap(v, 240, 656); tap(v, 1780, 72); shot(v, out, "17c-drives-older"); tap(v, 760, 72);
         ChargePlan editWas = v.edit;
         // near misses, held steppers, and a sheet keeping taps off what's under it
-        v.page = 1; v.planEdit = false; tap(v, 1794, 95); say("a tap 11 px under Edit opens edit mode", v.planEdit); v.planEdit = false;
-        tap(v, 1794, 20); say("and one above it", v.planEdit);
-        v.planEdit = true; tap(v, 1100, 508); v.planEdit = false; shot(v, null, null);
+        v.page = 1; v.planEdit = false; tap(v, 1793, 417); say("a tap 11 px under Edit opens edit mode", v.planEdit); v.planEdit = false;
+        tap(v, 1793, 338); say("and one above it", v.planEdit);
+        v.planEdit = true; tapOn(v, "Home"); v.planEdit = false; shot(v, null, null);
         int ac = v.edit.acLimit;
         v.onTouchEvent(new MotionEvent(694, 188, MotionEvent.ACTION_DOWN));
         for (int i = 0; i < 10; i++) { v.posted.run(); shot(v, null, null); }
@@ -275,8 +279,8 @@ public final class Preview {
         tap(v, 1200, 300); String was = v.edit.name; int lim = v.edit.acLimit; tap(v, 694, 188); say("a sheet keeps taps off the page under it", v.edit.acLimit == lim);
         v.editing = false; v.placeSheet = 0; v.edit = editWas; v.page = 3; v.section = 2;
         boolean remWas = v.getContext().getSharedPreferences("settings", 0).getBoolean("plugReminder", false);
-        tap(v, 800, 500); say("a switch's whole row works", v.getContext().getSharedPreferences("settings", 0).getBoolean("plugReminder", false) != remWas);
-        tap(v, 800, 500); v.section = 0; v.page = 2;
+        tapOn(v, "Plug-in reminder"); say("a switch's whole row works", v.getContext().getSharedPreferences("settings", 0).getBoolean("plugReminder", false) != remWas);
+        tapOn(v, "Plug-in reminder"); v.section = 0; v.page = 2;
         tap(v, 1200, 150); shot(v, out, "7-session");
         v.session = null; tap(v, 1200, 208); shot(v, out, "7b-session-time-of-use");
         v.session = null;
@@ -335,6 +339,7 @@ public final class Preview {
         Cloud.state = "connected"; Cloud.lastSent = System.currentTimeMillis();
         String[] sec = { "changes", "smart-charging", "keys-and-pop-ups", "rates", "remote-access", "backup", "help" };
         for (int i = 0; i < sec.length; i++) { v.section = i; shot(v, out, "8" + (char) ('a' + i) + "-settings-" + sec[i]); if (i == 0) themed(v, out, "settings"); }
+        lists(v, out, "8z-list-"); v.page = 3;
         com.nemesis.kilowatch.core.PackSize.health = 93; v.section = 3; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "8d1-battery-health");
         ctx.getSharedPreferences("settings", 0).edit().putFloat("packOwn", 65f).apply(); shot(v, out, "8d2-battery-own-size");
         ctx.getSharedPreferences("settings", 0).edit().remove("packOwn").apply(); com.nemesis.kilowatch.core.PackSize.health = 0;
@@ -540,17 +545,17 @@ public final class Preview {
                 tap(v, 559, 534); say("Cancel leaves everything", Backups.found == null);
                 sp.edit().putString("cloudToken", tk).putBoolean("odoKm", ok).remove("cloudBackupAt").apply(); Backups.said = null; }
             v.section = 6;
-            tap(v, 1550, 156); say("Support opens", v.supportOpen); shot(v, out, "20c-support"); v.height = 640; shot(v, out, "tb-support"); v.height = 720;
+            tapOn(v, "Support Kilowatch"); say("Support opens", v.supportOpen); shot(v, out, "20c-support"); v.height = 640; shot(v, out, "tb-support"); v.height = 720;
             tap(v, 1375, 612); say("and closes", !v.supportOpen);
-            tap(v, 1640, 382); say("Delete drives asks first", had > 0 && Monitor.drives.history().size() == had);
+            tapOn(v, "Delete drives"); say("Delete drives asks first", had > 0 && Monitor.drives.history().size() == had);
             shot(v, out, "20-help-delete-drives");
             android.os.SystemClock.now += 7000;
-            tap(v, 1640, 382); say("and forgets the question after a while", Monitor.drives.history().size() == had);
-            tap(v, 1640, 382); say("tapped twice, they're gone", Monitor.drives.history().isEmpty());
+            tapOn(v, "Delete drives"); say("and forgets the question after a while", Monitor.drives.history().size() == had);
+            tapOn(v, "Tap again to delete"); say("tapped twice, they're gone", Monitor.drives.history().isEmpty());
             v.popupTitle = null;
-            tap(v, 1820, 370); say("the drive log switches off", !ctx.getSharedPreferences("settings", 0).getBoolean("driveLog", true));
-            tap(v, 1527, 266); shot(v, out, "20b-help-drives-off-and-exported");
-            tap(v, 1820, 370);
+            tapOn(v, "Keep a drive log"); say("the drive log switches off", !ctx.getSharedPreferences("settings", 0).getBoolean("driveLog", true));
+            tapOn(v, "Include my drives"); shot(v, out, "20b-help-drives-off-and-exported");
+            tapOn(v, "Keep a drive log");
         }
         // anything, anywhere
         {
@@ -566,6 +571,20 @@ public final class Preview {
     }
 
     static void say(String what, boolean ok) { System.out.println((ok ? "TAP ok   " : "AUDIT TAP FAIL ") + what); }
+
+    /** a tap on what has this text on it, wherever it is; in a settings list, scrolled to first */
+    static void tapOn(DashView v, String text) {
+        draw(v);
+        for (float y = v.listY = 0; ; y += 200) {
+            android.graphics.Audit.start();
+            v.onDraw(new Canvas(new BufferedImage(v.width, v.height, BufferedImage.TYPE_INT_ARGB)));
+            float[] at = android.graphics.Audit.where(text);
+            if (at != null) { v.onTouchEvent(new MotionEvent(at[0], at[1])); return; }
+            if (v.page != 3 || y >= v.listMax) break;
+            v.listY = y + 200;
+        }
+        say("\"" + text + "\" is there to tap", false);
+    }
 
     static void tap(DashView v, float x, float y) {
         shot(v, null, null);   // hit targets come from the last frame
@@ -705,6 +724,21 @@ public final class Preview {
         DashView.carShown = null; v.carImg = null; v.carTried = false;
     }
 
+    /** every settings list, scrolled to its end */
+    static void lists(DashView v, File dir, String name) {
+        int[][] all = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 2, 0, 1 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 1, 0 }, { 4, 2, 0 }, { 4, 3, 0 }, { 5, 0, 0 }, { 6, 0, 0 } };
+        for (int[] a : all) {
+            v.page = 3; v.section = a[0]; v.remotePage = a[1]; v.menuSub = a[2];
+            draw(v);
+            for (int k = 0; k < 9; k++) {
+                shot(v, dir, name + a[0] + a[1] + a[2] + "-" + k);
+                if (v.listY >= v.listMax) break;
+                v.listY += 420;
+            }
+        }
+        v.section = v.remotePage = v.menuSub = 0;
+    }
+
     static void themed(DashView v, File dir, String name) {
         CcncBar.title = "A song with quite a long title"; CcncBar.artist = "Someone"; CcncBar.at = 90000; CcncBar.length = 200000;
         for (String id : new String[] { "nebula", "starfield", "sunset", "day", "mono", "font" }) {
@@ -717,16 +751,7 @@ public final class Preview {
         }
         if (name.equals("settings")) {   // the lists: every one of them to its end, and a finger on one
             CcncLook.Theme t = CcncLook.builtIn("nebula", 0); t.picture = sky(false); CcncLook.use(t); v.restyle();
-            int[][] all = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 2, 0, 1 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 1, 0 }, { 4, 2, 0 }, { 4, 3, 0 }, { 5, 0, 0 }, { 6, 0, 0 } };
-            for (int[] a : all) {
-                v.page = 3; v.section = a[0]; v.remotePage = a[1]; v.menuSub = a[2];
-                draw(v);
-                for (int k = 0; k < 9; k++) {
-                    shot(v, dir, "24-list-" + a[0] + a[1] + a[2] + "-" + k);
-                    if (v.listY >= v.listMax) break;
-                    v.listY += 420;
-                }
-            }
+            lists(v, dir, "24-list-");
             v.section = 6; v.remotePage = v.menuSub = 0; draw(v); v.listY = 0; draw(v);
             boolean open = v.supportOpen, news = v.newsDue;
             v.onTouchEvent(new MotionEvent(900, 240, MotionEvent.ACTION_DOWN));

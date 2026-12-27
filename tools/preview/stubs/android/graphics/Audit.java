@@ -84,4 +84,11 @@ public final class Audit {
     }
 
     public static void start() { clear(); }
+
+    /** the middle of a text drawn since then (the last one, if there are more); null: it isn't there */
+    public static float[] where(String s) {
+        float[] at = null;
+        for (Txt t : texts) if (t.s.equals(s)) at = new float[] { (float) t.b.getCenterX(), (float) t.b.getCenterY() };
+        return at;
+    }
 }

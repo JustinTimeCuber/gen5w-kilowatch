@@ -234,10 +234,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `CcncMedia` is now playing, memory only), its wallpaper, font and icons read on the unit from the installed ccNC Home, never copied here. `DashView.framed`: no rail, the page scaled to fit between
   the bars, cards see-through (`glassy`), on-screen "Back" buttons left out (`wayBack`, which the bar's back and the car's Back use: a new page or sheet needs a "Back"/"Done"/"Cancel" `button`
   or its own `wayBack`). ccNC's font is wider: `squeeze`. The Charging, Energy and Plan pages have layouts of their own there (`roomy`: `chargingCcnc`, `energyCcnc`, `planCcnc`; Nick, 2026-12-26): in the screen's own
-  pixels (`native720`), 28 px text, lists on the wallpaper, tiles only for what's tapped, the wallpaper less dimmed. A change to any of them goes in both versions. Sheets are drawn at full size there.
+  pixels (`native720`), 28 px text, lists on the wallpaper, tiles only for what's tapped, the wallpaper less dimmed. Both looks share them (see Keep it clean). Sheets are drawn at full size there.
   Settings there is as ccNC's own Setup (Nick, 2026-12-26; `settingsCcnc`, from its `Page.java`): the sections' names on the left with a bar at the open one, one scrolling list on the wallpaper (`beginList`/`endList`; rows `item`, `check`,
-  `tick`, `segments`, `spin`, `heading`, `note`), the explanation beside it (`guide`); a row's choices open as a list of their own (`menuSub`, `remotePage`; named in the bar by `crumbs`). The actions are shared with the plain sections
-  (`switchChanges`, `askRate`, `flip`, ...): a new setting goes in both, with one action. Scrolling: `scroll`/`fling`; a drag never taps. Preview `24-list-*` shows every list to its end.
+  `tick`, `segments`, `spin`, `heading`, `note`), the explanation beside it (`guide`); a row's choices open as a list of their own (`menuSub`, `remotePage`; named in the bar by `crumbs`). Scrolling: `scroll`/`fling`; a drag never taps. Preview `24-list-*` shows every list to its end.
   Panels there have no box (`flat`: a thin line between two side by side), tabs are filled (`chip`), rows end in a line. Sheets keep their panel.
   The other pages (History, places, detail pages) are the plain ones at 85 %, with small text drawn larger there (`least`, `grown`: 24 px on the screen or more), so a change to their layout
   is made once; where that needs more room, `least > 0` moves or shortens things. Preview `24-*`, and `KW_LOOK=nebula,day tools/preview/run.sh` draws every screen in those themes with the same checks: run it after any UI change.
@@ -255,6 +254,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   plugged in above 90 % (`careHigh`: 80/85/90, the chip on the chart; worked out again from the logs) and the average level while plugged in, from `trips.csv` and the
   sessions in between (waiting at the plug-in level, charging as a steady rise, then resting at
   the unplug level). Only from when trips.csv started; time unplugged isn't seen.
+- Keep it clean (Nick, 2026-12-26: a pass over every screen without ccNC). Charging, Energy, Plan and Settings have one layout for both looks (`charging`, `energy`, `plan`, `settings`), made for the space
+  between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; the battery is a ring, `ring`, and a list opened from a
+  row starts with `back`). No boxes on a page, only on what's tapped (`tile`, `button`) and on sheets; panels are parted by a thin line (`flat`), rows end in one (`hair`). The accent only for what's on or picked,
+  never for a sentence. A line of explanation only where the title doesn't say it; no hint that something can be tapped. Older notes below that name `secSmart`, `switchRow`, rows of the plain look
+  or `*Ccnc` methods mean these.
 - Simpler screens (owner's call, 2026-12-21; nothing removed): say each thing once, show a part's
   choices only while it's on, and open the rest from a one-line summary (`openRow`). The places editor
   shows limits, current and spot, with off-peak hours, departures (`placeSheet` 1/2) and cost
