@@ -71,7 +71,7 @@ public final class Signals {
      * and only when the owner has switched "Let Kilowatch change charge settings" on.
      */
     public static final String[] SETTERS = {
-        "setTargetSOC", "setOBCCurrent", "setEconomicChargeTime", "setDepartTimeNClimateSet",
+        "setTargetSOC", "setVCMSCurrent", "setEconomicChargeTime", "setDepartTimeNClimateSet",
         "setBatteryConditioning",
         // route conditioning (manual preconditioning), only through PrecondControl's Starter
         "setBattCondRouteDis", "setBattCondRemainTime", "setBattCondEvStation",

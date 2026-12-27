@@ -20,7 +20,7 @@ import java.util.Locale;
 
 /**
  * Sends a plan to the car through its own EV service, the way the car's settings screens
- * do: setTargetSOC, setOBCCurrent, setEconomicChargeTime, setDepartTimeNClimateSet,
+ * do: setTargetSOC, setVCMSCurrent, setEconomicChargeTime, setDepartTimeNClimateSet,
  * setBatteryConditioning (Signals.SETTERS; each reviewed in notes/vehicle-commands.md). Off unless the owner
  * switched it on. Every value is range-checked first, each call is logged to
  * commands.log, and the result is read back from the car a few seconds later.
@@ -49,8 +49,9 @@ final class CarWriter {
             }
             if ((ch.commands & Changes.CURRENT) != 0) {
                 if (to.current < 0 || to.current > 2) throw new IllegalArgumentException("current must be 0–2");
-                // a car with one current setting (UNIFICATION_CHARGING_CURRENT 1) takes the first value
-                call(c, car, "setOBCCurrent", new Class<?>[] { int.class, int.class }, to.current, to.current);
+                // as the car's own EV app on a car with a VCMS. The current is only known, so only offered, from that unit's own
+                // status (VCMS_CHGINCURRMODSTA); setOBCCurrent is for cars without one, and changed nothing on an Ioniq 5 (2026-12-26)
+                call(c, car, "setVCMSCurrent", new Class<?>[] { int.class }, to.current);
             }
             if ((ch.commands & Changes.OFFPEAK) != 0) {
                 int[] e = to.econArray();

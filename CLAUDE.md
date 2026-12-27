@@ -7,7 +7,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 
 ## Rules
 
-- Only the reviewed setters in `Signals.SETTERS` (`setTargetSOC`, `setOBCCurrent`,
+- Only the reviewed setters in `Signals.SETTERS` (`setTargetSOC`, `setVCMSCurrent` (owner's OK 2026-12-26, in place of `setOBCCurrent`, which his car ignored),
   `setEconomicChargeTime`, `setDepartTimeNClimateSet`, `setBatteryConditioning`, and for the
   Precondition button only `setBattCondRouteDis`, `setBattCondRemainTime`, `setBattCondEvStation`,
   and for the charge port button only the body control service's `requestChargeLockDoor(false)` (open)
@@ -15,7 +15,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   since 2026-12-26 `requestImmediatelyCharging` (AC stop, its release, and start: `core/ChargeSwitch`'s three requests only, through `ChargeNow`), and `setV2XDischrgLimSocVal` (20-80 % in tens) and `setUtilModeSet(2)` (on only; READY and Park; two taps), both from Plan > V2L and Utility Mode only, never by a routine, a place or remotely (`core/CarPower`);
   only through `CarWriter`, only while "Let Kilowatch change charge settings" is on (default on
   since 2026-12-18, owner's call; an owner can switch it off), each sent on the owner's tap (or
-  the owner's own automations: places on arrival, full charges, Smart charging), logged (`commands.log`) and read back. A new setter (`setVCMSCurrent`,
+  the owner's own automations: places on arrival, full charges, Smart charging), logged (`commands.log`) and read back. A new setter (
   `setChgStopSta`, DC power, route conditioning, ...) needs its own review first; the notes
   say what is known about each (from the car's own EV app, `HKMC_TAppEV3`). With HMG-API, commands go through `hmgapid vehicle-do`
   once HMG-API offers them.
@@ -259,7 +259,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - Keep it clean (Nick, 2026-12-26: a pass over every screen without ccNC). Charging, Energy, Plan and Settings have one layout for both looks (`charging`, `energy`, `plan`, `settings`), made for the space
   between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; a charge has one large bar across the screen in both looks, `chargeBar`, flat and simple (Nick: no cells, gloss or glow): from where it started to now to the limit, the % and the range added taking turns in it,
   whose handle can be dragged (`dragLimit`: steps of 5 %, never to or under the level now; the panel on the right follows, `limitPanel`; letting go only asks, "Set to 90%" sends the limit in use once,
-  `setLimit`; unanswered for 15 s, another page or the charge over: as it was). In the same place (`livePanel`, `ask`): tapped on the kW, the AC speed (`setOBCCurrent`, sent on the choice; not on DC);
+  `setLimit`; unanswered for 15 s, another page or the charge over: as it was). In the same place (`livePanel`, `ask`): tapped on the kW, the AC speed (`setVCMSCurrent`, sent on the choice; not on DC);
   tapped on Time left, "Ready by" (`core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a
   row starts with `back`). No boxes on a page, only on what's tapped (`tile`, `button`) and on sheets; panels are parted by a thin line (`flat`), rows end in one (`hair`). The accent only for what's on or picked,
   never for a sentence. A line of explanation only where the title doesn't say it; no hint that something can be tapped. Not too bare either (Nick, the same day): in Kilowatch's own look the Charging page keeps the
@@ -414,7 +414,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `CHARGE_STATE` and the inlet types don't change). DC and V2L run on guesses (the owner has
   no DC charger nearby and doesn't use V2L); parked with climate still needed.
 - Setters on the car: `setTargetSOC` works, also while AC charging (2026-12-08: read back
-  80/80, then the owner's 80 -> 100 % mid-charge took). Still open: whether 1 % limits stick, the read-back of the current, the
+  80/80, then the owner's 80 -> 100 % mid-charge took). `setOBCCurrent` did nothing (2026-12-26). Still open: whether 1 % limits stick, `setVCMSCurrent` and its read-back, the
   10-minute minute fields, and what the off-peak mode (`CR_EV_ChgCtrMode`) values mean (kept as
   read until then). The climate temperature is decoded (2-36, see Smart charging), not yet seen on a car.
 - On the car: does the head unit's Android 4.4 reach a self-hosted server (HTTP on the LAN,

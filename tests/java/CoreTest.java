@@ -1920,6 +1920,8 @@ public class CoreTest {
         energyNow();
         drives();
         style();
+        java.util.List<String> set = java.util.Arrays.asList(Signals.SETTERS);
+        check(set.contains("setVCMSCurrent") && !set.contains("setOBCCurrent"), "current: the command the car's EV app uses on these cars");
         added();
         readyBy();
         backup();

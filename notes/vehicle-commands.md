@@ -37,7 +37,21 @@ to the MICOM, which puts it on CAN. Kilowatch sends no CAN frames of its own.
 - Open: the car's own screen steps by 10 %. Whether the car keeps a 1 % step (e.g. 83 %)
   is shown by the read-back ("the car now shows ..."). If it rounds, we'll step by 10 %.
 
+## setVCMSCurrent(int mode)
+
+- In use since 2026-12-26 (owner's OK), in place of `setOBCCurrent`: on his Ioniq 5 (US 260903) that
+  one, sent as Minimum while AC charging, left the current at Maximum.
+- Service: packet `0xc5e`, one byte `getInCurrModeValue(mode)` (0 -> 1, 1 -> 2, 2 -> 3), then after
+  120 ms `0xc5e` with 0 (`HEVService$4`, "setVCMSCurrent() to Default"): a request pulse.
+- The car's EV app (`HKMC_TAppEV3`, `a/a/c.i`, items 0x1b/0x1c): this one when `VCMS_RDY` is 1, else
+  `setOBCCurrent`. With a VCMS it reads the setting back from `VCMS_CHGINCURRMODSTA` (0x3d): 2 is its
+  choice 1, 3 its choice 2, anything else 0 (`a/f`): the same +1.
+- Kilowatch: `mode` 0 Maximum, 1 Reduced, 2 Minimum; only when `VCMS_CHGINCURRMODSTA` reads 1-3, which
+  only a VCMS reports. Not yet tried on a car.
+
 ## setOBCCurrent(int iccb, int evse)
+
+- Not used since 2026-12-26 (see `setVCMSCurrent`): for cars without a VCMS.
 
 - Service: if `UNIFICATION_CHARGING_CURRENT` is 1 (one setting for every charger: our car
   reads 1), sends packet `0xc5b` with `getInCurrModeValue(iccb)` (0 → 1, 1 → 2, 2 → 3),
@@ -47,8 +61,6 @@ to the MICOM, which puts it on CAN. Kilowatch sends no CAN frames of its own.
 - Kilowatch: `mode` 0 Maximum, 1 Reduced, 2 Minimum, sent as (mode, mode). Read back from
   `VCMS_CHGINCURRMODSTA` (1 Maximum, 2 Reduced, 3 Minimum: the same +1 as the service).
   TO CHECK that the read-back signal follows the setting on the car.
-- Not used: `setVCMSCurrent` (packet `0xc5e`, same mapping), until we know which of the two
-  the car's screen uses on E-GMP.
 
 ## setEconomicChargeTime(int[9])
 
@@ -356,7 +368,7 @@ sent on the car's network. A press then runs the Precondition toggle, with its u
 
 Everything else, among them `setV2LMode`, `setV2XInstantRun`,
 `setBattCondEvStationFlag`, `setBattCondEvStationType`, `setPnCModeSta`, `setQckChrgCustom`,
-`setMaxPowerModVal`, `setSchedUpdate`, `setChgStopSta`, `setVCMSCurrent`, `setEVReset`,
+`setMaxPowerModVal`, `setSchedUpdate`, `setChgStopSta`, `setEVReset`,
 `setDepartTime` (PHEV), `reqChargingTimeInfo`, and the USM settings the EV app sets
 (`SetChargingConnectorLockingMode`, `SetSmartRegeneration`, ...).
 
