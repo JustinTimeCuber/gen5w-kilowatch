@@ -156,6 +156,17 @@ public class CoreTest {
         Snapshot s = Decoder.decode(realAc().set("DISPLAY_SOC", 127).set("TARGET_SOC_SLOW", 160), 0);   // 63.5 %, AC limit 80
         ChargePlan p = Stop.plan(s);
         check(p != null && p.acLimit == 60 && p.dcLimit == -1, "stop: AC limit to 60% at 63.5%, DC left alone");
+        {   // the car in the owner's colour: only the paint, its shape kept, how see-through each pixel is kept
+            int w = 200, h = 260, g = 0xFF5A5A5A; int[] car = new int[w * h], mask = new int[w * h];
+            java.util.Arrays.fill(car, g); for (int i = 0; i < w * h / 2; i++) mask[i] = 0xFFFFFFFF;
+            car[0] = 0x802D2D2D; car[w * h - 1] = 0xFF123456;
+            float base = CarPaint.base(car, w);
+            CarPaint.paint(car, mask, CarPaint.COLORS[9], base);
+            check(Math.abs(base - 0x5A) <= 1 && Math.abs((car[1] >> 16 & 255) - 0x9C) <= 3 && Math.abs((car[1] & 255) - 0x30) <= 3 && car[0] >>> 24 == 0x80 && (car[0] >> 16 & 255) < (car[1] >> 16 & 255) * 0.6f
+                && car[w * h - 2] == g && car[w * h - 1] == 0xFF123456, "car colour: paint only, light and shade kept " + base + " " + Integer.toHexString(car[1]));
+            check(CarPaint.index("red") == 9 && CarPaint.index(null) == 0 && CarPaint.index("plaid") == 0 && CarPaint.IDS.length == CarPaint.COLORS.length && CarPaint.NAMES.length == CarPaint.COLORS.length
+                && Backup.keeps("settings", "carColor"), "car colour: unknown is the picture as it comes, and it's in a backup");
+        }
         check(Level.whole(s.soc) == 63 && Level.whole(63f) == 63 && Level.whole(64f) == 64 && Level.whole(99.5f) == 99 && Level.whole(100f) == 100
             && Level.gain(49.5f, 63.5f) == 14 && Level.gain(63f, 63.5f) == 0, "level: 63.5 % reads 63, as in the cluster");
         Changes ch = Changes.between(ChargePlan.fromCar(s), p);

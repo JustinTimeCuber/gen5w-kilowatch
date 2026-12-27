@@ -42,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.1.3 released 2026-12-24; the next is 0.2.0: drive log privacy, regular trips, backups, the new detail pages, driving style, ccNC, the EV6 and Ioniq 6 pictures, the V2L limit and Utility Mode, the AC stop and Resume. Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.0 released 2026-12-27; the next is 0.2.1: car color. Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -173,6 +173,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   charges in our logs: 84 and 87 % reached the battery; Ioniq5_CAN's 95 % is the converter alone). DC, and "away" faster than 12 kW: nothing added.
   Sessions from before 0.1.2 keep their cost.
 - Battery level as a whole percent: `core/Level` (Jacob, 2026-12-27: 64 % here, 63 in the car). The car sends half percents and its screens and ccNC drop the half; never `Math.round` a level (the phone page and the server too). Logs, the status JSON and Home Assistant keep the half.
+- Car color (0.2.1; Nick, 2026-12-27; Settings > Changing settings > Car color, `carColor`, in backups): `core/CarPaint` puts one of ten colours on the grey picture where its mask
+  (`app/assets/paint*.png`, from `tools/car_masks.py`: run it for a new car picture) says there's paint, once per change (`DashView.painted`). Ids never change; plain names, not a maker's. No colour near the
+  ones that say what the car is doing. A new picture: grey, its paint clearly brighter than glass and trim. Preview `26-*`. Not yet on a car.
 - Energy added while charging (`core/Added`, `Session.shown`; Nick, 2026-12-26): the level's half percents are some 4 min apart at 7 kW, so between them the power (AC less the usual losses) is added up,
   kept within the level's figure and one step above it. Only shown (dash, phone page, server, Home Assistant): the log and cost use `kwh`. Test: `CoreTest.added`.
 - Energy page (`DashView.energy`, page 4, second on the rail; owner's call, 2026-12-24: its own page, not on the Charging page): the battery with a

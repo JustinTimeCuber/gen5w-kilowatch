@@ -11,19 +11,9 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.0";
+    static final String ID = "0.2.1";
     static final String[] LINES = {
-        "Works with ccNC: its theme, full screen. ccNC 2.1.2.1 adds widgets.",
-        "Stop an AC charge at any level, limits untouched, and resume it.",
-        "V2L limit and Utility Mode, on the Plan page.",
-        "Regular trips: what each one usually takes (History > Trips).",
-        "Backups to a USB drive or your own server (Settings > Backup).",
-        "Charging: a power graph, and one large bar. Drag its limit.",
-        "While it charges, tap the kW for its speed, or the time left.",
-        "Clearer drive pages: energy recovered, and how your driving did.",
-        "Switch off or delete your drive log. Saved logs hide place names.",
-        "EV6 and Ioniq 6: your own car on the Charging page.",
-        "Fixed: long drives could stop counting at about 34 kWh.",
+        "Your car in its own color: Settings > Changing settings.",
     };
 
     /** true once after an update that brought new LINES */
