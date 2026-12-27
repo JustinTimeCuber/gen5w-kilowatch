@@ -602,7 +602,7 @@ public class SmartSim {
         sp.edit().putInt("smartBuffer", 60).apply();
         check(SmartCharge.buffer(c) == 60, "an old 60 min margin stays");
         // the arrival line on the Charging page: short only when the car took everything
-        check(Monitor.took(Arrays.asList("Charge limits set: AC 80%, DC 80%", "Charging current set: Maximum", "Off-peak hours set", "Battery conditioning on", "Departures set")),
+        check(Monitor.took(Arrays.asList("Charge limits set: AC 80%, DC 80%", "Charging current set: 100%", "Off-peak hours set", "Battery conditioning on", "Departures set")),
             "arrival: the car took it all");
         check(!Monitor.took(Arrays.asList("Charge limits set: AC 80%, DC 80%", "Sent departures; the car shows Off / Off")) && !Monitor.took(new ArrayList<String>())
             && !Monitor.took(Arrays.asList("The EV service isn't answering: nothing sent.")), "arrival: anything else is spelled out");

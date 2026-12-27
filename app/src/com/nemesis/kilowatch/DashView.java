@@ -1235,7 +1235,7 @@ final class DashView extends View {
         if (ask == SPEED && speed < 0 || ask == TIME && Float.isNaN(per)) ask(NONE);
         if (ask == TIME && limitDrag < 0) limitAsk = com.nemesis.kilowatch.core.ReadyBy.limit(s.time, s.soc, per, readyAt);   // the charge goes on meanwhile
         final boolean asking = may && (ask != NONE || limitDrag >= 0);
-        if (speed >= 0 && !s.derated) text(ChargePlan.CURRENT[speed] + " speed \u203a", R, 112, 28, DIM, regular, Paint.Align.RIGHT);
+        if (speed >= 0 && !s.derated) text(ChargePlan.CURRENT[speed] + " current \u203a", R, 112, 28, DIM, regular, Paint.Align.RIGHT);
         if (speed >= 0) hit(R - 320, 84, R + 8, 236, new Runnable() { public void run() { ask(ask == SPEED ? NONE : SPEED); } });
         if (now1 != null && !asking) {   // the charge's power so far (Nick, 2026-12-26)
             powerSoFar(s, now1, A, L, R, roomy ? 250 : 262, roomy ? 308 : 340);
@@ -1481,7 +1481,7 @@ final class DashView extends View {
             text(fitW(pl.name, cw - 44, 28), x + 20, y + (n <= 3 ? 48 : 35), 28, TEXT, medium, Paint.Align.LEFT);
             String rate = pl.tou.on ? touTag(pl) : Float.isNaN(pl.rate) ? "" : " · " + rateText(pl.rate);
             if (n > 3) rate = rate.replace("/kWh", "");   // no room, and the sum says it
-            text(fitW("AC " + pct(pl.acLimit) + (rate.isEmpty() && n <= 3 ? " · " + cur(pl.current) : rate) + (auto ? " · auto" : ""), cw - 32, 26), x + 20, y + (n <= 3 ? 86 : 66), 26, DIM, regular, Paint.Align.LEFT);
+            text(fitW("AC " + pct(pl.acLimit) + (rate.isEmpty() && n <= 3 ? " · " + cur(pl.current) + " current" : rate) + (auto ? " · auto" : ""), cw - 32, 26), x + 20, y + (n <= 3 ? 86 : 66), 26, DIM, regular, Paint.Align.LEFT);
             if (planEdit) { editable(x, y, x + cw, y + ch); pencil(x + cw - 26, y + 26, CYAN); }
             hit(x, y, x + cw, y + ch, new Runnable() { public void run() {
                 if (planEdit) { editPlace(k); editing = true; } else open(car, pl);
@@ -4814,7 +4814,7 @@ final class DashView extends View {
     private void setSpeed(int k) {
         ChargePlan want = new ChargePlan();
         want.current = k;
-        if (sendLive(ChargePlan.CURRENT[k] + " speed", want)) { speedSent = k; speedSentAt = SystemClock.uptimeMillis(); }
+        if (sendLive(ChargePlan.CURRENT[k] + " current", want)) { speedSent = k; speedSentAt = SystemClock.uptimeMillis(); }
     }
 
     /** the AC current setting, or the one just sent while the car hasn't said it yet; -1: not known */
@@ -4833,7 +4833,7 @@ final class DashView extends View {
         float is = s.targetForState(), per = perPct(s), t = roomy ? 426 : 474, b = roomy ? 500 : 558, y0 = roomy ? 286 : 300;
         Runnable no = new Runnable() { public void run() { ask(NONE); } };
         if (ask == SPEED) {
-            text("Charging speed", l, y0, 28, DIM, regular, Paint.Align.LEFT);
+            text("Charging current", l, y0, 28, DIM, regular, Paint.Align.LEFT);
             float w = (rr - l - 20) / 3, y = roomy ? 314 : 332;
             for (int i = 0; i < 3; i++) {
                 final int k = i, now = speedNow(s);

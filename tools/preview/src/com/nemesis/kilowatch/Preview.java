@@ -149,9 +149,9 @@ public final class Preview {
                 }
                 {   // on AC: the speed, and a finish time
                     Snapshot fast = Monitor.latest; Monitor.latest = Decoder.decode(ac(), now); Monitor.sessions = keep1; shot(v, null, null);
-                    tapOn(v, "Maximum speed \u203a"); say("the kW opens the charging speed", v.ask == DashView.SPEED && v.popupTitle == null); shot(v, out, "1m-speed"); v.ask = DashView.SPEED;
-                    tapOn(v, "Maximum"); say("the one it has: nothing sent", v.ask == DashView.NONE && v.popupTitle == null);
-                    tapOn(v, "Maximum speed \u203a"); tapOn(v, "Reduced"); say("another: sent once", "Reduced speed".equals(v.popupTitle) && v.ask == DashView.NONE); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
+                    tapOn(v, "100% current \u203a"); say("the kW opens the charging speed", v.ask == DashView.SPEED && v.popupTitle == null); shot(v, out, "1m-speed"); v.ask = DashView.SPEED;
+                    tapOn(v, "100%"); say("the one it has: nothing sent", v.ask == DashView.NONE && v.popupTitle == null);
+                    tapOn(v, "100% current \u203a"); tapOn(v, "90%"); say("another: sent once", "90% current".equals(v.popupTitle) && v.ask == DashView.NONE); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
                     tapOn(v, "Time left"); say("the handle follows at once", v.limitAsk > 63); long first = v.readyAt; say("Time left opens Ready by", v.ask == DashView.TIME && v.popupTitle == null);
                     shot(v, out, "1n-ready-by"); v.ask = DashView.TIME; shot(v, null, null);
                     v.readyAt = Monitor.latest.time + 135 * 60000L; v.limitAsk = 80; shot(v, out, "1p-ready-by-as-it-is"); v.ask = DashView.TIME; shot(v, null, null);
@@ -162,7 +162,7 @@ public final class Preview {
                     tapOn(v, "Time left"); android.os.SystemClock.now += 16000; shot(v, null, null); say("Ready by, not answered: gone", v.ask == DashView.NONE);
                     Monitor.latest = fast; tap(v, 1750, 170); say("no speed to choose on DC", v.ask == DashView.NONE);
                     CcncLook.Theme t = CcncLook.builtIn("nebula", 0); t.picture = sky(false); Monitor.latest = Decoder.decode(ac(), now); CcncLook.use(t); v.restyle();
-                    tapOn(v, "Maximum speed \u203a"); shot(v, out, "24-speed"); tapOn(v, "Cancel"); tapOn(v, "Time left"); shot(v, out, "24-ready-by"); tapOn(v, "Cancel"); say("ccNC look: both close again", v.ask == DashView.NONE); CcncLook.use(null); v.restyle();
+                    tapOn(v, "100% current \u203a"); shot(v, out, "24-speed"); tapOn(v, "Cancel"); tapOn(v, "Time left"); shot(v, out, "24-ready-by"); tapOn(v, "Cancel"); say("ccNC look: both close again", v.ask == DashView.NONE); CcncLook.use(null); v.restyle();
                     Monitor.latest = fast; Monitor.sessions = new Sessions(new Monitor.FileStore(dir));
                 }
                 sp.edit().putBoolean("allowChanges", may).apply();
@@ -279,7 +279,7 @@ public final class Preview {
         // a preset sent: the popup with what the car took (as CarWriter.send reads it back)
         java.util.List<String> took = new java.util.ArrayList<String>();
         took.add("Charge limits set: AC 90%, DC 80%.");
-        took.add("Charging current set: Maximum.");
+        took.add("Charging current set: 100%.");
         v.show("Road trip", took, 5000);
         shot(v, out, "3-sent-popup");
         v.popupTitle = null;

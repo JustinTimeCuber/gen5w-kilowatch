@@ -40,13 +40,15 @@ to the MICOM, which puts it on CAN. Kilowatch sends no CAN frames of its own.
 ## setVCMSCurrent(int mode)
 
 - In use since 2026-12-26 (owner's OK), in place of `setOBCCurrent`: on his Ioniq 5 (US 260903) that
-  one, sent as Minimum while AC charging, left the current at Maximum.
+  one, sent as 60 % while AC charging, left the current at 100 %.
 - Service: packet `0xc5e`, one byte `getInCurrModeValue(mode)` (0 -> 1, 1 -> 2, 2 -> 3), then after
   120 ms `0xc5e` with 0 (`HEVService$4`, "setVCMSCurrent() to Default"): a request pulse.
 - The car's EV app (`HKMC_TAppEV3`, `a/a/c.i`, items 0x1b/0x1c): this one when `VCMS_RDY` is 1, else
   `setOBCCurrent`. With a VCMS it reads the setting back from `VCMS_CHGINCURRMODSTA` (0x3d): 2 is its
   choice 1, 3 its choice 2, anything else 0 (`a/f`): the same +1.
-- Kilowatch: `mode` 0 Maximum, 1 Reduced, 2 Minimum; only when `VCMS_CHGINCURRMODSTA` reads 1-3, which
+- The car's EV settings call the three 100 %, 90 % and 60 %, and so does Kilowatch (0-2). Set to 60 % there
+  mid-charge, the same car went from 6.6 to 3.9 kW (2026-12-26).
+- Kilowatch: only when `VCMS_CHGINCURRMODSTA` reads 1-3, which
   only a VCMS reports. Not yet tried on a car.
 
 ## setOBCCurrent(int iccb, int evse)

@@ -59,7 +59,7 @@ public class CoreTest {
 
     static void plans() {
         ChargePlan car = ChargePlan.fromCar(carWithPlan());
-        check(car.acLimit == 100 && car.dcLimit == 100 && car.current == 0, "plan: limits 100/100, current Maximum (raw 1)");
+        check(car.acLimit == 100 && car.dcLimit == 100 && car.current == 0, "plan: limits 100/100, current 100 % (raw 1)");
         check(car.weekday[0] == 23 * 60 && car.weekday[1] == 7 * 60 && car.weekend[1] == 8 * 60 + 30, "plan: off-peak hours, 10-minute steps");
         check(car.offPeakMode == 1, "plan: off-peak mode kept raw");
         check(car.deps[0].on && car.deps[0].minutes == 7 * 60 + 30 && "Weekdays".equals(car.deps[0].days()) && car.deps[0].climate,
