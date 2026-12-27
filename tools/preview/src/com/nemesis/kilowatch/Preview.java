@@ -117,7 +117,8 @@ public final class Preview {
                     .set("VCRM_QCHCHRGRMNTIMEVALCUSTOM", 6).set("ELECTRIC_DTE", 109 + i * 2).set("DTE_QUICK_CHARGER_SOC", 370).set("XEV_MIN_BATT_TEMP", 31), now - (28 - i) * 30000L);
                 q.powerKw = kw; q.powerEstimated = false; Monitor.sessions.update(q); Monitor.latest = q;
             }
-            shot(v, out, "11b-fast-charging-graph"); v.height = 640; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            shot(v, out, "11b-fast-charging-graph");
+            if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 640; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
             Monitor.latest.derated = true; shot(v, out, "11c-fast-charging-held-back");
             for (File f : dir.listFiles()) f.delete();
             Monitor.sessions = new Sessions(new Monitor.FileStore(dir));

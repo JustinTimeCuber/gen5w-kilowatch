@@ -138,7 +138,7 @@ final class DashView extends View {
         }
         p.setTextScaleX(squeeze);
         wash = null;
-        bg = glow = platform = railShader = chargeShade = barAdded = null;
+        bg = glow = platform = railShader = chargeShade = barTrack = null;
         cardShaders.clear(); sheetShaders.clear();
         shownKey = Integer.MIN_VALUE; transAt = 0;   // no slide between two looks
         invalidate();
@@ -1202,9 +1202,9 @@ final class DashView extends View {
             text(label, x + 34, low(579) - up, 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
         }
         String said = Monitor.notice;
-        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? 584 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
+        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
         else if (open && !s.plugged) text("Charge port open", mid, low(622), 28, AMBER, medium, Paint.Align.CENTER);
-        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? 584 : low(622), 28, DIM, regular, Paint.Align.CENTER);
+        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? 573 : low(622), 28, DIM, regular, Paint.Align.CENTER);
 
         // right: the number of the moment over a short list
         float L = 1420 + E, R = 1876 + E, y = 300;
@@ -1261,64 +1261,91 @@ final class DashView extends View {
         }
     }
 
-    private Shader barAdded, barSheen;
-    private float barKey;
+    private Shader barBefore, barAdded, barTrack, barGloss, barLight, barPush;
     private int barColor;
+    private float barKey;
 
     /**
-     * The charge as one bar, 0 to 100 % of the battery: what was there when it started, what has been added since (light runs along it
-     * towards the end that moves), the way still to go to the limit, breathing, and what's beyond it.
+     * The charge as one large solid bar, 0 to 100 % of the battery (Nick, 2026-12-26: not cells, not a battery): deep colour for what was there
+     * when it started, bright for what has been added since, with light flowing through it and pushing out of the end that moves; the way to the
+     * limit breathes faintly.
      */
     private void chargeBar(Snapshot s, int A, float target, float l, float rr, long now) {
-        final float t = 598, b = 676, z = (rr - l) / 100;
         if (Float.isNaN(s.soc)) return;
+        final float t = 602, b = 674, rad = 36, z = (rr - l) / 100, LIGHT = 520, PUSH = 150;
         Sessions.Session x = Monitor.sessions == null ? null : Monitor.sessions.current();
         float from = x == null || Float.isNaN(x.soc0) ? s.soc : Math.max(0, Math.min(s.soc, x.soc0)), to = target > 0 ? Math.max(s.soc, Math.min(100, target)) : 100;
         float xf = l + z * from, xs = l + z * s.soc, xt = l + z * to;
+        if (barTrack == null || barColor != A || barKey != xf * 4096 + xs) {
+            barColor = A; barKey = xf * 4096 + xs;
+            int dark = 0xFF0C151D;
+            barTrack = new LinearGradient(0, t, 0, b, sk(0xFF0B1218), sk(0xFF192631), Shader.TileMode.CLAMP);
+            barBefore = new LinearGradient(l, 0, Math.max(l + 1, xf), 0, sk(mix(A, dark, 0.76f)), sk(mix(A, dark, 0.5f)), Shader.TileMode.CLAMP);
+            barAdded = new LinearGradient(xf, 0, Math.max(xf + 1, xs), 0, sk(mix(A, dark, 0.16f)), sk(mix(A, 0xFFFFFFFF, 0.22f)), Shader.TileMode.CLAMP);
+            barGloss = new LinearGradient(0, t, 0, b, new int[] { 0x38FFFFFF, 0x0CFFFFFF, 0x00000000, 0x3A000000 }, new float[] { 0, 0.42f, 0.5f, 1 }, Shader.TileMode.CLAMP);
+            barLight = new LinearGradient(0, 0, LIGHT, 0, new int[] { 0x00FFFFFF, 0x12FFFFFF, 0x5CFFFFFF, 0x00FFFFFF }, new float[] { 0, 0.45f, 0.86f, 1 }, Shader.TileMode.CLAMP);
+            barPush = new LinearGradient(0, 0, PUSH, 0, new int[] { sk(tint(A, 0xB0)), sk(tint(A, 0x38)), sk(tint(A, 0)) }, new float[] { 0, 0.4f, 1 }, Shader.TileMode.CLAMP);
+        }
+        float breath = 0.5f + 0.5f * (float) Math.sin(now / 2600.0 * 2 * Math.PI);
         p.setStyle(Paint.Style.FILL);
-        r.set(l, t, rr, b); p.setColor(0xFF121C26); c.drawRoundRect(r, 16, 16, p);
-        float breath = 0.5f + 0.5f * (float) Math.sin(now / 1800.0 * 2 * Math.PI);
-        c.save();
-        c.clipRect(xs - 20, t, xt, b);   // to the limit: straight at its end unless that's the bar's own
-        r.set(l, t, rr, b); p.setColor(tint(A, 0x20 + (int) (0x1C * breath))); c.drawRoundRect(r, 16, 16, p);
+        // a halo around what's been added, then the track over it
+        if (xs - xf > 2) { r.set(xf, t, xs, b); glowRect(r, 10, 10 + 6 * breath, tint(A, 0x58)); p.setColor(0xFF0B1218); c.drawRoundRect(r, 10, 10, p); p.clearShadowLayer(); }
+        slab(barTrack, l, rr, l, rr, t, b, rad);
+        if (xt > xs) { c.save(); c.clipRect(xs, t, xt, b); r.set(l, t, rr, b); p.setColor(tint(A, 0x16 + (int) (0x14 * breath))); c.drawRoundRect(r, rad, rad, p); c.restore(); }
+        // light pushing out of the moving end, into what's still empty
+        float reach = PUSH * (0.6f + 0.4f * breath);
+        c.save(); c.clipRect(xs, t, Math.min(rr - 4, xs + reach), b);
+        c.translate(xs, 0); c.scale(reach / PUSH, 1);
+        p.setColor(0xFF000000); p.setShader(barPush); c.drawRect(0, t, PUSH, b, p); p.setShader(null);
         c.restore();
-        // what was there, then what's added: one shape, two shades
-        c.save(); c.clipRect(l, t, xs, b);
-        r.set(l, t, rr, b); p.setColor(0xFF0E161E); c.drawRoundRect(r, 16, 16, p);
-        p.setColor(tint(A, 0x66)); c.drawRoundRect(r, 16, 16, p);
-        c.restore();
-        if (xs - xf >= 1) {
-            if (barAdded == null || barColor != A || Math.abs(barKey - xf - rr) > 1) {
-                barColor = A; barKey = xf + rr;
-                barAdded = new LinearGradient(xf, 0, rr, 0, sk(tint(A, 0xC0)), sk(A), Shader.TileMode.CLAMP);
-                barSheen = new LinearGradient(0, 0, 260, 0, new int[] { 0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF }, null, Shader.TileMode.CLAMP);
-            }
-            c.save(); c.clipRect(xf, t, xs, b);
-            r.set(l, t, rr, b);
-            p.setColor(0xFF000000); p.setShader(barAdded); c.drawRoundRect(r, 16, 16, p);
-            float run = xs - xf + 260, at = xf - 260 + run * (now % 2400) / 2400f;   // the light, along what's added
-            c.translate(at, 0); p.setShader(barSheen); c.drawRect(0, t, 260, b, p); p.setShader(null);
+        // the bar itself
+        slab(barBefore, l, xf, l, rr, t, b, rad);
+        if (xs > xf) slab(barAdded, xf, xs, l, rr, t, b, rad);
+        slab(barGloss, l, xs, l, rr, t, b, rad);
+        // light flowing through it to the end, slower than the eye chases; faint before the start, clear after it
+        float at = l - LIGHT + (xs - l + LIGHT) * (now % 3200) / 3200f;
+        for (int k = 0; k < 2; k++) {
+            float a = Math.max(k == 0 ? l + 10 : xf, at), e = Math.min(k == 0 ? xf : xs, at + LIGHT);
+            if (e <= a) continue;
+            c.save(); c.clipRect(a, t + (k == 0 ? 1 : 0), e, b); c.translate(at, 0);
+            p.setColor(0xFF000000); p.setShader(barLight); p.setAlpha(k == 0 ? 0x50 : 0xFF); c.drawRect(0, t, LIGHT, b, p); p.setShader(null); p.setAlpha(255);
             c.restore();
-            r.set(xf - 1.5f, t, xf + 1.5f, b); p.setColor(0xFF080D12); c.drawRect(r, p);   // where it began
         }
         // the end that moves
-        r.set(xs - 3, t - 4, xs + 3, b + 4);
-        glowRect(r, 3, 6 + 6 * breath, tint(A, 0xCC));
-        p.setColor(0xFFF2FBFE); c.drawRoundRect(r, 3, 3, p);
-        if (to < 100) { r.set(xt - 1.5f, t - 4, xt + 1.5f, b + 4); p.setColor(DIM); c.drawRoundRect(r, 1.5f, 1.5f, p); }
-        // in it: how much was added; under it: where from, and to where
-        String plus = "+" + Math.round(s.soc - from) + "%";
-        p.setTextSize(38); p.setTypeface(medium);
-        if (s.soc - from >= 0.5f && xs - xf > p.measureText(plus) + 44) text(plus, (xf + xs) / 2, (t + b) / 2 + 13, 38, 0xFF06161C, medium, Paint.Align.CENTER);
-        String end = "limit " + Math.round(to) + "%";
-        p.setTextSize(26); p.setTypeface(regular);
-        float ew = p.measureText(end), ex = Math.min(rr - ew, Math.max(l, xt - ew / 2));
-        if (target > 0) text(end, ex, b + 36, 26, DIM, regular, Paint.Align.LEFT); else ex = rr;
-        if (x != null) {
-            String start = Format.pct(from) + "% at " + Format.clock(x.start);
-            float sw = p.measureText(start), sx = Math.max(l, Math.min(xf - 1.5f, ex - sw - 28));
-            text(start, sx, b + 36, 26, DIM, regular, Paint.Align.LEFT);
+        if (s.soc < 99.5f) {
+            r.set(xs - 2, t, xs + 2, b);
+            glowRect(r, 2, 6 + 5 * breath, tint(A, 0xD0));
+            p.setColor(0xFFF2FBFE); c.drawRoundRect(r, 2, 2, p); p.clearShadowLayer();
         }
+        // the limit, its name under it
+        String goal = "limit " + Math.round(to) + "%";
+        p.setTextSize(26); p.setTypeface(regular);
+        float gw = p.measureText(goal), gx = Math.min(rr - gw, Math.max(l, xt - gw / 2));
+        if (target > 0) {
+            if (to < 99.5f) { p.setColor(TEXT); r.set(xt - 1.5f, t - 6, xt + 1.5f, b + 6); c.drawRoundRect(r, 1.5f, 1.5f, p); }
+            text(goal, gx, b + 38, 26, DIM, regular, Paint.Align.LEFT);
+        } else gx = rr;
+        // where it began, and how much came in
+        if (x == null) return;
+        String start = Format.pct(from) + "% at " + Format.clock(x.start), plus = s.soc - from >= 0.5f ? "+" + Math.round(s.soc - from) + "%" : "";
+        p.setTextSize(26); p.setTypeface(medium); float pw = plus.isEmpty() ? 0 : p.measureText(plus) + 16;
+        p.setTypeface(regular); float sw = p.measureText(start), sx = Math.max(l, Math.min(xf, gx - sw - pw - 28));
+        text(start, sx, b + 38, 26, DIM, regular, Paint.Align.LEFT);
+        text(plus, sx + sw + 16, b + 38, 26, A, medium, Paint.Align.LEFT);
+    }
+
+    /** the part from a to e of a bar with round ends (l to rr) */
+    private void slab(Shader g, float a, float e, float l, float rr, float t, float b, float rad) {
+        if (e <= a) return;
+        c.save(); c.clipRect(a, t, e, b);
+        r.set(l, t, rr, b); p.setColor(0xFF000000); p.setShader(g); c.drawRoundRect(r, rad, rad, p); p.setShader(null);
+        c.restore();
+    }
+
+    private static int mix(int a, int b, float k) {
+        int o = 0xFF;
+        for (int sh = 16; sh >= 0; sh -= 8) o = o << 8 | Math.round((a >> sh & 255) * (1 - k) + (b >> sh & 255) * k);
+        return o;
     }
 
     private List<float[]> chargeSoFar = new ArrayList<float[]>();   // this charge's samples as last read, thinned out
