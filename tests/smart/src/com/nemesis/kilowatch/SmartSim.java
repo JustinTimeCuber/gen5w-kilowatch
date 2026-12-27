@@ -134,7 +134,7 @@ public class SmartSim {
     }
 
     /** stopping a charge and starting it again (CarWriter, ChargeSwitch) */
-    static void stopStart(Context c, SharedPreferences sp) throws Exception {
+    static void stopStart(final Context c, SharedPreferences sp) throws Exception {
         Map<String, Integer> f = HevSource.f;
         Map<String, Integer> was = new HashMap<String, Integer>(f);
         Thread.sleep(1500);   // the preconditioning commands from the last test are still going out
@@ -147,6 +147,19 @@ public class SmartSim {
         HevSource.sent.clear();
         r = CarWriter.resume(c, "test");
         check(HevSource.sent.toString().equals("[charge 1,0,80]") && r.startsWith("Charging again, to 80%") && !CarWriter.stopped(c), "resume: a start, to the owner's limit: " + r);
+
+        // under way until it's read back, so the button isn't offered while a tap would be lost; over again whatever happened
+        ChargeNow.on(true);
+        final boolean[] seen = new boolean[2]; final boolean[] end = new boolean[1];
+        Thread look = new Thread(new Runnable() { public void run() { while (!end[0]) {
+            if (CarWriter.cancelled(c) && CarWriter.doing == CarWriter.STOPPING) seen[0] = true;
+            if (CarWriter.cancelled(c) && CarWriter.doing == CarWriter.STARTING) seen[1] = true;
+            try { Thread.sleep(1); } catch (InterruptedException e) { return; }
+        } } });
+        look.start();
+        CarWriter.stop(c, "test", true); boolean after = CarWriter.doing == 0 && CarWriter.cancelled(c);
+        CarWriter.resume(c, "test"); end[0] = true; look.join();
+        check(seen[0] && seen[1] && after && CarWriter.doing == 0, "a stop and a resume are under way until read back");
 
         ChargeNow.car = ChargeNow.DEAF; HevSource.sent.clear();
         r = CarWriter.stop(c, "test", true);

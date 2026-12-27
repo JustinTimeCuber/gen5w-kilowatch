@@ -75,7 +75,7 @@ final class Pages {
             + "var c2=document.getElementById('ctl'),ft=document.getElementById('f');"
             + "if(!j.control){c2.style.display='none';ft.textContent='Status only: stopping a charge from here is switched off in the car.'}"
             + "else{c2.style.display='block';ft.textContent='Your charge limits stay as they are, unless the car only stops with a lower one (always so on DC). Resume starts it again.';"
-            + "if(!busy){if(j.stopped)c2.innerHTML='<div class=l>Stopped from here</div><button onclick=\"act(\\'resume\\')\">Resume charging</button>'+msg();"
+            + "if(!busy){if(j.busy)c2.innerHTML='<p>'+j.busy+'\u2026</p>';else if(j.stopped)c2.innerHTML='<div class=l>Stopped from here</div><button onclick=\"act(\\'resume\\')\">Resume charging</button>'+msg();"
             + "else if(j.can_stop)c2.innerHTML='<button style=\"background:#E8A33A\" onclick=\"act(\\'stop\\')\">Stop charging</button>'+msg();"
             + "else c2.innerHTML='<div class=l>Stop charging</div><p style=\"color:#8D99A6;margin:8px 0 0\">Not now: '+(j.stop_note||'')+'.</p>'+msg()}}"
             + "document.getElementById('u').textContent='Updated '+new Date(j.time).toLocaleTimeString();"

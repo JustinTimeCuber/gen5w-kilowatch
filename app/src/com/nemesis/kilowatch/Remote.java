@@ -266,6 +266,7 @@ final class Remote implements Runnable {
         boolean control = CarWriter.remoteStopAllowed(app);
         String why = Stop.why(Monitor.latest);
         String extra = ",\"control\":" + control + ",\"stopped\":" + CarWriter.stopped(app)
+            + (CarWriter.doing == 0 ? "" : ",\"busy\":\"" + (CarWriter.doing == CarWriter.STOPPING ? "Stopping the charge" : "Starting the charge") + "\"")
             + ",\"can_stop\":" + (control && why == null) + (control && why != null ? ",\"stop_note\":\"" + why + "\"" : "")
             ;
         return j.substring(0, j.length() - 1) + extra + "}";

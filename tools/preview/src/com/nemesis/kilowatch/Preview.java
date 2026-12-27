@@ -400,6 +400,7 @@ public final class Preview {
             ctx.getSharedPreferences("settings", 0).edit().putBoolean("stoppedNow", true).apply();
             Monitor.latest = Decoder.decode(ac().set("DISPLAY_SOC", 126).set("CHG_STS", 0).set("OBC_ACPWRDIS", 0), now);
             shot(v, out, "1g-stopped");
+            CarWriter.doing = CarWriter.STOPPING; shot(v, out, "1q-stopping"); v.page = 1; shot(v, out, "1r-stopping-plan"); v.page = 0; CarWriter.doing = CarWriter.STARTING; shot(v, out, "1s-starting"); CarWriter.doing = 0;
             v.page = 1; shot(v, out, "1h-stopped-plan"); v.page = 0;
             java.util.List<String> dn = new java.util.ArrayList<String>();
             dn.add("Charging stopped at 63%. Your limits stay as they are.");

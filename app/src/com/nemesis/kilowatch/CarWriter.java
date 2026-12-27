@@ -132,6 +132,15 @@ final class CarWriter {
      * onScreen: the owner tapped Stop on the car's own screen, so "allow changes" is enough.
      */
     static synchronized String stop(Context c, String who, boolean onScreen) {
+        doing = STOPPING;
+        try { return stopIt(c, who, onScreen); } finally { doing = 0; }
+    }
+
+    /** a stop or a resume under way, whoever asked: until it's been read back, the other one can't be asked for */
+    static final int STOPPING = 1, STARTING = 2;
+    static volatile int doing;
+
+    private static String stopIt(Context c, String who, boolean onScreen) {
         if (!allowed(c)) return "Changing settings is switched off: switch it on in Settings.";
         HevSource car = new HevSource();
         if (!car.connect()) return "The EV service isn't answering: nothing sent.";
@@ -267,6 +276,11 @@ final class CarWriter {
      * screen or another app, is someone's choice and stays
      */
     static synchronized String resume(Context c, String who, boolean bySelf) {
+        doing = STARTING;
+        try { return resumeIt(c, who, bySelf); } finally { doing = 0; }
+    }
+
+    private static String resumeIt(Context c, String who, boolean bySelf) {
         if (bySelf && cancelled(c)) {   // unplugged: nothing of ours is in the car, and nobody asked for a charge
             c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("stoppedNow", false).apply();
             log(c, "unplugged: the stop is over");

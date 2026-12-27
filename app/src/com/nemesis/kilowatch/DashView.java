@@ -1171,8 +1171,12 @@ final class DashView extends View {
         final float bt = !wide ? low(494) : !roomy ? 440 : heat ? 398 : 376, bb = bt + (wide && roomy ? 78 : 92);
         String line; int lc = DIM;
         final Precondition pc = PrecondControl.state;
-        if (held(s)) {
-            button("Resume charging", l, bt, rr, bb, true, ok, new Runnable() { public void run() { resumeNow(); } });
+        final int doing = CarWriter.doing;
+        if (doing != 0 && s.plugged) {   // a tap now would do nothing: it's back once the car has answered (Nick, 2026-12-26)
+            button(doing(ctx, doing), l, bt, rr, bb, false, false, null);
+            line = "";
+        } else if (held(s)) {
+            button("Resume charging", l, bt, rr, bb, true, ok && !popupBusy, new Runnable() { public void run() { resumeNow(); } });
             line = "";
         } else if (SmartCharge.holding(ctx) && s.plugged && !s.charging) {
             button("Skip tonight", l, bt, rr, bb, false, ok, new Runnable() { public void run() { SmartCharge.skip(ctx); } });
@@ -1184,10 +1188,10 @@ final class DashView extends View {
             if (shown || cold) lc = AMBER;
         } else if (s.charging) {
             String why = com.nemesis.kilowatch.core.Stop.why(s);
-            button("Stop charging", l, bt, rr, bb, false, why == null && ok, new Runnable() { public void run() { stopNow(); } });
+            button("Stop charging", l, bt, rr, bb, false, why == null && ok && !popupBusy, new Runnable() { public void run() { stopNow(); } });
             line = why != null ? (why.startsWith("the battery is below") ? "Can't stop below 50%" : "Can't stop: " + why) : !ok ? "Changes are off in Settings" : "";   // what happens to the limit is said when it's tapped
         } else if (CarWriter.limited(ctx)) {
-            button("Put limits back", l, bt, rr, bb, true, ok, new Runnable() { public void run() { resumeNow(); } });
+            button("Put limits back", l, bt, rr, bb, true, ok && !popupBusy, new Runnable() { public void run() { resumeNow(); } });
             line = "Limits return when you unplug"; lc = AMBER;
         } else line = "";
         if (!roomy || wide && !heat) text(fitW(line, rr - l, 26), (l + rr) / 2, bb + (roomy ? 30 : 34), 26, lc, regular, Paint.Align.CENTER);
@@ -1476,7 +1480,8 @@ final class DashView extends View {
             int k = Plans.add(ctx);
             if (k >= 0) { editPlace(k); editing = true; }
         } });
-        else if (CarWriter.stopped(ctx)) button(undo(ctx), R - 440, 344 + d, R - 166, 404 + d, true, ok, new Runnable() { public void run() { resumeNow(); } });
+        else if (CarWriter.doing != 0) button(doing(ctx, CarWriter.doing), R - 440, 344 + d, R - 166, 404 + d, false, false, null);
+        else if (CarWriter.stopped(ctx)) button(undo(ctx), R - 440, 344 + d, R - 166, 404 + d, true, ok && !popupBusy, new Runnable() { public void run() { resumeNow(); } });
         else button("V2L and Utility Mode", R - 476, 344 + d, R - 166, 404 + d, false, true, new Runnable() { public void run() { powerOpen = true; v2lTo = 0; utilityArmed = 0; } });
         final ChargePlan[] all = Plans.all(ctx);
         int n = all.length, cols = n <= 6 ? 3 : n <= 8 ? 4 : 5;
@@ -1680,6 +1685,8 @@ final class DashView extends View {
 
     /** title, line under it, status line */
     private String[] titles(Snapshot s) {
+        if (held(s) && CarWriter.doing == CarWriter.STOPPING) return new String[] { "Stopping", "Checking that it stays stopped" };
+        if (held(s) && CarWriter.doing == CarWriter.STARTING) return new String[] { "Starting", "Waiting for the car" };
         if (held(s)) return new String[] { "Charging stopped", "Plugged in, until you resume" };
         String done = Format.doneAt(s);
         if (heating(s) && !s.charging && s.state != Snapshot.State.V2L) {
@@ -2267,6 +2274,9 @@ final class DashView extends View {
 
     /** stopped by the car's own request, and still plugged in: Resume comes before anything else there */
     private boolean held(Snapshot s) { return s.plugged && !s.charging && CarWriter.cancelled(getContext()); }
+
+    /** the button while a stop or a resume is under way */
+    private static String doing(Context ctx, int what) { return what == CarWriter.STOPPING ? "Stopping\u2026" : CarWriter.limited(ctx) ? "Putting limits back\u2026" : "Starting\u2026"; }
 
     /** what undoes a stop: a start, or the limits it lowered back */
     private static String undo(Context ctx) { return CarWriter.limited(ctx) ? "Put limits back" : "Resume charging"; }
