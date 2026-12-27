@@ -1827,7 +1827,7 @@ final class DashView extends View {
     // ---------------------------------------------------------------- energy: where the power goes (core/Power)
 
     /** drivetrain, climate, electronics, battery care; told apart also with colour blindness, and always named beside */
-    private static final int[] USE = { 0xFF2AA3C7, 0xFFC9851F, 0xFF8B7BEA, 0xFFD9597A };
+    private static final int[] USE = { 0xFF2AA3C7, 0xFFC9851F, 0xFF8B7BEA, 0xFFD9597A, 0xFF8FA3AE };
     private static final float PACK_R = 520, PACK_T = 262, PACK_B = 384, FLOW_X = 852;
     private boolean flowing;                  // something moves on the page: draw at full rate
     private final Path[] ribbon = { new Path(), new Path(), new Path(), new Path() }, middle = { new Path(), new Path(), new Path(), new Path() };
@@ -1918,6 +1918,11 @@ final class DashView extends View {
             text(wh == null ? Format.DASH : (wh[i] < 0 ? "\u2212" : "") + Format.num(Math.abs(wh[i]) / 1000f, 2) + " kWh", b, y + 10, 28, DIM, regular, Paint.Align.RIGHT);
             if (i < 3) hair(x + 56, b, y + (roomy ? 43 : 48));
         }
+        if (wh != null) {   // so that the column adds up to the total
+            float y = rowY(3) + (roomy ? 52 : 58);
+            text(com.nemesis.kilowatch.core.Power.NAMES[4], x + 56, y + 8, 26, DIM, regular, Paint.Align.LEFT);
+            text(Format.num(wh[4] / 1000f, 2) + " kWh", b, y + 8, 28, DIM, regular, Paint.Align.RIGHT);
+        }
 
         // right: this drive, a number over a short list
         float total = wh == null ? Float.NaN : com.nemesis.kilowatch.core.Power.total(wh), km = Monitor.drives == null ? Float.NaN : Monitor.drives.km();
@@ -1938,7 +1943,7 @@ final class DashView extends View {
         float got = wh == null || Monitor.drives == null ? Float.NaN : Monitor.drives.regen();
         if (!Float.isNaN(got)) { line4("Recovered", "+" + Format.num(got / 1000f, 2) + " kWh", L, R, y); y += step; }
         String cost = climateCost(s);
-        if (!cost.isEmpty()) { line4("Climate costs", cost.substring(cost.indexOf('~'), cost.indexOf(" of range")), L, R, y); y += step; }
+        if (!cost.isEmpty()) { line4("Climate used", cost, L, R, y); y += step; }
         float left = com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
         if (!Float.isNaN(left)) line4("In the battery", "\u2248 " + Format.num(left, 1) + " kWh", L, R, y, false);
 
@@ -1967,12 +1972,11 @@ final class DashView extends View {
         if (more) hair(l, rr, y + 19);
     }
 
-    /** what climate takes from the range left, at this drive's rate (core/Drives) */
-    private static String climateCost(Snapshot s) {
-        if (!s.carOn || Monitor.drives == null || Float.isNaN(s.soc)) return "";
-        float km = com.nemesis.kilowatch.core.Drives.climateKm(s.driveWh, Monitor.drives.km(), s.soc / 100f * capKwh());
-        int n = Math.round(s.miles ? km / 1.609344f : km);
-        return n < 1 ? "" : " \u00b7 costs ~" + n + " " + Format.unit(s) + " of range";
+    /** what climate has used on this drive, as range (core/Drives) */
+    private String climateCost(Snapshot s) {
+        if (!s.carOn || Monitor.drives == null) return "";
+        float km = Drives.climateKm(s.driveWh, Monitor.drives.km(), usualKm()), v = s.miles ? km / 1.609344f : km;
+        return v < 0.1f ? "" : "\u2248 " + Format.num(v, v < 9.95f ? 1 : 0) + " " + Format.unit(s) + " of range";
     }
 
     /** the end of a line: a ring in its colour round a light middle */
@@ -2029,6 +2033,7 @@ final class DashView extends View {
 
     /** a wheel, a fan, a chip, a battery with a heart line; within 15 of the middle */
     private void useIcon(int i, float x, float y, int color) {
+        if (i == 4) { heatIcon(x - 12, y, 24, color); return; }   // lost as heat
         if (words != null) { sprite(6 + i, x, y, color); return; }
         p.setColor(color); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setStrokeCap(Paint.Cap.ROUND);
         if (i == 0) {
@@ -2164,7 +2169,7 @@ final class DashView extends View {
         if (n != usualN) {
             usualN = n;
             float[] d = Monitor.drives == null ? null : com.nemesis.kilowatch.core.Drives.usual(Monitor.drives.history(), null, 480);
-            usualIs = d != null ? new float[] { d[0], (d[1] + d[2] + d[3] + d[4]) / 1000f } : h == null ? null : Sessions.recent(h, capKwh(), 480);
+            usualIs = d != null ? new float[] { d[0], (d[1] + d[2] + d[3] + d[4] + d[5]) / 1000f } : h == null ? null : Sessions.recent(h, capKwh(), 480);
         }
         return usualIs;
     }
@@ -3321,7 +3326,7 @@ final class DashView extends View {
             text(t.runs.size() + " drives \u00b7 " + Format.num(s.miles ? t.km / 1.609344f : t.km, 1) + " " + Format.unit(s), 700, y + 32, 24, DIM, regular, Paint.Align.LEFT);
             text(Format.num(t.kwh(), 1) + " kWh", 1290 + E / 3, y, 30, TEXT, regular, Paint.Align.RIGHT);
             text(Format.efficiency(s, t.usual[0], t.usual[0] * t.kwh() / t.km), 1290 + E / 3, y + 32, 24, DIM, regular, Paint.Align.RIGHT);
-            splitBar(new float[] { t.usual[1], t.usual[2], t.usual[3], t.usual[4] }, 1340 + E / 2, 1540 + E / 2, y - 12, y + 4);
+            splitBar(new float[] { t.usual[1], t.usual[2], t.usual[3], t.usual[4], t.usual[5] }, 1340 + E / 2, 1540 + E / 2, y - 12, y + 4);
             if (u != null) {
                 int pc = Trips.more(u, d);
                 float lw = text("Last: " + over(pc), 1856 + E, y, 26, tone(pc), regular, Paint.Align.RIGHT);
@@ -3375,7 +3380,7 @@ final class DashView extends View {
             float x = l + step * (i + 0.5f), b = bottom;
             float[] w = Trips.usual(t, d);
             int q = w == null ? UNKNOWN : Trips.more(w, d);
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < 5; k++) {
                 if (d.wh[k] <= 0) continue;
                 float h = (bottom - top) * d.wh[k] / 1000 / max;
                 p.setStyle(Paint.Style.FILL); p.setColor(USE[k]);
@@ -3397,7 +3402,7 @@ final class DashView extends View {
         p.setColor(0xFFF2FBFE);
         for (float x = l; x < end; x += 18) c.drawRect(x, ly - 1.5f, Math.min(end, x + 10), ly + 1.5f, p);
         float kx = 692;
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 5; k++) {
             r.set(kx, 656, kx + 16, 672); p.setColor(USE[k]); c.drawRoundRect(r, 4, 4, p);
             kx += 26 + text(Power.NAMES[k], kx + 26, 672, 24, DIM, regular, Paint.Align.LEFT) + 28;
         }
@@ -3463,13 +3468,13 @@ final class DashView extends View {
         }
     }
 
-    /** the four shares as one bar */
+    /** the shares as one bar */
     private void splitBar(float[] wh, float l, float rr, float t, float b) {
         float sum = 0; int parts = 0;
         for (float v : wh) if (v > 0) { sum += v; parts++; }
         if (sum <= 0) return;
         float room = rr - l - 2 * (parts - 1) - 3 * parts, at = l;
-        for (int i = 0; i < 4; i++) if (wh[i] > 0) {
+        for (int i = 0; i < wh.length; i++) if (wh[i] > 0) {
             float w = 3 + room * wh[i] / sum;
             r.set(at, t, at + w, b); p.setColor(USE[i]); c.drawRoundRect(r, 3, 3, p);
             at += w + 2;
@@ -3489,7 +3494,7 @@ final class DashView extends View {
         hero(e[0], e[1], 160, 200);
         if (pc != UNKNOWN) badge(160, 222, pc, used(pc));
         else text(us == null ? "No usual yet to compare with" : "Too short to compare", 160, 252, 26, DIM, regular, Paint.Align.LEFT);
-        effGauge(s, 160, 608, 290, d.kwh() > 0 ? d.km() / d.kwh() : Float.NaN, us == null ? Float.NaN : 1000 * us[0] / (us[1] + us[2] + us[3] + us[4]));
+        effGauge(s, 160, 608, 290, d.kwh() > 0 ? d.km() / d.kwh() : Float.NaN, us == null ? Float.NaN : 1000 * us[0] / (us[1] + us[2] + us[3] + us[4] + us[5]));
         float y = 382;
         line("Distance", Format.num(d.km() / u, 1) + " " + Format.unit(s), y, TEXT); y += 43;
         line("Energy", Format.num(d.kwh(), 1) + " kWh", y, TEXT); y += 43;
@@ -3510,22 +3515,22 @@ final class DashView extends View {
         splitBar(d.wh, 692, end, 152, 186);
         // per distance, this drive over the usual; a part that made a real difference is in its colour
         float max = 1, sum = 0, was = 0;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             max = Math.max(max, Math.max(d.wh[i] / d.km(), us == null ? 0 : us[i + 1] / us[0]));
             sum += Math.max(0, d.wh[i]);
             if (us != null) was += us[i + 1] / us[0];
         }
         float bl = 1010, br = end - 250;
         String per = " Wh/" + Format.unit(s);
-        for (int i = 0; i < 4; i++) {
-            float yy = 238 + i * (Float.isNaN(d.regen) ? 104 : 82), a = Math.max(0, d.wh[i] / d.km()), b = us == null ? 0 : Math.max(0, us[i + 1] / us[0]);
+        for (int i = 0; i < 5; i++) {
+            float yy = Float.isNaN(d.regen) ? 236 + i * 86 : 222 + i * 67, a = Math.max(0, d.wh[i] / d.km()), b = us == null ? 0 : Math.max(0, us[i + 1] / us[0]);
             int part = pc == UNKNOWN || was <= 0 ? UNKNOWN : Math.round((a - b) / was * 100);
             boolean moved = part != UNKNOWN && Math.abs(part) >= 8;
-            p.setStyle(Paint.Style.FILL); p.setColor(tint(USE[i], 0x2C)); c.drawCircle(724, yy, 32, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(USE[i]); c.drawCircle(724, yy, 32, p); p.setStyle(Paint.Style.FILL);
+            p.setStyle(Paint.Style.FILL); p.setColor(tint(USE[i], 0x2C)); c.drawCircle(724, yy, 28, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(USE[i]); c.drawCircle(724, yy, 28, p); p.setStyle(Paint.Style.FILL);
             useIcon(i, 724, yy, TEXT);
             text(Power.NAMES[i], 776, yy - 4, 28, TEXT, regular, Paint.Align.LEFT);
-            text(Format.num(d.wh[i] / 1000f, 2) + " kWh \u00b7 " + share(Math.max(0, d.wh[i]), sum), 776, yy + 28, 24, DIM, regular, Paint.Align.LEFT);
+            text((i == 4 && d.guess ? "\u2248 " : "") + Format.num(d.wh[i] / 1000f, 2) + " kWh \u00b7 " + share(Math.max(0, d.wh[i]), sum), 776, yy + 28, 24, DIM, regular, Paint.Align.LEFT);
             p.setColor(0xFF0F1D24); r.set(bl, yy - 13, br, yy + 13); c.drawRoundRect(r, 6, 6, p);
             if (a > 0) {
                 String key = "u" + i + "," + (int) bl + "," + (int) br;

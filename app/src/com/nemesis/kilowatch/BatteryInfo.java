@@ -155,7 +155,8 @@ final class BatteryInfo {
         Object st = creator.getClass().getMethod("createFromParcel", Parcel.class).invoke(creator, data);
         float c = (Float) ds.getMethod("getAmbientTempC").invoke(st);
         float f = (Float) ds.getMethod("getAmbientTempF").invoke(st);
-        Float v = c >= -45 && c <= 55 ? c : f >= -49 && f <= 131 ? (f - 32) / 1.8f : null;
+        // -40, the same in both, is no reading: taken for the weather, it would warm and defrost the car every morning
+        Float v = c > -40 && c <= 55 ? c : f > -40 && f <= 131 ? (f - 32) / 1.8f : null;
         if (v != null) { outC = v; outTime = System.currentTimeMillis(); }
     }
 

@@ -223,8 +223,10 @@ public final class Preview {
             double q = i / 125.0;
             int kw = (int) Math.round(i < 8 ? 0 : 17 + 13 * Math.sin(q * 21) + 11 * Math.sin(q * 47 + 1) - (i % 31 < 5 ? 34 : 0));
             if (i > 120) kw = 18;
-            Monitor.drives.update(energy(kw, 62, 0, i, now - (125 - i) * 5000L), i < 5 ? "Home" : "", 0.142f);
-            Monitor.power.add(Monitor.latest = energy(kw, 62 + (int) (26 * Math.cos(q * 5) + 6 * Math.sin(q * 40)), 0, i, now - (125 - i) * 5000L));
+            Monitor.latest = energy(kw, 62 + (int) (26 * Math.cos(q * 5) + 6 * Math.sin(q * 40)), 0, i, now - (125 - i) * 5000L);
+            Monitor.latest.batteryWh = i * 34 / 1000 * 1000;   // the car's own total, in whole kWh
+            Monitor.drives.update(Monitor.latest, i < 5 ? "Home" : "", 0.142f);
+            Monitor.power.add(Monitor.latest);
         }
         shot(v, out, "16-energy"); themed(v, out, "energy"); cars(v, out, "energy"); v.height = 637; shot(v, out, "tb-energy"); v.height = 720;
         { boolean hw0 = android.graphics.Canvas.hardware; android.graphics.Canvas.hardware = true; shot(v, out, "16-energy-hw"); android.graphics.Canvas.hardware = hw0; }

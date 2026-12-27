@@ -42,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.1.3 released 2026-12-24; the next is 0.2.0: drive log privacy, regular trips, backups, the new detail pages, driving style, ccNC, the EV6 and Ioniq 6 pictures, the V2L limit and Utility Mode, the AC stop and Resume. Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.0 released 2026-12-27; the next is 0.2.1: energy from the battery total, car color. Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -183,15 +183,20 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `ElectricPowerData`): `MCU_MG1/MG2PWRAVNKWVAL` signed 10-bit kW (minus regen), `DATC_CLMTPWRCNSMPTN_W` and `DATC_BATTERYCOMPPWRCON_W` 20 W steps,
   `PWR_OTHER_ECU` 10 W, `XEV_BATHEATPWRMONCON_W` 100 W. Only for data generation 2 on (`HEV_CANDB_GEN` = `getCanDBGenerationInfo`); older cars use other
   readings. Climate checked against the car's own counter in four logs; until 0.1.3 it was read as 100 W steps (five times too high) and the
-  battery heater as watts. Whether the motors' totals (`MCU_MG*MOTPOWER_WH`) are net of regen: TO CHECK. Not yet on a car.
+  battery heater as watts. The motors' totals (`MCU_MG*MOTPOWER_WH`) are net of regen (an owner's log, 2026-12-27: 7.5 kWh, against 8.0 by the live power with its minus and 9.3 without).
 - #71 (an Ioniq 6, 0.1.3; fixed for 0.2.0): each motor's total can stay at 32,767 Wh instead of coming round: `Drives.topped` adds up that motor's live power from there (TO CHECK with the owner's log).
   V2L: its time and range estimates are filled in with V2L off there; V2L is charging status `VCMS_CHGALARM_STA` 9 (11 V2G), what the car's EV app starts a V2L log entry on.
+- Losses (0.2.1; an owner's 4.3 mi/kWh that was 3.9, 2026-12-27): the four parts miss about a tenth of what leaves the battery (his log: the four at 90.4 to 90.9 % of the car's
+  own total at nine points in a row; the level agreed: 11 % of a 73.5 kWh pack, 8.1 kWh, against 8.0). The total is `XEV_BATPWRSUM_KWH` (`Snapshot.batteryWh`): tenths of a kWh but in
+  whole kWh, cut off, and back at 0 as soon as READY goes off, before the others. So `Drives.losses` grows a fifth part (`Power.LOSSES`, `wh[4]`, CSV 18) with the four and holds the sum to
+  that whole kWh: exact at each step, right again after a restart. A total that doesn't fit the four (`fits`) isn't used for that drive. Older drives, and cars without it: `guess`, a share of
+  the four (`LOST` 10.5 %, or the owner's own from 15 kWh of measured drives, `learn`), written empty and shown with "≈". Everything that adds up a drive must take all five; power now has four.
+  One car, one drive so far. -40 outside is no reading (the same car gave nothing else); it would have warmed and defrosted every morning. Test: `CoreTest.batteryTotal`.
 - Drive log (`core/Drives`, 2026-12-24; History > Drives, a drive's page, `drives.csv`, exported): from the car's own totals, which restart each time it's
   switched on. The open drive is in `drive.csv` every 20 s; after a restart it goes on while the totals and the odometer only went up, else it's logged as it
   was. Logged 60 s after READY goes off (or at the next reading), from 0.5 km. Set off before the head unit was up: the start is where the last drive ended,
   if that fits; joined in the middle otherwise: not logged. Cost: the average of the last charges up to a full battery. "Usual" is the last 300 mi of drives
-  (at least 30 km); `why` names the parts that differ most. Climate's range cost on the Energy page (`climateKm`): the energy left at this drive's Wh/km with
-  and without climate, from 5 km and 0.5 kWh. Test: `CoreTest.drives` (cut off at any point). Only place names, never a position. Each motor's Wh is sixteen bits with a sign: past 32.8 kWh in one go it reads as minus, put right by `Drives.whole` (2026-12-24 review).
+  (at least 30 km); `why` names the parts that differ most. Climate on the Energy page (`climateKm`): what it used this drive, as the distance that energy usually drives; until 0.2.1 it ran the drive on to an empty battery (419 km after 5 km in town). Test: `CoreTest.drives` (cut off at any point). Only place names, never a position. Each motor's Wh is sixteen bits with a sign: past 32.8 kWh in one go it reads as minus, put right by `Drives.whole` (2026-12-24 review).
 - Energy recovered (0.2.0; owner, 2026-12-25): `MCU_MG1/MG2GENPOWER_WH`, each motor's own count of what braking gave back (`Snapshot.regenWh`, `Drive.regen`, CSV 15; 16 what the count
   read at the start, if a car doesn't start it again). A drive's Energy view (`recovered`: the motors' use as a bar, the green end came back, white mark the usual) and the Energy page's
   This drive card. The motors' totals are taken as net of it, as the car's EV app does on generation 2 cars (`a/f.cu`: signed, nothing subtracted; generation 1 subtracts): TO CHECK with a

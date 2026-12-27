@@ -81,7 +81,8 @@ public final class Decoder {
         s.rangeKm = range(get(s, "ELECTRIC_DTE"), s.miles);
         s.odoKm = odometer(get(s, "ODOMETER"));
         Integer out = s.raw.get("DATC_OUTSIDE_TEMP");
-        s.outsideC = out != null && sane(out, -450, 550) ? out / 10f : Float.NaN;
+        s.outsideC = out != null && sane(out, -399, 550)   // -40 is no reading (an owner's car gave nothing else)
+             ? out / 10f : Float.NaN;
         // °C or °F: the climate service's setting (1 C, 2 F), else the region, else the distance unit
         int tu = get(s, "DATC_TEMP_UNIT"), us = get(s, "HU_REGION_US");
         if (tu == 1 || tu == 2) { s.fahrenheit = tu == 2; s.tempUnitFrom = "car"; }
@@ -118,9 +119,13 @@ public final class Decoder {
         int c1 = get(s, "DATC_CLMTPWRSUM_W"), e1 = get(s, "LDC_LOADPWRSUMVAL"), h1 = get(s, "XEV_BATHEATPWRSUM_WH"), h2 = get(s, "DATC_BATTERYPOWSUM_WH");
         int w1 = get(s, "MCU_MG1MOTPOWER_WH"), w2 = get(s, "MCU_MG2MOTPOWER_WH");
         if (gen2 && sane(c1, 0, 65534) && sane(e1, 0, 65534) && (sane(w1, 0, 65534) || sane(w2, 0, 65534)))
-            s.driveWh = new float[] { motorWh(w1) + motorWh(w2), c1, e1 * 10f, (sane(h1, 0, 254) ? h1 * 100f : 0) + (sane(h2, 0, 65534) ? h2 : 0) };
+            s.driveWh = new float[] { motorWh(w1) + motorWh(w2), c1, e1 * 10f, (sane(h1, 0, 254) ? h1 * 100f : 0) + (sane(h2, 0, 65534) ? h2 : 0), 0 };
+        // all that left the battery, losses included, net of regen: tenths of a kWh, in whole kWh, cut off (an owner's log, 2026-12-27)
+        int bat = get(s, "XEV_BATPWRSUM_KWH");
+        s.batteryWh = sane(bat, 0, 2000) ? bat * 100f : Float.NaN;
         // each motor's own count of what braking gave back (HKMC_TAppService reads the same two, 65535 as none). The car's EV
-        // app takes the totals above as they come on these cars, with a sign, so they are net of this. TO CHECK on a car
+        // app takes the totals above as they come on these cars, with a sign, so they are net of this: an owner's 48 minutes,
+        // 2026-12-27, 7.5 kWh by the totals, 8.0 by the live power with its minus, 9.3 without
         if (s.driveWh != null) { s.motorWh = new int[] { w1, w2 }; s.motorW = new float[] { motor(m1) * 1000f, motor(m2) * 1000f }; }
         int g1 = get(s, "MCU_MG1GENPOWER_WH"), g2 = get(s, "MCU_MG2GENPOWER_WH");
         if (gen2 && (sane(g1, 0, 65534) || sane(g2, 0, 65534))) s.regenWh = (sane(g1, 0, 65534) ? g1 : 0) + (sane(g2, 0, 65534) ? g2 : 0);

@@ -103,9 +103,9 @@ public final class Style {
     /** other drives added up */
     public static final class Usual {
         public final Style style = new Style();
-        public final float[] wh = new float[5];   // {km, the four in Wh}, of the same drives
+        public final float[] wh = new float[6];   // {km, the five in Wh}, of the same drives
         public int n;
-        float perKm() { return (wh[1] + wh[2] + wh[3] + wh[4]) / wh[0]; }
+        float perKm() { return (wh[1] + wh[2] + wh[3] + wh[4] + wh[5]) / wh[0]; }
     }
 
     /** the last drives with a known style, one left out; until minKm, at most `most` of them */
@@ -115,7 +115,7 @@ public final class Style {
             Drives.Drive d = l.get(i);
             if (d == not || !known(d)) continue;
             u.n++; u.style.plus(d.style); u.wh[0] += d.km();
-            for (int k = 0; k < 4; k++) u.wh[k + 1] += d.wh[k];
+            for (int k = 0; k < 5; k++) u.wh[k + 1] += d.wh[k];
         }
         return u;
     }
