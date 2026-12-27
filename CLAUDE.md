@@ -345,7 +345,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `starPrev`); both keys through the mode service since 0.2.2: the wheel's is `setKey(5, action)`, as the car's own page and ccNC do. It saves a copy per driver
   profile (`/oem_data/mode/<n>_persist.sys.key.*`) and goes back to that at every start (`onSystemReady`), so the wheel's key, until then only a property set as root, was None after a restart; a press
   then opened the car's button settings, and that page sets both keys to None when it doesn't know their action (an Ioniq 6 owner in Canada, 2026-12-27). A held key sends None whatever it's set to, which opened
-  the page too: `StarKey.Held` takes it (ordered, priority 900) and opens our keys page. `StarKey.keep` saves keys set the old way, at each start of the service; preun.sh/post.sh also change the saved
+  the page too: `StarKey.Held` takes it (ordered, priority 900) and opens our keys page, or does what was chosen for a long press (`headHold`/`wheelHold`, ours alone, so it works whatever a press does and with HMG-API; `EXTRA_RUNNING_STATE` 2 is a hold, 1 a press; Nick, 2026-12-27). `StarKey.keep` saves keys set the old way, at each start of the service; preun.sh/post.sh also change the saved
   copies (`star.files`). Not yet on a car. Fallback without `setKey`: `StarKey.setWheelAsRoot` writes `files/star-wheel` ("on|port|open|off <time>"), and the
   package's root service `package/svc/star-wheel.sh` applies each new request once (the car's
   own previous action in `star-wheel.prev`, last request in `star-wheel.seen`, state folder), so a

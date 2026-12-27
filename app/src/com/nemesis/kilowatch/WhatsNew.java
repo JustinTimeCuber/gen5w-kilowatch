@@ -14,7 +14,8 @@ final class WhatsNew {
     static final String ID = "0.2.2";
     static final String[] LINES = {
         "Fixed: the steering wheel's star key was forgotten after a restart.",
-        "Holding a star key no longer resets it. It opens its settings here.",
+        "Fixed: holding a star key reset it.",
+        "New: a long press of a star key can do something of its own.",
         "If your keys were reset, set them once more: Settings, Keys and pop-ups.",
     };
 

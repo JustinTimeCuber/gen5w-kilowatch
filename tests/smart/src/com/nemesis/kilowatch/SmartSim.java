@@ -284,9 +284,14 @@ public class SmartSim {
         p.put(wheel, StarKey.ACTION);   // as an update or 0.2.1 set it: the property only
         StarKey.keep(c); com.hkmc.mode.IModeManager.Stub.restart();
         check(StarKey.wheel() == StarKey.PRECONDITION, "star keys: one set by an older version is saved at the next start of the app");
-        check(StarKey.Held.takes(StarKey.WHEEL_NONE) && StarKey.Held.takes(StarKey.HEAD_NONE), "star keys: held, ours opens Kilowatch's page");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == StarKey.Held.PAGE && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2, false) == StarKey.Held.PAGE, "star keys: held, ours opens Kilowatch's page");
         StarKey.setWheel(c, StarKey.OFF);
-        check(!StarKey.Held.takes(StarKey.WHEEL_NONE) && StarKey.Held.takes(StarKey.HEAD_NONE), "star keys: held, one that isn't ours is the car's");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == StarKey.Held.NOTHING && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2, true) == StarKey.Held.NOTHING, "star keys: held, one that isn't ours is the car's");
+        StarKey.setHold(c, true, StarKey.PORT);   // a press stays the car's
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == StarKey.PORT && StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, true) == StarKey.PORT, "star keys: a hold does its own");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 1, false) == StarKey.Held.NOTHING && StarKey.Held.todo(c, StarKey.ACTION, 2, false) == StarKey.Held.NOTHING
+            && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2, false) == StarKey.Held.PAGE, "star keys: a short press doesn't, nor the other key");
+        StarKey.setHold(c, true, StarKey.OFF);
         StarKey.setHeadUnit(c, StarKey.OFF);
         com.hkmc.mode.IModeManager.Stub.asInterface(null).setKey(5, "com.hkmc.intent.action.MAP_SHORTCUT");
         StarKey.keep(c);

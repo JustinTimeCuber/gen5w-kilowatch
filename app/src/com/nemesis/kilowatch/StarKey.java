@@ -343,24 +343,46 @@ public final class StarKey extends BroadcastReceiver {
         Class.forName("com.hkmc.mode.IModeManager").getMethod("setKey", int.class, String.class).invoke(svc, which, action);
     }
 
+    /** what holding a ★ key does (OFF: nothing of ours). Ours alone: the car has no setting for it */
+    static int hold(Context c, boolean wheelKey) {
+        int w = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt(wheelKey ? "wheelHold" : "headHold", OFF);
+        return w > OFF && w < NAMES.length ? w : OFF;
+    }
+
+    static void setHold(Context c, boolean wheelKey, int what) {
+        c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt(wheelKey ? "wheelHold" : "headHold", what).apply();
+        CarWriter.log(c, (wheelKey ? "wheel" : "head unit") + " ★ key held: " + NAMES[what]);
+    }
+
     /**
-     * A held ★ key. The car sends "None" for it whatever the key is set to, its button settings open on that, and that
-     * page sets a key back to None when it doesn't know its action. So while the key is one of ours, Kilowatch's own page for
-     * the keys opens instead: it's an ordered broadcast, we come before the car's page (0) and after ccNC Home (1000), which does the same for its own.
+     * A held ★ key. The car sends "None" for it whatever the key is set to (with EXTRA_RUNNING_STATE 2, where a press has 1; never
+     * both), its button settings open on that, and that page sets a key back to None when it doesn't know its action. So a held key does what
+     * was chosen for it here, and with nothing chosen, on a key whose press is ours, Kilowatch's own page for the keys opens instead of the
+     * car's: it's an ordered broadcast, we come before the car's page (0) and after ccNC Home (1000), which keeps a key held for its own apps.
      */
     public static final class Held extends BroadcastReceiver {
-        /** the key that was held is one of ours */
-        static boolean takes(String action) { return HEAD_NONE.equals(action) ? headUnit() != OFF : WHEEL_NONE.equals(action) && wheel() != OFF; }
+        static final int NOTHING = -1, PAGE = -2;
+
+        /** what to do with this broadcast: an action of ours, PAGE, or NOTHING (the car's) */
+        static int todo(Context c, String action, int state, boolean hmg) {
+            boolean wheelKey = WHEEL_NONE.equals(action);
+            if (!wheelKey && !HEAD_NONE.equals(action) || state != 2) return NOTHING;
+            int what = hold(c, wheelKey);
+            if (what != OFF) return what;
+            return !hmg && (wheelKey ? wheel() : headUnit()) != OFF ? PAGE : NOTHING;   // with HMG-API the car's page knows our actions
+        }
 
         /** others that wait for a held key: they still get it, as from ccNC Home */
         private static final String[] OTHERS = { "com.nemesis.manager", "com.daudio.app.voicememo" };
 
         @Override
         public void onReceive(Context c, Intent i) {
-            if (!isOrderedBroadcast() || hmgApi() || !takes(i.getAction())) return;   // with HMG-API the car's page knows our actions
+            int what = isOrderedBroadcast() ? todo(c, i.getAction(), i.getIntExtra("com.hkmc.mode.EXTRA_RUNNING_STATE", 0), hmgApi()) : NOTHING;
+            if (what == NOTHING) return;
             try {
-                c.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(c, "com.nemesis.kilowatch.MainActivity").putExtra("keys", true)
+                if (what == PAGE) c.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(c, "com.nemesis.kilowatch.MainActivity").putExtra("keys", true)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                else c.sendBroadcast(new Intent(action(what)).setClass(c, StarKey.class));   // as a press of a key set to it
                 abortBroadcast();
                 for (String p : OTHERS) c.sendBroadcast(new Intent(i).setComponent(null).setPackage(p));
             } catch (RuntimeException ignored) { }   // left to the car's page

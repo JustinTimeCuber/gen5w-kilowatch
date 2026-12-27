@@ -11,6 +11,7 @@ public class Intent {
     public String getAction() { return null; }
     public boolean hasExtra(String k) { return false; }
     public boolean getBooleanExtra(String k, boolean d) { return d; }
+    public int getIntExtra(String k, int d) { return d; }
     public Intent putExtra(String k, String v) { return this; }
     public Intent putExtra(String k, boolean v) { return this; }
     public Intent putExtra(String k, int v) { return this; }

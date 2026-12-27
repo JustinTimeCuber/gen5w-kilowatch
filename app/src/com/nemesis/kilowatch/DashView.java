@@ -4086,9 +4086,10 @@ final class DashView extends View {
     }
 
     /** a star key's line: what it does, or how a change is going */
-    private void keyItem(String title, int now, StarKey.Pending pending, long stuckMs, String said, long saidAt, boolean fixed, Runnable run) {
+    private void keyItem(String title, int now, StarKey.Pending pending, long stuckMs, String said, long saidAt, boolean fixed, int held, Runnable run) {
         long t = System.currentTimeMillis();
         String say = fixed ? "Set it in the car's button settings" : now == StarKey.OFF ? "As the car's own button settings say" : StarKey.NAMES[now];
+        if (held != StarKey.OFF) say = (fixed || now == StarKey.OFF ? "Press: the car's setting" : say) + " \u00b7 Hold: " + StarKey.NAMES[held];
         int color = DIM;
         if (pending != null) {
             boolean stuck = t - pending.since > stuckMs;
@@ -4096,25 +4097,34 @@ final class DashView extends View {
             color = stuck ? AMBER : DIM;
             postInvalidateDelayed(500);
         } else if (said != null && t - saidAt < 15000) { say = said; color = AMBER; postInvalidateDelayed(1000); }
-        item(title, say, color, !fixed, !fixed, run);
+        item(title, say, color, true, true, run);
     }
 
     private void listKeys(SharedPreferences sp, final Context ctx) {
         final boolean wheel = menuSub == 2, hmg = StarKey.hmgApi();
         if (menuSub > 0) {
             StarKey.Pending go = wheel ? StarKey.wheelPending : StarKey.headPending;
-            int now = go != null ? go.what : wheel ? StarKey.wheel() : StarKey.headUnit();
+            int now = go != null ? go.what : wheel ? StarKey.wheel() : StarKey.headUnit(), held = StarKey.hold(ctx, wheel);
             String[] does = { "The car's own button settings decide", "Starts or cancels battery warming", "Opens it, or closes it while it's open, in Park", "Brings up this screen" };
+            if (!(wheel && hmg)) {
+                heading("Short press");
+                for (int i = 0; i < does.length; i++) {
+                    final int k = i;
+                    tick(StarKey.NAMES[i], does[i], DIM, i == now, true, new Runnable() { public void run() { StarKey.change(ctx, wheel, k); menuSub = 0; } });
+                }
+            }
+            heading("Long press");
             for (int i = 0; i < does.length; i++) {
                 final int k = i;
-                tick(StarKey.NAMES[i], does[i], DIM, i == now, true, new Runnable() { public void run() { StarKey.change(ctx, wheel, k); menuSub = 0; } });
+                tick(StarKey.NAMES[i], i == 0 ? "Opens the settings for the key" : does[i], DIM, i == held, true, new Runnable() { public void run() { StarKey.setHold(ctx, wheel, k); } });
             }
             endList();
-            guide("What a press of the star key does.", 108);
+            guide(wheel && hmg ? "With HMG-API, a short press is set in the car's own button settings, where Kilowatch is one of the choices."
+                : "What the star key does when you press it and, further down, when you hold it.", 108);
             return;
         }
-        keyItem("Head unit star key", StarKey.headUnit(), StarKey.headPending, StarKey.STUCK_MS, StarKey.headSaid, StarKey.headSaidAt, false, sub(1));
-        keyItem("Steering wheel star key", StarKey.wheel(), StarKey.wheelPending, StarKey.WHEEL_STUCK_MS, StarKey.wheelSaid, StarKey.wheelSaidAt, hmg, sub(2));
+        keyItem("Head unit star key", StarKey.headUnit(), StarKey.headPending, StarKey.STUCK_MS, StarKey.headSaid, StarKey.headSaidAt, false, StarKey.hold(ctx, false), sub(1));
+        keyItem("Steering wheel star key", StarKey.wheel(), StarKey.wheelPending, StarKey.WHEEL_STUCK_MS, StarKey.wheelSaid, StarKey.wheelSaidAt, hmg, StarKey.hold(ctx, true), sub(2));
         heading("Pop-ups");
         check("When a charge ends", "Finished, or stopped short while still plugged in", sp.getBoolean("chargeEndPopup", true), flip("chargeEndPopup", true));
         final int below = sp.getInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.DEFAULT_BELOW);
@@ -4125,7 +4135,7 @@ final class DashView extends View {
             new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below + 5))).apply(); } });
         check("Open Kilowatch when you plug in", "If the head unit's screen is on", sp.getBoolean("openOnPlug", false), flip("openOnPlug", false));
         endList();
-        guide(hmg ? "With HMG-API, the steering wheel's star key is set in the car's own button settings, where Kilowatch is one of the choices."
+        guide(hmg ? "With HMG-API, a short press of the steering wheel's star key is set in the car's own button settings, where Kilowatch is one of the choices."
             : "The star keys can precondition the battery, open the charge port or open Kilowatch. Opening the car's own button settings turns them off again.", 108);
     }
 
