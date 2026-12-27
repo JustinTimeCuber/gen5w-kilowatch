@@ -32,6 +32,13 @@ star_setup() {
     fi
 }
 mkdir -p "$STATE" 2>/dev/null
+# the mode service's copies for each driver profile (preun.sh), where nothing else was chosen since
+if [ -f "$STATE/star.files" ]; then
+    while read -r k f; do
+        case "$(cat "$f" 2>/dev/null)" in "$HEAD_NONE"|"$WHEEL_NONE") echo "$k" > "$f" ;; esac
+    done < "$STATE/star.files"
+    rm -f "$STATE/star.files"
+fi
 star_setup
 
 # Whether two files hold the same, by the shell itself: the unit's own cmp has no -s, so a check

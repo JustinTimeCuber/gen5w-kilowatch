@@ -364,7 +364,7 @@ the button's: "allow changes" on, and Park read at the moment of the press. No n
 Kilowatch can point the head unit's ★ key at itself (`IModeManager.setCustomKey`, the call the
 car's own button settings make; `persist.sys.key.custom`) and, through the NEMESIS package's
 root service (`package/svc/star-wheel.sh`, on the app's request), the wheel's
-(`persist.sys.key.swrccustom`, which only root can set). That changes only what action a key press broadcasts; nothing is
+(`persist.sys.key.swrccustom`; since 0.2.2 through the mode service's `setKey(5, action)`, no caller check). That changes only what action a key press broadcasts; nothing is
 sent on the car's network. A press then runs the Precondition toggle, with its usual checks.
 
 ## Not called

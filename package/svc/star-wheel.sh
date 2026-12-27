@@ -1,8 +1,8 @@
 #!/system/bin/sh
 # Kilowatch service kilowatch/star-wheel: sets the steering wheel's star key for the app.
 #
-# The wheel's key is the property persist.sys.key.swrccustom, which only root can set (the
-# car's mode service has a setter for the head unit's key only, which the app calls itself).
+# Since 0.2.2 only a fallback: the app sets both keys through the car's mode service (StarKey.setWheel), which also
+# saves them. This only changes the property, which the car sets back at its next start.
 # The app's choice in Settings > Keys and pop-ups (StarKey.setWheel) writes files/star-wheel in its
 # own data: "on <time>", "port <time>", "open <time>" or "off <time>". Each new request is applied once, so a
 # key changed later in the car's own button settings is left as it is.

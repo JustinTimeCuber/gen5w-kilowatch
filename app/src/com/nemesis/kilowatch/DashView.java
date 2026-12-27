@@ -4126,7 +4126,7 @@ final class DashView extends View {
         check("Open Kilowatch when you plug in", "If the head unit's screen is on", sp.getBoolean("openOnPlug", false), flip("openOnPlug", false));
         endList();
         guide(hmg ? "With HMG-API, the steering wheel's star key is set in the car's own button settings, where Kilowatch is one of the choices."
-            : "The star keys can precondition the battery, open the charge port or open Kilowatch.", 108);
+            : "The star keys can precondition the battery, open the charge port or open Kilowatch. Opening the car's own button settings turns them off again.", 108);
     }
 
     private void listRates(SharedPreferences sp, Snapshot s) {

@@ -247,14 +247,60 @@ public final class StarKey extends BroadcastReceiver {
     /** the request file the package's star-wheel service (package/svc/star-wheel.sh) reads */
     static final String WHEEL_REQUEST = "star-wheel";
 
+    /** the wheel's key for IModeManager.setKey (the head unit's is 3) */
+    private static final int WHEEL_KEY = 5;
+
     /**
-     * Points the steering wheel's ★ key at Kilowatch, or back at what it did before. Only root
-     * can set that key (persist.sys.key.swrccustom; the mode service has no setter for it), so
-     * this writes a request that the NEMESIS package's root service applies within a few
-     * seconds, and waits for it. Without that service (the HMG-API mod) nothing answers: the
-     * car's own button settings offer Kilowatch there.
+     * Points the steering wheel's ★ key at Kilowatch, or back at what it did before, through the
+     * mode service (setKey), as the car's own button settings do. The service keeps a copy per
+     * driver profile and puts the key back to it at every start of the head unit: until 0.2.2 only the property was
+     * changed, by the package's root service, so the key was None again after a restart, and
+     * None opens the car's button settings, which then set both keys to None.
      */
     static void setWheel(Context c, int what) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        try {
+            String now = prop("persist.sys.key.swrccustom", WHEEL_NONE), to;
+            if (what != OFF) {
+                if (of(now) == OFF) sp.edit().putString("wheelPrev", now).apply();
+                to = action(what);
+            } else {
+                to = sp.getString("wheelPrev", WHEEL_NONE);
+                if (to == null || to.isEmpty() || of(to) != OFF) to = WHEEL_NONE;
+            }
+            key(WHEEL_KEY, to);
+            if (wheel() == what) {
+                CarWriter.log(c, "wheel ★ key: " + (what != OFF ? NAMES[what] : "back to " + to));
+                Monitor.notice(what != OFF ? "Wheel star key: " + NAMES[what] : "Wheel star key: back to the car's setting");
+                said(true, null);
+                return;
+            }
+            CarWriter.log(c, "wheel ★ key: the mode service didn't change it");
+        } catch (Throwable t) {
+            CarWriter.log(c, "wheel ★ key: not through the mode service (" + HevSource.root(t) + ")");
+        }
+        setWheelAsRoot(c, what);
+    }
+
+    /**
+     * Once at each start of the service: a key that is ours is set again through the mode service, so its saved
+     * copy says so too. For keys set by an older version or by an update's post.sh, which only change the property.
+     */
+    static void keep(Context c) {
+        try {
+            int w = wheel(), h = headUnit();
+            if (w != OFF) key(WHEEL_KEY, action(w));
+            if (h != OFF) mode("setCustomKey", action(h));
+        } catch (Throwable t) {
+            CarWriter.log(c, "★ keys: couldn't save them with the car (" + HevSource.root(t) + ")");
+        }
+    }
+
+    /**
+     * For a mode service without setKey: writes a request that the NEMESIS package's root service applies
+     * within a few seconds, and waits for it. It lasts until the head unit restarts.
+     */
+    private static void setWheelAsRoot(Context c, int what) {
         try {
             java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(c.getFilesDir(), WHEEL_REQUEST));
             try {
@@ -288,6 +334,37 @@ public final class StarKey extends BroadcastReceiver {
         Class<?> api = Class.forName("com.hkmc.mode.IModeManager");
         if (args.length == 0) return api.getMethod(method).invoke(svc);
         return api.getMethod(method, String.class).invoke(svc, args[0]);
+    }
+
+    private static void key(int which, String action) throws Exception {
+        Object b = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "com.hkmc.micom.mode");
+        if (b == null) throw new IllegalStateException("the car's mode service isn't running");
+        Object svc = Class.forName("com.hkmc.mode.IModeManager$Stub").getMethod("asInterface", android.os.IBinder.class).invoke(null, b);
+        Class.forName("com.hkmc.mode.IModeManager").getMethod("setKey", int.class, String.class).invoke(svc, which, action);
+    }
+
+    /**
+     * A held ★ key. The car sends "None" for it whatever the key is set to, its button settings open on that, and that
+     * page sets a key back to None when it doesn't know its action. So while the key is one of ours, Kilowatch's own page for
+     * the keys opens instead: it's an ordered broadcast, we come before the car's page (0) and after ccNC Home (1000), which does the same for its own.
+     */
+    public static final class Held extends BroadcastReceiver {
+        /** the key that was held is one of ours */
+        static boolean takes(String action) { return HEAD_NONE.equals(action) ? headUnit() != OFF : WHEEL_NONE.equals(action) && wheel() != OFF; }
+
+        /** others that wait for a held key: they still get it, as from ccNC Home */
+        private static final String[] OTHERS = { "com.nemesis.manager", "com.daudio.app.voicememo" };
+
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!isOrderedBroadcast() || hmgApi() || !takes(i.getAction())) return;   // with HMG-API the car's page knows our actions
+            try {
+                c.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(c, "com.nemesis.kilowatch.MainActivity").putExtra("keys", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                abortBroadcast();
+                for (String p : OTHERS) c.sendBroadcast(new Intent(i).setComponent(null).setPackage(p));
+            } catch (RuntimeException ignored) { }   // left to the car's page
+        }
     }
 
     private static String prop(String key, String def) {

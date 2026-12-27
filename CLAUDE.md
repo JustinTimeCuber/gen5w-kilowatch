@@ -42,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.0 released 2026-12-27; the next is 0.2.1: energy from the battery total, car color. Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color. Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -342,8 +342,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   Without HMG-API (NEMESIS package), Settings > Keys and pop-ups gives each key Off / Precondition /
   Charge port / Open Kilowatch: the head unit's ★ from the app (`StarKey.setHeadUnit`: the mode service's
   `setCustomKey`, no caller check, takes effect at once; the car's own previous action kept in
-  `starPrev`); the wheel's ★ only as root (`persist.sys.key.swrccustom`, no setter in the
-  service): `StarKey.setWheel` writes `files/star-wheel` ("on|port|open|off <time>"), and the
+  `starPrev`); both keys through the mode service since 0.2.2: the wheel's is `setKey(5, action)`, as the car's own page and ccNC do. It saves a copy per driver
+  profile (`/oem_data/mode/<n>_persist.sys.key.*`) and goes back to that at every start (`onSystemReady`), so the wheel's key, until then only a property set as root, was None after a restart; a press
+  then opened the car's button settings, and that page sets both keys to None when it doesn't know their action (an Ioniq 6 owner in Canada, 2026-12-27). A held key sends None whatever it's set to, which opened
+  the page too: `StarKey.Held` takes it (ordered, priority 900) and opens our keys page. `StarKey.keep` saves keys set the old way, at each start of the service; preun.sh/post.sh also change the saved
+  copies (`star.files`). Not yet on a car. Fallback without `setKey`: `StarKey.setWheelAsRoot` writes `files/star-wheel` ("on|port|open|off <time>"), and the
   package's root service `package/svc/star-wheel.sh` applies each new request once (the car's
   own previous action in `star-wheel.prev`, last request in `star-wheel.seen`, state folder), so a
   key changed later in the car's settings stays. preun.sh puts a key that points at either

@@ -11,13 +11,11 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.1";
+    static final String ID = "0.2.2";
     static final String[] LINES = {
-        "Efficiency now counts all the energy that left the battery.",
-        "So it reads about 10% lower, and drives cost a little more.",
-        "Older drives are corrected too, by estimate.",
-        "Fixed: climate could claim hundreds of miles of lost range.",
-        "Fixed: cars without an outside temperature showed -40\u00b0.",
+        "Fixed: the steering wheel's star key was forgotten after a restart.",
+        "Holding a star key no longer resets it. It opens its settings here.",
+        "If your keys were reset, set them once more: Settings, Keys and pop-ups.",
     };
 
     /** true once after an update that brought new LINES */

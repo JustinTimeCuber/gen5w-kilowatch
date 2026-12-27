@@ -267,6 +267,32 @@ public class SmartSim {
     static StarKey.Answer ask(Context c, String action, boolean one, boolean on) throws Exception { return StarKey.answer(c, action, one, on); }
 
     /** what another app's routine asks for (StarKey.answer), and what it's told */
+    /** the star keys against the car's mode service: kept over a restart, put back, and those an older version set */
+    static void starKeys(Context c) {
+        java.util.Map<String, String> p = android.os.SystemProperties.P;
+        String wheel = "persist.sys.key.swrccustom";
+        StarKey.setWheel(c, StarKey.PRECONDITION); StarKey.setHeadUnit(c, StarKey.PORT);
+        check(StarKey.wheel() == StarKey.PRECONDITION && StarKey.headUnit() == StarKey.PORT, "star keys: both set");
+        com.hkmc.mode.IModeManager.Stub.restart();
+        check(StarKey.wheel() == StarKey.PRECONDITION && StarKey.headUnit() == StarKey.PORT, "star keys: still set after a restart");
+        StarKey.setWheel(c, StarKey.OPEN); StarKey.setWheel(c, StarKey.OFF);
+        com.hkmc.mode.IModeManager.Stub.restart();
+        check(StarKey.WHEEL_NONE.equals(p.get(wheel)), "star keys: off, the wheel's is None again");
+        com.hkmc.mode.IModeManager.Stub.asInterface(null).setKey(5, "com.hkmc.intent.action.MAP_SHORTCUT");
+        StarKey.setWheel(c, StarKey.PORT); StarKey.setWheel(c, StarKey.PRECONDITION); StarKey.setWheel(c, StarKey.OFF);
+        check("com.hkmc.intent.action.MAP_SHORTCUT".equals(p.get(wheel)), "star keys: off, back to the car's own choice");
+        p.put(wheel, StarKey.ACTION);   // as an update or 0.2.1 set it: the property only
+        StarKey.keep(c); com.hkmc.mode.IModeManager.Stub.restart();
+        check(StarKey.wheel() == StarKey.PRECONDITION, "star keys: one set by an older version is saved at the next start of the app");
+        check(StarKey.Held.takes(StarKey.WHEEL_NONE) && StarKey.Held.takes(StarKey.HEAD_NONE), "star keys: held, ours opens Kilowatch's page");
+        StarKey.setWheel(c, StarKey.OFF);
+        check(!StarKey.Held.takes(StarKey.WHEEL_NONE) && StarKey.Held.takes(StarKey.HEAD_NONE), "star keys: held, one that isn't ours is the car's");
+        StarKey.setHeadUnit(c, StarKey.OFF);
+        com.hkmc.mode.IModeManager.Stub.asInterface(null).setKey(5, "com.hkmc.intent.action.MAP_SHORTCUT");
+        StarKey.keep(c);
+        check("com.hkmc.intent.action.MAP_SHORTCUT".equals(p.get(wheel)) && StarKey.headUnit() == StarKey.OFF, "star keys: the car's own choices are left alone");
+    }
+
     static void asked(Context c, SharedPreferences sp) throws Exception {
         String full = StarKey.ACTION_FULL, warm = StarKey.ACTION;
         check(ask(c, "something.else", true, true) == null, "asked: not one of ours");
@@ -621,6 +647,7 @@ public class SmartSim {
             && !Monitor.took(Arrays.asList("The EV service isn't answering: nothing sent.")), "arrival: anything else is spelled out");
         elsewhere(c, sp, t + 3 * D, econ0, dep0);
         asked(c, sp);
+        starKeys(c);
         stopStart(c, sp);
         carPower(c, sp);
         offered(c, sp);

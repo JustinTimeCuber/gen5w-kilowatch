@@ -23,6 +23,7 @@ public final class MainActivity extends Activity {
         view = new DashView(this);
         view.nav = nav;
         if (b != null) { view.page = b.getInt("page"); view.section = b.getInt("section"); }   // reopened for another look (frame)
+        else keys(getIntent());
         view.lookChanged = new Runnable() { public void run() { frame(); } };
         media = new CcncMedia(this, new Runnable() { public void run() { view.invalidate(); } });
         frame();
@@ -37,6 +38,15 @@ public final class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         keepOn(!byItself(i));
+        keys(i);
+    }
+
+    /** a held star key opens its page (StarKey.Held) */
+    private void keys(Intent i) {
+        if (i == null || !i.getBooleanExtra("keys", false)) return;
+        view.go(3);
+        view.section = 2;
+        view.invalidate();
     }
 
     /** touched: someone is using it, however it opened */

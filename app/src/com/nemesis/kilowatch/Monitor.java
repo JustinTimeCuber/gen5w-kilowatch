@@ -89,6 +89,7 @@ public final class Monitor extends Service {
         Cloud.apply(this);
         startLocation();
         Awake.started(this);
+        new Thread(new Runnable() { public void run() { StarKey.keep(app); } }, "kilowatch-star-keep").start();
         IntentFilter sf = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         sf.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screen, sf);
