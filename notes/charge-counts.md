@@ -67,9 +67,9 @@ What speaks against it:
 
 | Risk | Why | What it would need |
 |---|---|---|
-| Two askers at once | The car's diagnosis uses the same relay and the same controller; answers come in parts and could be mixed up or dropped | Only right after its own poll has finished; one try, never repeated straight away |
+| Two askers at once | The car's service would take our answer for its own if it's waiting for one (below) | Only once its own poll is over (our listener sees its last block, then 20 s of quiet); one try, never repeated straight away |
 | An owner's OBD tool is plugged in | Same clash, with a tool we can't see | Stop if any answer comes that neither we nor the car asked for |
-| The wrong controller answers | How the relay picks the controller isn't known to us | Known for certain first; a wrong guess is not a harmless test |
+| The wrong controller answers | The controller is one byte in the frame | The car's own byte for the battery controller, fixed in the code; nothing else can be sent |
 | Privacy | The same log carries the VIN | No line is ever kept: only the four numbers |
 | Keeping the car awake | A message as the car goes to sleep may hold the network up and drain the 12 V battery | Only with the car READY and in Park |
 | A new way in | Until now we call named commands; this is a raw message through a stock service that would pass on anything | One fixed request in the code, no parameters, checked again right before sending, off by default |
@@ -82,9 +82,13 @@ How it would work (read from 260903's `automotive-service`, 2026-12-26; not run)
 - Receive: our listener gets everything that comes in on that channel, the VIN's answer too. Look only at answers that start with
   `62 01 11` or `7f 22`; let the rest go unread, unlogged and unkept. Every call on the listener must be answered (`CarReply`).
 - Take the listener off again after the answer or 3 s.
-- Not known: whether the frame names the controller at all. Every battery answer we know of came under one code, so that code may
-  simply mean the battery controller, or the MICOM may work it out. `hscand`, which builds the car's own requests, is native and we don't have it.
-  Also not known: whether the relay carries 77 bytes, and whether `hscand` minds an answer it didn't ask for.
+- The controller is named by one byte in the frame. The car's telematics service (`com.infobank.odex`) builds its own polls in Java, not in
+  `hscand` as we thought: `VCRMPeriodDiagUnit` asks `07e4` for blocks 02-05 and 0a-0c with service `22`, and `MiComDefine.TP_DEVICE_BMS` is the
+  byte. It's the same one as in the logged polls. So no guess is needed, and the MICOM does the splitting and joining of long answers.
+- The car's service takes an answer as its own if the controller and the service match (`TPFrameManger.receivedTPData`); it doesn't look at the block
+  number. If ours came while it waits for one of its blocks, it would take ours for that block, and that goes into its report. Outside a poll it does nothing
+  with it. So the timing rule below isn't politeness, it's needed.
+- Not known: whether the relay carries 77 bytes (the longest seen is 47), and whether the MICOM keeps two requests apart.
 
 ### Not these
 
@@ -93,7 +97,7 @@ How it would work (read from 260903's `automotive-service`, 2026-12-26; not run)
 
 ## If step 3 is ever built
 
-1. Step 1 has shown the layout on that model, and the relay's way of addressing a controller is known from code or a log.
+1. Step 1 has shown the layout on that model, and that the relay carries the whole answer.
 2. Off by default, with its own switch: "Read lifetime charge counts". Not under "allow changes", as it changes nothing.
 3. Once a day at most: READY, Park, not charging, 20 s after the car's own poll. No answer in 3 s: give up until tomorrow. Three
    failures in a row: off, and say so.
