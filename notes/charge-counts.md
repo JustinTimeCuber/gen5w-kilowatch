@@ -72,7 +72,19 @@ What speaks against it:
 | The wrong controller answers | How the relay picks the controller isn't known to us | Known for certain first; a wrong guess is not a harmless test |
 | Privacy | The same log carries the VIN | No line is ever kept: only the four numbers |
 | Keeping the car awake | A message as the car goes to sleep may hold the network up and drain the 12 V battery | Only with the car READY and in Park |
-| A new way in | Until now everything goes through the car's own services; this is a raw message, as root, from the package | Its own fixed program with this one request built in, no parameters, off by default |
+| A new way in | Until now we call named commands; this is a raw message through a stock service that would pass on anything | One fixed request in the code, no parameters, checked again right before sending, off by default |
+
+How it would work (read from 260903's `automotive-service`, 2026-12-26; not run):
+- The stock service behind `HSCAN_MICOM_SERVICE` (`HscanMicomService`, `IHscanMicomService`) has `sendPacket(BBBBB[B)` and
+  `registerHscanMicomListener`. It checks that the MICOM is ready and the arguments aren't the invalid value, not who calls. So no root, no
+  serial port and no log reading: the app would use it by name, as the others.
+- Send: the frame type the car's own battery poll uses, with `22 01 11` in place of its block number. One call.
+- Receive: our listener gets everything that comes in on that channel, the VIN's answer too. Look only at answers that start with
+  `62 01 11` or `7f 22`; let the rest go unread, unlogged and unkept. Every call on the listener must be answered (`CarReply`).
+- Take the listener off again after the answer or 3 s.
+- Not known: whether the frame names the controller at all. Every battery answer we know of came under one code, so that code may
+  simply mean the battery controller, or the MICOM may work it out. `hscand`, which builds the car's own requests, is native and we don't have it.
+  Also not known: whether the relay carries 77 bytes, and whether `hscand` minds an answer it didn't ask for.
 
 ### Not these
 
