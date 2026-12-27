@@ -162,7 +162,7 @@ public final class Trips {
         public String to;
         public int need;     // %, what the busier ones took, rounded up
         public int seen;
-        public int back(float soc) { return Math.round(soc - need); }
+        public int back(float soc) { return Level.whole(soc - need); }
     }
 
     static List<Outing> outings(List<Drives.Drive> log, String here) {

@@ -79,6 +79,7 @@ public final class Decoder {
 
         s.miles = get(s, "TRIP_UNIT") == 2;                   // 2 on a US car showing miles; TO CHECK which is km
         s.rangeKm = range(get(s, "ELECTRIC_DTE"), s.miles);
+        if (s.rangeKm == 0 && s.soc > 5) s.rangeKm = Float.NaN;   // 0 for a moment as the car goes on or off (two owners' logs): not read
         s.odoKm = odometer(get(s, "ODOMETER"));
         Integer out = s.raw.get("DATC_OUTSIDE_TEMP");
         s.outsideC = out != null && sane(out, -399, 550)   // -40 is no reading (an owner's car gave nothing else)

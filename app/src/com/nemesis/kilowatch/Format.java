@@ -58,9 +58,12 @@ final class Format {
     }
 
     /** a whole-degree C reading in the unit the car shows (Snapshot.fahrenheit) */
-    static String temp(Snapshot s, int c) {
-        if (c == Integer.MIN_VALUE) return DASH;
-        return s.fahrenheit ? Math.round(c * 9 / 5f + 32) + "°F" : c + "°C";
+    static String temp(Snapshot s, int c) { return c == Integer.MIN_VALUE ? DASH : temp(s, (float) c); }
+
+    /** half degrees C too: rounded once, in the unit shown (10.5 is 51 °F, by way of 11 it was 52) */
+    static String temp(Snapshot s, float c) {
+        if (Float.isNaN(c)) return DASH;
+        return s.fahrenheit ? Math.round(c * 9 / 5f + 32) + "°F" : Math.round(c) + "°C";
     }
 
     static String money(float v) {

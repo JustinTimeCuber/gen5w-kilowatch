@@ -191,7 +191,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   whole kWh, cut off, and back at 0 as soon as READY goes off, before the others. So `Drives.losses` grows a fifth part (`Power.LOSSES`, `wh[4]`, CSV 18) with the four and holds the sum to
   that whole kWh: exact at each step, right again after a restart. A total that doesn't fit the four (`fits`) isn't used for that drive. Older drives, and cars without it: `guess`, a share of
   the four (`LOST` 10.5 %, or the owner's own from 15 kWh of measured drives, `learn`), written empty and shown with "≈". Everything that adds up a drive must take all five; power now has four.
-  One car, one drive so far. -40 outside is no reading (the same car gave nothing else); it would have warmed and defrosted every morning. Test: `CoreTest.batteryTotal`.
+  One car, one drive so far. A pass over every calculated figure followed (0.2.1): `ELECTRIC_DTE` reads 0 for a moment as the car goes on or off (no reading above 5 %); a temperature is rounded once, in the unit shown (`Format.temp`); every drive goes to the server once more (`cloudLosses`). -40 outside is no reading (the same car gave nothing else); it would have warmed and defrosted every morning. Test: `CoreTest.batteryTotal`.
 - Drive log (`core/Drives`, 2026-12-24; History > Drives, a drive's page, `drives.csv`, exported): from the car's own totals, which restart each time it's
   switched on. The open drive is in `drive.csv` every 20 s; after a restart it goes on while the totals and the odometer only went up, else it's logged as it
   was. Logged 60 s after READY goes off (or at the next reading), from 0.5 km. Set off before the head unit was up: the start is where the last drive ended,
