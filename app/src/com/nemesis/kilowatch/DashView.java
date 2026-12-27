@@ -1945,7 +1945,10 @@ final class DashView extends View {
         String cost = climateCost(s);
         if (!cost.isEmpty()) { line4("Climate used", cost, L, R, y); y += step; }
         float left = com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
-        if (!Float.isNaN(left)) line4("In the battery", "\u2248 " + Format.num(left, 1) + " kWh", L, R, y, false);
+        if (!Float.isNaN(left)) line4("In the battery", "\u2248 " + Format.num(left, 1) + " kWh", L, R, y, false); else y -= step;
+        // just installed, or the head unit restarted: say why there's no distance (an owner's photo, 2026-12-27)
+        if (wh != null && !far && Monitor.drives != null && Monitor.drives.joined())
+            wrap("Started mid-drive: distance and efficiency from the next drive.", L, y + 52, R - L, 26, DIM);
 
         // the last ten minutes, on the wallpaper
         text("Last 10 minutes", l, low(500), 28, DIM, regular, Paint.Align.LEFT);

@@ -1096,6 +1096,9 @@ public class CoreTest {
                 Mem n = new Mem(); Drives f = new Drives(n);
                 f.update(dr(t, true, 500, 4000, 300, 20, 149), "", 0.15f);
                 check(Float.isNaN(f.km()), "drives: joined in the middle with nothing before it: not guessed");
+                check(f.joined(), "drives: joined in the middle, and says so");
+                f.update(dr(t + 30000, true, 500, 0, 0, 0, 149), "", 0.15f);
+                check(!f.joined() && f.km() == 0, "drives: the next one is followed from its start");
                 for (int i = 0; i < 40; i++) f.update(dr(t + 60000 + i * 5000L, i < 20, 500, 0, i / 5, 0, 149), "", 0.15f);
                 check(f.history().isEmpty() && n.read(Drives.OPEN) == null, "drives: switched on without driving isn't a drive");
                 n.write(Drives.LOG, "garbage\n1,2,3\n" + m.read(Drives.LOG));
