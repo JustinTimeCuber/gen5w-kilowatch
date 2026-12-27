@@ -18,7 +18,7 @@ final class WhatsNew {
         "V2L limit and Utility Mode, on the Plan page.",
         "Regular trips: what each one usually takes (History > Trips).",
         "Backups to a USB drive or your own server (Settings > Backup).",
-        "Cleaner screens, with a live power graph while charging.",
+        "Cleaner screens. Charging: one large bar and a power graph.",
         "Clearer drive pages: energy recovered, and how your driving did.",
         "Switch off or delete your drive log. Saved logs hide place names.",
         "EV6 and Ioniq 6: your own car on the Charging page.",

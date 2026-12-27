@@ -138,7 +138,7 @@ final class DashView extends View {
         }
         p.setTextScaleX(squeeze);
         wash = null;
-        bg = glow = platform = railShader = chargeShade = null;
+        bg = glow = platform = railShader = chargeShade = barAdded = null;
         cardShaders.clear(); sheetShaders.clear();
         shownKey = Integer.MIN_VALUE; transAt = 0;   // no slide between two looks
         invalidate();
@@ -214,18 +214,6 @@ final class DashView extends View {
             p.setColor(tint(color, a0 * (4 - i) / 10));
             c.drawRoundRect(g, radius + d, radius + d, p);
         }
-    }
-
-    /** the same for the battery ring's arc: wider, fainter strokes under it */
-    private void glowArc(RectF box, float start, float sweep, float width, float spread, int color) {
-        if (!c.isHardwareAccelerated()) { p.setShadowLayer(spread, 0, 0, color); return; }
-        int a0 = color >>> 24;
-        for (int i = 3; i >= 1; i--) {
-            p.setStrokeWidth(width + spread * i * 2 / 3f);
-            p.setColor(tint(color, a0 * (4 - i) / 12));
-            c.drawArc(box, start, sweep, false, p);
-        }
-        p.setStrokeWidth(width);
     }
 
     // ---------------------------------------------------------------- drawing helpers
@@ -1141,10 +1129,12 @@ final class DashView extends View {
         // in pixel mode the car is there to be raced; the buttons on and around it are drawn later, so they go first
         if (words != null && parkedNow()) hit(572 + E / 2, 272, 1282 + E / 2, 582, new Runnable() { public void run() { newRace(); } });
         // the car, in the middle, a little higher than on the page of its own
-        c.save(); c.translate(E / 2 - 52, roomy ? -34 : 8);
+        c.save(); c.translate(E / 2 - 52, roomy || live ? -34 : 8);
         car(s, A, now, live, v2l);
         c.restore();
 
+        // a charge in Kilowatch's own look: one large bar across the screen, everything else above it (Nick, 2026-12-26; there was a dial)
+        final boolean wide = !roomy && live;
         // left: what it's doing, and the battery
         float l = 44, rr = 480;
         String[] t = titles(s);
@@ -1154,27 +1144,28 @@ final class DashView extends View {
         String sub = live ? (to > 0 ? to + "% at " : "Done at ") + Format.doneAt(s) : heat && !v2l || t[1].equals("Not plugged in") ? "" : t[1];
         if (!roomy && (!heat || v2l)) sub = live ? (s.fast ? "DC · " : "AC · ") + sub : t[1];   // there's room for a little more in Kilowatch's own look (Nick, 2026-12-26)
         text(fitW(sub, 640, 28), l, 154, 28, s.state == Snapshot.State.STOPPED ? AMBER : DIM, regular, Paint.Align.LEFT);
-        if (roomy) {
-            float w = text(Format.pct(s.soc), l - 6, 298, 148, TEXT, light, Paint.Align.LEFT);
-            text("%", l + w + 4, 298, 56, DIM, light, Paint.Align.LEFT);
+        float w = text(Format.pct(s.soc), l - 6, 298, 148, TEXT, light, Paint.Align.LEFT);
+        text("%", l + w + 4, 298, 56, DIM, light, Paint.Align.LEFT);
+        if (!wide) {
             r.set(l, 326, rr, 348);
             boolean day = com.nemesis.kilowatch.core.Skin.light();
             plain = day; p.setColor(day ? 0xFFC9D0D6 : 0xFF1E2C38); plain = false; c.drawRoundRect(r, 11, 11, p);
             if (!Float.isNaN(s.soc) && s.soc > 0) { r.set(l, 326, l + Math.max(22, (rr - l) * s.soc / 100f), 348); p.setColor(A); c.drawRoundRect(r, 11, 11, p); }
             if (target > 0 && target < 100) { float x = l + (rr - l) * target / 100f; r.set(x - 2.5f, 318, x + 2.5f, 356); p.setColor(TEXT); c.drawRoundRect(r, 2.5f, 2.5f, p); }
-        } else ring(s, A, target, live || v2l, heat, now);
+        } else chargeBar(s, A, target, l, 1876 + E, now);
         String[] bc = conditioningLine(s);
         if (heat && s.battTempC != Integer.MIN_VALUE) {
-            c.save(); c.translate(l - 154, roomy ? -62 : 14); warmBar(s, PrecondControl.state, bc[0], now); c.restore();
+            c.save(); c.translate(l - 154, wide ? -92 : -62); warmBar(s, PrecondControl.state, bc[0], now); c.restore();
         } else {
             String b = s.battTempC == Integer.MIN_VALUE ? "" : "Battery " + Format.temp(s, s.battTempC);
             if (bc[1] != null) b += (b.isEmpty() ? "" : " · ") + (b.isEmpty() ? bc[0] : bc[0].toLowerCase(java.util.Locale.US));
-            if (roomy) text(fitW(b, 520, 28), l, 396, 28, heat ? AMBER : DIM, regular, Paint.Align.LEFT);
-            else text(fitW(b, 460, 28), (l + rr) / 2, 498, 28, heat ? AMBER : DIM, regular, Paint.Align.CENTER);
+            if (wide && !Float.isNaN(s.soc)) b += (b.isEmpty() ? "" : " \u00b7 ") + "\u2248 " + Format.num(com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh()), 1) + " kWh";
+            text(fitW(b, 520, 28), l, wide ? 356 : 396, 28, heat ? AMBER : DIM, regular, Paint.Align.LEFT);
+            if (!roomy && !wide && target > 0 && bc[1] == null) text((v2l ? "stops at " : "limit ") + to + "%", rr, 396, 28, DIM, regular, Paint.Align.RIGHT);
         }
 
         // the one button that matters now, and its line
-        final float bt = low(494), bb = low(586);
+        final float bt = wide ? 440 : low(494), bb = bt + 92;
         String line; int lc = DIM;
         final Precondition pc = PrecondControl.state;
         if (held(s)) {
@@ -1196,7 +1187,7 @@ final class DashView extends View {
             button("Put limits back", l, bt, rr, bb, true, ok, new Runnable() { public void run() { resumeNow(); } });
             line = "Limits return when you unplug"; lc = AMBER;
         } else line = "";
-        if (!roomy) text(fitW(line, rr - l, 26), (l + rr) / 2, bb + 36, 26, lc, regular, Paint.Align.CENTER);
+        if (!roomy) text(fitW(line, rr - l, 26), (l + rr) / 2, bb + 34, 26, lc, regular, Paint.Align.CENTER);
         else if (!heat || s.battTempC == Integer.MIN_VALUE) text(fitW(line, 520, 26), l, 460, 26, lc, regular, Paint.Align.LEFT);
 
         // under the car: the charge port, and the last thing worth telling
@@ -1211,32 +1202,32 @@ final class DashView extends View {
             text(label, x + 34, low(579) - up, 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
         }
         String said = Monitor.notice;
-        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, low(622), 28, TEXT, regular, Paint.Align.CENTER);
+        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? 584 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
         else if (open && !s.plugged) text("Charge port open", mid, low(622), 28, AMBER, medium, Paint.Align.CENTER);
-        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, low(622), 28, DIM, regular, Paint.Align.CENTER);
+        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? 584 : low(622), 28, DIM, regular, Paint.Align.CENTER);
 
         // right: the number of the moment over a short list
         float L = 1420 + E, R = 1876 + E, y = 300;
         String[] st = status(s);
         boolean idle = "Last session".equals(st[0]);
         String range = Format.dist(s, s.rangeKm) + " " + Format.unit(s);
-        text(idle ? "" : s.powerEstimated && live ? "Estimated" : live ? "" : st[0], R, 112, 28, DIM, regular, Paint.Align.RIGHT);
+        text(idle ? "" : s.powerEstimated && live && !(wide && s.derated) ? "Estimated" : wide && s.derated ? st[4] : live ? "" : st[0], R, 112, 28, wide && s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
         String unit = idle ? Format.unit(s) : st[2];
         float uw = text(unit, R, 226, 42, DIM, regular, Paint.Align.RIGHT);
         text(idle ? Format.dist(s, s.rangeKm) : st[1], R - uw - 12, 226, 120, TEXT, light, Paint.Align.RIGHT);
         String more = idle ? "" : st[4].isEmpty() ? st[3] : st[3].isEmpty() ? st[4] : st[3] + " " + st[4];
-        if (!more.isEmpty()) text(fitW(more, R - L, 26), R, 262, 26, s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
+        if (!more.isEmpty() && !wide) text(fitW(more, R - L, 26), R, 262, 26, s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
         final Sessions.Session now1 = live && Monitor.sessions != null ? Monitor.sessions.current() : null;
-        final float step = now1 != null ? roomy ? 56 : 60 : roomy ? 62 : 70;
+        final float step = now1 != null ? 56 : roomy ? 62 : 70;
         // Kilowatch's own look says a little more: the range at the limit, what's in the battery, when the last session was
         String at = roomy || Float.isNaN(s.rangeAtTargetKm) || v2l || target <= 0 ? "" : Format.dist(s, s.rangeAtTargetKm) + " " + Format.unit(s) + " at " + to + "%";
-        float in = roomy ? Float.NaN : com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
+        float in = roomy || wide ? Float.NaN : com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
         String held = Float.isNaN(in) ? "" : "\u2248 " + Format.num(in, 1) + " kWh";
         if (idle && !at.isEmpty()) text(at, R, 262, 28, DIM, regular, Paint.Align.RIGHT);
         if (!roomy) y += 22;
         if (now1 != null) {   // the charge's power so far (Nick, 2026-12-26)
-            powerSoFar(s, now1, A, L, R, 282, roomy ? 344 : 372);
-            y = roomy ? 428 : 466;
+            powerSoFar(s, now1, A, L, R, roomy ? 282 : 262, roomy ? 344 : 340);
+            y = 428;
         }
         if (idle) {
             item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, null); y += step;
@@ -1267,6 +1258,66 @@ final class DashView extends View {
             int left = nx.back(s.soc);
             item(nx.to + " and back", left < 5 ? "Charge first" : left + "% left", L, R, y, null);
             if (left < 15) { r.set(L - 20, y - 26, L - 14, y + 6); p.setColor(AMBER); c.drawRoundRect(r, 3, 3, p); }   // tight
+        }
+    }
+
+    private Shader barAdded, barSheen;
+    private float barKey;
+    private int barColor;
+
+    /**
+     * The charge as one bar, 0 to 100 % of the battery: what was there when it started, what has been added since (light runs along it
+     * towards the end that moves), the way still to go to the limit, breathing, and what's beyond it.
+     */
+    private void chargeBar(Snapshot s, int A, float target, float l, float rr, long now) {
+        final float t = 598, b = 676, z = (rr - l) / 100;
+        if (Float.isNaN(s.soc)) return;
+        Sessions.Session x = Monitor.sessions == null ? null : Monitor.sessions.current();
+        float from = x == null || Float.isNaN(x.soc0) ? s.soc : Math.max(0, Math.min(s.soc, x.soc0)), to = target > 0 ? Math.max(s.soc, Math.min(100, target)) : 100;
+        float xf = l + z * from, xs = l + z * s.soc, xt = l + z * to;
+        p.setStyle(Paint.Style.FILL);
+        r.set(l, t, rr, b); p.setColor(0xFF121C26); c.drawRoundRect(r, 16, 16, p);
+        float breath = 0.5f + 0.5f * (float) Math.sin(now / 1800.0 * 2 * Math.PI);
+        c.save();
+        c.clipRect(xs - 20, t, xt, b);   // to the limit: straight at its end unless that's the bar's own
+        r.set(l, t, rr, b); p.setColor(tint(A, 0x20 + (int) (0x1C * breath))); c.drawRoundRect(r, 16, 16, p);
+        c.restore();
+        // what was there, then what's added: one shape, two shades
+        c.save(); c.clipRect(l, t, xs, b);
+        r.set(l, t, rr, b); p.setColor(0xFF0E161E); c.drawRoundRect(r, 16, 16, p);
+        p.setColor(tint(A, 0x66)); c.drawRoundRect(r, 16, 16, p);
+        c.restore();
+        if (xs - xf >= 1) {
+            if (barAdded == null || barColor != A || Math.abs(barKey - xf - rr) > 1) {
+                barColor = A; barKey = xf + rr;
+                barAdded = new LinearGradient(xf, 0, rr, 0, sk(tint(A, 0xC0)), sk(A), Shader.TileMode.CLAMP);
+                barSheen = new LinearGradient(0, 0, 260, 0, new int[] { 0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF }, null, Shader.TileMode.CLAMP);
+            }
+            c.save(); c.clipRect(xf, t, xs, b);
+            r.set(l, t, rr, b);
+            p.setColor(0xFF000000); p.setShader(barAdded); c.drawRoundRect(r, 16, 16, p);
+            float run = xs - xf + 260, at = xf - 260 + run * (now % 2400) / 2400f;   // the light, along what's added
+            c.translate(at, 0); p.setShader(barSheen); c.drawRect(0, t, 260, b, p); p.setShader(null);
+            c.restore();
+            r.set(xf - 1.5f, t, xf + 1.5f, b); p.setColor(0xFF080D12); c.drawRect(r, p);   // where it began
+        }
+        // the end that moves
+        r.set(xs - 3, t - 4, xs + 3, b + 4);
+        glowRect(r, 3, 6 + 6 * breath, tint(A, 0xCC));
+        p.setColor(0xFFF2FBFE); c.drawRoundRect(r, 3, 3, p);
+        if (to < 100) { r.set(xt - 1.5f, t - 4, xt + 1.5f, b + 4); p.setColor(DIM); c.drawRoundRect(r, 1.5f, 1.5f, p); }
+        // in it: how much was added; under it: where from, and to where
+        String plus = "+" + Math.round(s.soc - from) + "%";
+        p.setTextSize(38); p.setTypeface(medium);
+        if (s.soc - from >= 0.5f && xs - xf > p.measureText(plus) + 44) text(plus, (xf + xs) / 2, (t + b) / 2 + 13, 38, 0xFF06161C, medium, Paint.Align.CENTER);
+        String end = "limit " + Math.round(to) + "%";
+        p.setTextSize(26); p.setTypeface(regular);
+        float ew = p.measureText(end), ex = Math.min(rr - ew, Math.max(l, xt - ew / 2));
+        if (target > 0) text(end, ex, b + 36, 26, DIM, regular, Paint.Align.LEFT); else ex = rr;
+        if (x != null) {
+            String start = Format.pct(from) + "% at " + Format.clock(x.start);
+            float sw = p.measureText(start), sx = Math.max(l, Math.min(xf - 1.5f, ex - sw - 28));
+            text(start, sx, b + 36, 26, DIM, regular, Paint.Align.LEFT);
         }
     }
 
@@ -1312,7 +1363,7 @@ final class DashView extends View {
             if (!q.isEmpty()) { chargeUnder.lineTo(chargeX, b); chargeUnder.close(); }
         }
         hair(l, rr, b);
-        text("Since " + Format.clock(x.start), l, b + 32, 26, DIM, regular, Paint.Align.LEFT);
+        if (roomy) text("Since " + Format.clock(x.start), l, b + 32, 26, DIM, regular, Paint.Align.LEFT);
         if (chargeTop <= 0) return;
         text("Peak " + Format.num(chargeTop, chargeTop >= 100 ? 0 : 1) + " kW", rr, b + 32, 26, DIM, regular, Paint.Align.RIGHT);
         if (chargeShade == null || chargeColor != A + (int) key) {
@@ -1324,28 +1375,6 @@ final class DashView extends View {
         p.setStrokeWidth(3.4f); p.setColor(A); c.drawPath(chargeLine, p);
         p.setStyle(Paint.Style.FILL);
         end(chargeX, chargeY, 6, A);
-    }
-
-    /** the battery as a ring, in Kilowatch's own look: a dot at the limit */
-    private void ring(Snapshot s, int A, float target, boolean live, boolean heat, long now) {
-        float cx = 262, cy = heat ? 286 : 322, rad = heat ? 108 : 116;
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(18); p.setStrokeCap(Paint.Cap.ROUND);
-        p.setColor(0xFF1E2C38); c.drawCircle(cx, cy, rad, p);
-        if (!Float.isNaN(s.soc)) {
-            r.set(cx - rad, cy - rad, cx + rad, cy + rad);
-            if (live) glowArc(r, -90, s.soc * 3.6f, 18, 14, A);
-            p.setColor(A); c.drawArc(r, -90, s.soc * 3.6f, false, p);
-            p.clearShadowLayer();
-        }
-        p.setStyle(Paint.Style.FILL);
-        if (target > 0) {
-            double a = Math.toRadians(-90 + target * 3.6);
-            p.setColor(TEXT); c.drawCircle(cx + (float) (rad * Math.cos(a)), cy + (float) (rad * Math.sin(a)), 8, p);
-        }
-        float w = text(Format.pct(s.soc), cx - 14, cy + 32, 92, TEXT, light, Paint.Align.CENTER);
-        text("%", cx - 14 + w / 2 + 4, cy + 32, 38, DIM, light, Paint.Align.LEFT);
-        if (target > 0) text((s.state == Snapshot.State.V2L ? "stops at " : "limit ") + Math.round(target) + "%", cx, cy + 70, 24, DIM, regular, Paint.Align.CENTER);
-        if (heat) halo(cx, cy, rad + 22, now);
     }
 
     /** the car's charge settings as a list on the left, the presets and places as tiles on the right */
@@ -1697,20 +1726,6 @@ final class DashView extends View {
                 if (i == 0) path.moveTo(xx + dx, yy); else path.lineTo(xx + dx, yy);
             }
             c.drawPath(path, p);
-        }
-        p.setStyle(Paint.Style.FILL);
-    }
-
-    /** an amber ring of short dashes, turning slowly, breathing */
-    private void halo(float cx, float cy, float rad, long now) {
-        float turn = (now % 12000) / 12000f * 360f;
-        float breathe = 0.55f + 0.45f * (float) Math.sin(now / 900.0);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(4);
-        r.set(cx - rad, cy - rad, cx + rad, cy + rad);
-        for (int k = 0; k < 24; k++) {
-            int a = (int) (40 + 140 * breathe * (0.5f + 0.5f * (float) Math.sin(k / 24.0 * 2 * Math.PI * 2 + now / 700.0)));
-            p.setColor(tint(AMBER, Math.min(255, a)));
-            c.drawArc(r, turn + k * 15, 6, false, p);
         }
         p.setStyle(Paint.Style.FILL);
     }
