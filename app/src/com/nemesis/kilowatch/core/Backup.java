@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
+// import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,7 +32,7 @@ public final class Backup {
     private static final int MOST = 40 << 20, FILES = 200;   // unpacked; a real one is a few MB
 
     private static final Set<String> KEEP = new HashSet<String>(java.util.Arrays.asList(
-        "homeRate", "publicRate", "packOwn", "careHigh", "driveLog", "chargeEndPopup", "plugReminder", "plugBelow", "openOnPlug", "hwDraw", "ccncLook",
+        "homeRate", "publicRate", "packOwn", "careHigh", "driveLog", "chargeEndPopup", "plugReminder", "plugBelow", "openOnPlug", "openAtPlaces", "hwDraw", "ccncLook",
         "smartOn", "smartEnough", "smartWarm", "smartFloor", "smartExtra", "smartWarmBelow", "smartWarmTemp", "smartKw", "smartBuffer",
         "mqttHost", "mqttPort", "mqttUser", "mqttTopic", "mqttEvery", "racerBest"));
 

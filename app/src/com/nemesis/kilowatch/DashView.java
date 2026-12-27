@@ -7,7 +7,7 @@ import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
+// import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -44,7 +44,7 @@ import com.nemesis.kilowatch.core.Snapshot;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
-import java.util.Map;
+// import java.util.Map;
 
 /**
  * The whole app is drawn here at 1920x720 (the head unit's screen) and scaled to the
@@ -4119,6 +4119,7 @@ final class DashView extends View {
         if (rem) spin("Only below", below + "%", new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below - 5))).apply(); } },
             new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below + 5))).apply(); } });
         check("Open Kilowatch when you plug in", "If the head unit's screen is on", sp.getBoolean("openOnPlug", false), flip("openOnPlug", false));
+        check("Open Kilowatch at your places", "When you arrive shift into park", sp.getBoolean("openAtPlaces", false), flip("openAtPlaces", false));
         endList();
         guide(hmg ? "With HMG-API, the steering wheel's star key is set in the car's own button settings, where Kilowatch is one of the choices."
             : "The star keys can precondition the battery, open the charge port or open Kilowatch.", 108);
