@@ -140,6 +140,13 @@ public final class Preview {
                     else if (k == 1) { shot(v, null, null); v.page = 1; shot(v, null, null); v.page = 0; shot(v, null, null); say("gone to another page: as it was", v.limitAsk < 0); }
                 }
                 tapOn(v, "Set to 90%"); say("confirmed: sent once", "Limit 90%".equals(v.popupTitle) && v.limitAsk < 0); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
+                {   // and between ccNC's bars, where the bar is higher up: 80 % is at 44 + 18.32 x 80
+                    CcncLook.Theme t = CcncLook.builtIn("nebula", 0); t.picture = sky(false); CcncLook.use(t); v.restyle(); float c80 = 1509.6f, cz = 18.32f;
+                    shot(v, null, null); v.onTouchEvent(new MotionEvent(c80, 552, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(c80 + cz * 10, 552, MotionEvent.ACTION_MOVE)); boolean on = v.limitDrag == 90;
+                    v.onTouchEvent(new MotionEvent(c80 + cz * 10, 552, MotionEvent.ACTION_UP)); say("ccNC look: dragged and asked", on && v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "24-limit-ask");
+                    v.back(); say("ccNC look: back leaves it as it was", v.limitAsk < 0 && v.page == 0);
+                    CcncLook.use(null); v.restyle();
+                }
                 sp.edit().putBoolean("allowChanges", may).apply();
             }
             Monitor.latest.derated = true; shot(v, out, "11c-fast-charging-held-back");

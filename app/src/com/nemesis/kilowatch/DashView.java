@@ -1130,13 +1130,14 @@ final class DashView extends View {
 
         // in pixel mode the car is there to be raced; the buttons on and around it are drawn later, so they go first
         if (words != null && parkedNow()) hit(572 + E / 2, 272, 1282 + E / 2, 582, new Runnable() { public void run() { newRace(); } });
-        // the car, in the middle, a little higher than on the page of its own
+        // a charge: one large bar across the screen, everything else above it, in both looks (Nick, 2026-12-26; there was a dial)
+        final boolean wide = live;
+        // the car, in the middle; between ccNC's bars there's less height: smaller while charging
         c.save(); c.translate(E / 2 - 52, roomy || live ? -34 : 8);
+        if (roomy && wide) { c.translate(992, 0); c.scale(0.84f, 0.84f); c.translate(-992, 0); }
         car(s, A, now, live, v2l);
         c.restore();
 
-        // a charge in Kilowatch's own look: one large bar across the screen, everything else above it (Nick, 2026-12-26; there was a dial)
-        final boolean wide = !roomy && live;
         // left: what it's doing, and the battery
         float l = 44, rr = 480;
         String[] t = titles(s);
@@ -1154,20 +1155,20 @@ final class DashView extends View {
             plain = day; p.setColor(day ? 0xFFC9D0D6 : 0xFF1E2C38); plain = false; c.drawRoundRect(r, 11, 11, p);
             if (!Float.isNaN(s.soc) && s.soc > 0) { r.set(l, 326, l + Math.max(22, (rr - l) * s.soc / 100f), 348); p.setColor(A); c.drawRoundRect(r, 11, 11, p); }
             if (target > 0 && target < 100) { float x = l + (rr - l) * target / 100f; r.set(x - 2.5f, 318, x + 2.5f, 356); p.setColor(TEXT); c.drawRoundRect(r, 2.5f, 2.5f, p); }
-        } else chargeBar(s, A, target, l, 1876 + E, now);
+        } else chargeBar(s, A, target, l, 1876 + E, roomy ? 520 : 598, roomy ? 584 : 676, now);
         String[] bc = conditioningLine(s);
         if (heat && s.battTempC != Integer.MIN_VALUE) {
-            c.save(); c.translate(l - 154, wide ? -92 : -62); warmBar(s, PrecondControl.state, bc[0], now); c.restore();
+            c.save(); c.translate(l - 154, wide ? roomy ? -118 : -92 : -62); warmBar(s, PrecondControl.state, bc[0], now); c.restore();
         } else {
             String b = s.battTempC == Integer.MIN_VALUE ? "" : "Battery " + Format.temp(s, s.battTempC);
             if (bc[1] != null) b += (b.isEmpty() ? "" : " · ") + (b.isEmpty() ? bc[0] : bc[0].toLowerCase(java.util.Locale.US));
-            if (wide && !Float.isNaN(s.soc)) b += (b.isEmpty() ? "" : " \u00b7 ") + "\u2248 " + Format.num(com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh()), 1) + " kWh";
-            text(fitW(b, 520, 28), l, wide ? 356 : 396, 28, heat ? AMBER : DIM, regular, Paint.Align.LEFT);
+            if (wide && !roomy && !Float.isNaN(s.soc)) b += (b.isEmpty() ? "" : " \u00b7 ") + "\u2248 " + Format.num(com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh()), 1) + " kWh";
+            text(fitW(b, 520, 28), l, wide ? roomy ? 344 : 356 : 396, 28, heat ? AMBER : DIM, regular, Paint.Align.LEFT);
             if (!roomy && !wide && target > 0 && bc[1] == null) text((v2l ? "stops at " : "limit ") + to + "%", rr, 396, 28, DIM, regular, Paint.Align.RIGHT);
         }
 
         // the one button that matters now, and its line
-        final float bt = wide ? 440 : low(494), bb = bt + 92;
+        final float bt = !wide ? low(494) : !roomy ? 440 : heat ? 398 : 376, bb = bt + (wide && roomy ? 78 : 92);
         String line; int lc = DIM;
         final Precondition pc = PrecondControl.state;
         if (held(s)) {
@@ -1189,8 +1190,8 @@ final class DashView extends View {
             button("Put limits back", l, bt, rr, bb, true, ok, new Runnable() { public void run() { resumeNow(); } });
             line = "Limits return when you unplug"; lc = AMBER;
         } else line = "";
-        if (!roomy) text(fitW(line, rr - l, 26), (l + rr) / 2, bb + 34, 26, lc, regular, Paint.Align.CENTER);
-        else if (!heat || s.battTempC == Integer.MIN_VALUE) text(fitW(line, 520, 26), l, 460, 26, lc, regular, Paint.Align.LEFT);
+        if (!roomy || wide && !heat) text(fitW(line, rr - l, 26), (l + rr) / 2, bb + (roomy ? 30 : 34), 26, lc, regular, Paint.Align.CENTER);
+        else if (!wide && (!heat || s.battTempC == Integer.MIN_VALUE)) text(fitW(line, 520, 26), l, 460, 26, lc, regular, Paint.Align.LEFT);
 
         // under the car: the charge port, and the last thing worth telling
         float mid = 940 + E / 2, up = roomy ? 0 : 12;
@@ -1204,9 +1205,9 @@ final class DashView extends View {
             text(label, x + 34, low(579) - up, 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
         }
         String said = Monitor.notice;
-        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
+        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
         else if (open && !s.plugged) text("Charge port open", mid, low(622), 28, AMBER, medium, Paint.Align.CENTER);
-        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? 573 : low(622), 28, DIM, regular, Paint.Align.CENTER);
+        else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, DIM, regular, Paint.Align.CENTER);
 
         // right: the number of the moment over a short list
         float L = 1420 + E, R = 1876 + E, y = 300;
@@ -1220,7 +1221,7 @@ final class DashView extends View {
         String more = idle ? "" : st[4].isEmpty() ? st[3] : st[3].isEmpty() ? st[4] : st[3] + " " + st[4];
         if (!more.isEmpty() && !wide) text(fitW(more, R - L, 26), R, 262, 26, s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
         final Sessions.Session now1 = live && Monitor.sessions != null ? Monitor.sessions.current() : null;
-        final float step = now1 != null ? 56 : roomy ? 62 : 70;
+        final float step = now1 != null ? roomy ? 47 : 56 : roomy ? 62 : 70;
         // Kilowatch's own look says a little more: the range at the limit, what's in the battery, when the last session was
         String at = roomy || Float.isNaN(s.rangeAtTargetKm) || v2l || target <= 0 ? "" : Format.dist(s, s.rangeAtTargetKm) + " " + Format.unit(s) + " at " + to + "%";
         float in = roomy || wide ? Float.NaN : com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
@@ -1229,8 +1230,8 @@ final class DashView extends View {
         if (!roomy) y += 22;
         if (limitAsk >= 0 && SystemClock.uptimeMillis() - limitAskAt > ASK_MS) limitAsk = -1;   // not answered: as it was
         if (now1 != null && !(wide && (limitDrag >= 0 || limitAsk >= 0))) {   // the charge's power so far (Nick, 2026-12-26)
-            powerSoFar(s, now1, A, L, R, roomy ? 282 : 262, roomy ? 344 : 340);
-            y = 428;
+            powerSoFar(s, now1, A, L, R, roomy ? 250 : 262, roomy ? 308 : 340);
+            y = roomy ? 386 : 428;
         }
         final int asked = wide ? limitDrag >= 0 ? limitDrag : limitAsk : -1;
         if (asked >= 0) limitPanel(s, asked, L, R);
@@ -1272,18 +1273,19 @@ final class DashView extends View {
      * The charge as one large flat bar, 0 to 100 % of the battery (Nick, 2026-12-26: flat and simple; not cells, no gloss): dim for what was there
      * when it started, the state's colour for what has been added since, faint up to the limit. One soft light runs through what's added.
      */
-    private void chargeBar(Snapshot s, int A, float target, float l, float rr, long now) {
+    private void chargeBar(Snapshot s, int A, float target, float l, float rr, float t, float b, long now) {
         if (Float.isNaN(s.soc)) return;
-        final float t = 598, b = 676, rad = 16, z = (rr - l) / 100, LIGHT = 300;
+        final float rad = 16, z = (rr - l) / 100, LIGHT = 300;
         final int moved = limitDrag >= 0 ? limitDrag : limitAsk;
         Sessions.Session x = Monitor.sessions == null ? null : Monitor.sessions.current();
         float from = x == null || Float.isNaN(x.soc0) ? s.soc : Math.max(0, Math.min(s.soc, x.soc0)), to = moved >= 0 ? moved : target > 0 ? Math.max(s.soc, Math.min(100, target)) : 100;
         float xf = l + z * from, xs = l + z * s.soc, xt = l + z * to;
         p.setStyle(Paint.Style.FILL);
-        slab(0xFF121C26, l, rr, l, rr, t, b, rad);
+        boolean day = com.nemesis.kilowatch.core.Skin.light();
+        plain = day; slab(day ? 0xFFD3D9DE : 0xFF121C26, l, rr, l, rr, t, b, rad); plain = false;
         slab(tint(A, 0x2C), xs, xt, l, rr, t, b, rad);
         slab(tint(A, 0x70), l, xf, l, rr, t, b, rad);
-        slab(A, xf, xs, l, rr, t, b, rad);
+        plain = day; slab(A, xf, xs, l, rr, t, b, rad); plain = false;   // the car's own cells are this bright in a light theme too
         if (xs - xf > 4) {
             if (barLight == null) barLight = new LinearGradient(0, 0, LIGHT, 0, new int[] { 0x00FFFFFF, 0x4CFFFFFF, 0x00FFFFFF }, null, Shader.TileMode.CLAMP);
             float at = xf - LIGHT + (xs - xf + LIGHT) * (now % 2800) / 2800f;
@@ -1292,9 +1294,9 @@ final class DashView extends View {
             c.restore();
         }
         if (s.soc < 99.5f) { p.setColor(0xFFF2FBFE); r.set(xs - 2, t, xs + 2, b); c.drawRect(r, p); }   // the end that moves
-        // the limit: a knob with an arrow each way when it can be moved (else a line), its name under it. Moving, the steps show, and where it was
+        // the limit: a handle with an arrow each way when it can be moved (else a line), its name under it. Moving, the steps show, and where it was
         boolean held = limitDrag >= 0, free = target > 0 && CarWriter.allowed(getContext());
-        float px = free ? Math.min(xt, rr - 39) : xt, my = (t + b) / 2;
+        float px = free ? Math.min(xt, rr - 26) : xt, my = (t + b) / 2;
         if (free) { pinX = px; pinL = l; pinZ = z; pinT = t; pinB = b; }
         if (target > 0) {
             if (held) for (int k = limitLow(s); k <= 95; k += 5) { p.setColor(k <= to ? tint(A, 0xB0) : 0x66FFFFFF); r.set(l + z * k - 1.5f, b - 18, l + z * k + 1.5f, b); c.drawRect(r, p); }
@@ -1302,10 +1304,10 @@ final class DashView extends View {
             p.setColor(TEXT);
             if (!free) { if (to < 99.5f) { r.set(xt - 1.5f, t, xt + 1.5f, b); c.drawRect(r, p); } }
             else {
-                float k = held ? 44 : 33, w = held ? 14 : 11, h = held ? 11 : 9;
-                c.drawCircle(px, my, k, p);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4.5f); p.setStrokeCap(Paint.Cap.ROUND); inked = true; p.setColor(0xFF10202A); inked = false;
-                for (int d = -1; d <= 1; d += 2) { c.drawLine(px + d * (w - h * 0.7f), my - h, px + d * (w + h * 0.3f), my, p); c.drawLine(px + d * (w + h * 0.3f), my, px + d * (w - h * 0.7f), my + h, p); }
+                // a slim handle, and a small arrow each way beside it
+                float w = held ? 7 : 5, h = (b - t) / 2 - (held ? 6 : 14);
+                r.set(px - w, my - h, px + w, my + h); c.drawRoundRect(r, w, w, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setStrokeCap(Paint.Cap.ROUND); for (int d = -1; d <= 1; d += 2) { float at = px + d * (w + 9); boolean over = at + d * 6 < xs + 3; plain = over; p.setColor(over ? 0xFF06161C : held ? TEXT : DIM); plain = false; c.drawLine(at, my - 7, at + d * 6, my, p); c.drawLine(at + d * 6, my, at, my + 7, p); }
                 p.setStyle(Paint.Style.FILL); p.setStrokeCap(Paint.Cap.BUTT);
             }
         }
@@ -1315,9 +1317,9 @@ final class DashView extends View {
         if (target > 0) text(goal, gx, b + 36, 26, moved >= 0 ? TEXT : DIM, moved >= 0 ? medium : regular, Paint.Align.LEFT); else gx = rr;
         // how much came in, in it; where it began under it
         String plus = "+" + Math.round(s.soc - from) + "%";
-        float room = Math.min(xs, free ? px - 46 : xs);
+        float room = Math.min(xs, free ? px - 30 : xs);
         p.setTextSize(36); p.setTypeface(medium);
-        if (s.soc - from >= 0.5f && room - xf > p.measureText(plus) + 36) text(plus, (xf + room) / 2, my + 13, 36, 0xFF06161C, medium, Paint.Align.CENTER);
+        if (s.soc - from >= 0.5f && room - xf > p.measureText(plus) + 36) { plain = day; text(plus, (xf + room) / 2, my + 13, 36, 0xFF06161C, medium, Paint.Align.CENTER); plain = false; }
         if (x == null) return;
         String start = Format.pct(from) + "% at " + Format.clock(x.start);
         p.setTextSize(26); p.setTypeface(regular);
@@ -1374,7 +1376,6 @@ final class DashView extends View {
             if (!q.isEmpty()) { chargeUnder.lineTo(chargeX, b); chargeUnder.close(); }
         }
         hair(l, rr, b);
-        if (roomy) text("Since " + Format.clock(x.start), l, b + 32, 26, DIM, regular, Paint.Align.LEFT);
         if (chargeTop <= 0) return;
         text("Peak " + Format.num(chargeTop, chargeTop >= 100 ? 0 : 1) + " kW", rr, b + 32, 26, DIM, regular, Paint.Align.RIGHT);
         if (chargeShade == null || chargeColor != A + (int) key) {
@@ -4770,16 +4771,17 @@ final class DashView extends View {
     /** a new limit, where the graph and the list are: what it means, by the car's own figures for the one it has, and once it's let go whether to set it */
     private void limitPanel(Snapshot s, int to, float l, float rr) {
         float is = s.targetForState();
-        text("New limit", l, 300, 28, DIM, regular, Paint.Align.LEFT);
-        text(to + "%", rr, 308, 56, TEXT, light, Paint.Align.RIGHT);
-        hair(l, rr, 332);
+        text("New limit", l, roomy ? 286 : 300, 28, DIM, regular, Paint.Align.LEFT);
+        text(to + "%", rr, roomy ? 292 : 308, 56, TEXT, light, Paint.Align.RIGHT);
+        hair(l, rr, roomy ? 308 : 332);
         float mins = s.minutesLeft > 0 && is - s.soc >= 1 ? s.minutesLeft * (to - s.soc) / (is - s.soc) : s.powerKw > 0.5f ? (to - s.soc) / 100 * capKwh() / s.powerKw * 66 : Float.NaN;
-        item("Done", Float.isNaN(mins) || mins <= 0 || mins > 3 * 1440 ? Format.DASH : "about " + Format.clock(s.time + (long) (mins * 60000)), l, rr, 372, null);
-        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, 428, null);
+        item("Done", Float.isNaN(mins) || mins <= 0 || mins > 3 * 1440 ? Format.DASH : "about " + Format.clock(s.time + (long) (mins * 60000)), l, rr, roomy ? 344 : 372, null);
+        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, roomy ? 391 : 428, null);
         if (limitDrag >= 0) return;
         Runnable no = new Runnable() { public void run() { limitAsk = -1; } };
-        button("Cancel", l, 474, l + 150, 558, false, true, no);
-        button("Set to " + to + "%", l + 166, 474, rr, 558, true, true, new Runnable() { public void run() { setLimit(); } });
+        final float t = roomy ? 426 : 474, b = roomy ? 500 : 558;
+        button("Cancel", l, t, l + 150, b, false, true, no);
+        button("Set to " + to + "%", l + 166, t, rr, b, true, true, new Runnable() { public void run() { setLimit(); } });
         wayBack = no;
     }
 
