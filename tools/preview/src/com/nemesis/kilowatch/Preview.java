@@ -501,6 +501,9 @@ public final class Preview {
         shot(v, out, "18a-pixels-charging");
         v.page = 4; { Snapshot was18 = Monitor.latest; Monitor.latest = energy(0, 62, 0, 125, now); Monitor.latest.park = true; shot(v, out, "18b-pixels-energy"); Monitor.latest = was18; } v.page = 1; shot(v, out, "18c-pixels-plan");
         v.page = 2; v.showDrives = true; shot(v, out, "18d-pixels-drives"); v.page = 3; v.section = 1; shot(v, out, "18e-pixels-settings");
+        v.section = 2; shot(v, out, "18f-pixels-keys"); v.section = 4; v.remotePage = 1; shot(v, out, "18g-pixels-phone"); v.remotePage = 0; v.section = 1;
+        { Snapshot was18 = Monitor.latest; v.page = 0; Monitor.latest = Decoder.decode(ac().set("CHG_STS", 0).set("OBC_ACPWRDIS", 0).set("STD_CHA", 0).set("MICOM_GEAR_P", 1), now); shot(v, out, "18h-pixels-parked");
+          v.page = 2; v.drive = Monitor.drives.history().get(0); shot(v, out, "18i-pixels-drive"); v.drive = null; v.showDrives = false; shot(v, out, "18j-pixels-charges"); v.page = 1; v.editing = true; v.edit = Plans.place(ctx, 0); shot(v, out, "18k-pixels-places"); v.editing = false; Monitor.latest = was18; }
         v.page = 0; v.height = 640; shot(v, out, "tb-pixels"); v.height = 720;
         // the car, tapped: the race
         Monitor.latest.time = System.currentTimeMillis();

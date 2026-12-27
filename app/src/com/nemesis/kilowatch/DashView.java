@@ -267,7 +267,7 @@ final class DashView extends View {
         if (l <= 128) return;
         plain = true; p.setShader(null); p.setStyle(Paint.Style.FILL);
         p.setColor(com.nemesis.kilowatch.core.Skin.light() ? 0x33203040 : 0x33FFFFFF); plain = false;
-        c.drawRect(l - 13, t + 12, l - 11, b - 12, p);
+        thin(l - 13, t + 12, l - 11, b - 12);
     }
 
     /** ccNC's card: the wallpaper shows through, darkened enough for the text on it, with a thin light edge */
@@ -398,7 +398,7 @@ final class DashView extends View {
         if (qrAt != null) qrCode(canvas, qrAt[0], qrAt[1], qrAt[2]);
     }
 
-    /** icons drawn by hand, a character a block: the bolt, the five of the rail (by page number), the Energy page's four */
+    /** icons drawn by hand, a character a block: the bolt, the five of the rail (by page number), the Energy page's four, up and down */
     private static final String[][] SPRITE = {
         { "....##", "...##.", "..##..", ".#####", "...##.", "..##..", ".##...", "##...." },
         { "###.###", "#.#.#.#", "###.###", ".......", "###.###", "#.#.#.#", "###.###" },
@@ -410,6 +410,8 @@ final class DashView extends View {
         { "..#..#..", "#..##..#", ".#.##.#.", "..####..", "..####..", ".#.##.#.", "#..##..#", "..#..#.." },
         { ".#.#.#.", "#######", ".#...#.", "##.#.##", ".#...#.", "#######", ".#.#.#." },
         { ".######.", "##....##", "#.#.#..#", "#.#.#..#", "#.#.#..#", "##....##", ".######." },
+        { "..#..", ".###.", "#####" },
+        { "#####", ".###.", "..#.." },
     };
 
     /** one of them centred at x, y, on the blocks' own grid */
@@ -1108,7 +1110,26 @@ final class DashView extends View {
 
     private void hair(float l, float rr, float y) {
         plain = true; p.setStyle(Paint.Style.FILL); p.setColor(com.nemesis.kilowatch.core.Skin.light() ? 0x33203040 : 0x33FFFFFF); plain = false;
-        c.drawRect(l, y, rr, y + 1.5f, p);
+        thin(l, y, rr, y + 1.5f);
+    }
+
+    /** the white mark at your usual: a whole block wide in pixel mode */
+    private void usualAt(float x, float t, float b) {
+        if (words != null) { float z = BLOCK / scale; x = (float) Math.floor(x / z) * z; c.drawRect(x + 0.1f, t, x + z - 0.1f, b, p); return; }
+        r.set(x - 1.5f, t, x + 1.5f, b); c.drawRoundRect(r, 1.5f, 1.5f, p);
+    }
+
+    /** a thin line; in pixel mode exactly one block thick and on the blocks' grid, or some would show and others not */
+    private void thin(float l, float t, float rr, float b) {
+        if (words != null) {
+            float z = BLOCK / scale;
+            c.getMatrix(at);
+            pt[0] = l; pt[1] = t; pt[2] = pt[3] = 0;
+            at.mapPoints(pt);
+            p.setColor(0xFF1E2A34);   // a block is much thicker: fainter
+            if (rr - l > b - t) { t += (float) (Math.floor(pt[1]) - pt[1]) * z; b = t + z; } else { l += (float) (Math.floor(pt[0]) - pt[0]) * z; rr = l + z; }
+        }
+        c.drawRect(l, t, rr, b, p);
     }
 
     private void charging(final Snapshot s, int A) {
@@ -1935,6 +1956,7 @@ final class DashView extends View {
         p.setColor(Math.abs(pc) < 8 ? CYAN : tone(pc)); p.setStyle(Paint.Style.FILL);
         if (Math.abs(pc) < 8) { r.set(x + 1, y - 2, x + 15, y + 2); c.drawRoundRect(r, 2, 2, p); return; }
         float d = pc > 0 != turned ? 1 : -1;
+        if (words != null) { sprite(d > 0 ? 10 : 11, x + 8, y, tone(pc)); return; }
         path.reset(); path.moveTo(x, y + 6 * d); path.lineTo(x + 16, y + 6 * d); path.lineTo(x + 8, y - 7 * d); path.close();
         c.drawPath(path, p);
     }
@@ -1976,7 +1998,7 @@ final class DashView extends View {
             p.setShader(glowAcross(x, end)); r.set(x, y, Math.max(x + 6, at), y + 22); c.drawRoundRect(r, 5, 5, p); p.setShader(null);
             p.setColor(0x66070D11);
             for (int k = 1; k < 10; k++) { float g = x + (end - x) * k / 10; if (g < at - 3) c.drawRect(g, y, g + 1.5f, y + 22, p); }
-            p.setColor(0xFFF2FBFE); r.set(at - 2, y - 5, at + 2, y + 27); c.drawRoundRect(r, 2, 2, p);
+            p.setColor(0xFFF2FBFE); if (words != null) usualAt(at, y - 5, y + 27); else { r.set(at - 2, y - 5, at + 2, y + 27); c.drawRoundRect(r, 2, 2, p); }
         }
         if (Float.isNaN(usual)) return;
         float at = gauge(x, end, usual);
@@ -1999,14 +2021,14 @@ final class DashView extends View {
     private void line(String a, String b, float y, int color) {
         text(a, 160, y, 26, DIM, regular, Paint.Align.LEFT);
         text(b, 608, y, 26, color, regular, Paint.Align.RIGHT);
-        p.setColor(0xFF16292F); c.drawRect(160, y + 13, 608, y + 14, p);
+        p.setColor(0xFF16292F); thin(160, y + 13, 608, y + 14);
     }
 
     /** a fine grid behind a chart */
     private void grid(float l, float t, float rr, float b, int across, int down) {
         p.setStyle(Paint.Style.FILL); p.setColor(0xFF13262E);
         for (int k = 0; k <= across; k++) { float x = l + (rr - l) * k / across; c.drawRect(x, t, x + 1, b, p); }
-        for (int k = 0; k <= down; k++) { float y = t + (b - t) * k / down; c.drawRect(l, y, rr, y + 1, p); }
+        for (int k = 0; k <= down; k++) { float y = t + (b - t) * k / down; thin(l, y, rr, y + 1); }
     }
 
     private int usualN = -1;
@@ -2398,7 +2420,7 @@ final class DashView extends View {
                     e.weekend = car.weekend != null ? car.weekend.clone() : new int[] { 23 * 60, 7 * 60 };
                 }
             } });
-            p.setColor(0xFF1E2731); c.drawRect(460, 252, 1460, 253, p);
+            p.setColor(0xFF1E2731); thin(460, 252, 1460, 253);
             if (e.weekday == null) {
                 wrap("Off: " + offPeakLine(e, car).replace("Left as the car has them", "the car keeps its own hours") + ".", 460, 310, 960, 26, DIM);
             } else {
@@ -2439,7 +2461,7 @@ final class DashView extends View {
                 }
             }
         } });
-        p.setColor(0xFF1E2731); c.drawRect(460, 210, 1460, 211, p);
+        p.setColor(0xFF1E2731); thin(460, 210, 1460, 211);
         if (!depSet) {
             wrap("Off: " + departuresLine(e, car).replace("Left as the car has them", "the car keeps its own departures") + ".", 460, 268, 960, 26, DIM);
         } else {
@@ -2463,7 +2485,7 @@ final class DashView extends View {
                 // the climate temperature, while climate is on (the car's own when never set)
                 if (d.climate) stepper(1010, y2, ChargePlan.temp(d.temp, f), 90, new Runnable() { public void run() { d.temp = stepTemp(d.temp, -1); } },
                     new Runnable() { public void run() { d.temp = stepTemp(d.temp, 1); } });
-                if (k == 0) { p.setColor(0xFF1E2731); c.drawRect(460, y + 124, 1460, y + 125, p); }
+                if (k == 0) { p.setColor(0xFF1E2731); thin(460, y + 124, 1460, y + 125); }
             }
         }
         button("Done", 1290, 588, 1460, 652, true, true, done);
@@ -2511,7 +2533,7 @@ final class DashView extends View {
                 } });
         } });
 
-        p.setColor(0xFF1E2731); c.drawRect(460, 244, 1460, 245, p);
+        p.setColor(0xFF1E2731); thin(460, 244, 1460, 245);
         label("Other rates at certain hours", 460, 288);
         if (!all.on) text("e.g. free while solar covers it, a cheaper night rate, or your plan's peak hours", 460, 322, 24, GREY, regular, Paint.Align.LEFT);
         toggle(1404, 262, all.on, new Runnable() { public void run() { all.on = !all.on; } });
@@ -3121,7 +3143,7 @@ final class DashView extends View {
             float ew = text(each, 1730 + E * 3 / 4, y, 26, tone(pc), regular, Paint.Align.RIGHT);
             if (pc != UNKNOWN && Math.abs(pc) >= 8) mark(1730 + E * 3 / 4 - ew - 22, y - 9, pc);
             text(Format.money(x.cost), 1856 + E, y, 26, TEXT, regular, Paint.Align.RIGHT);
-            p.setColor(0xFF1E2731); c.drawRect(700, y + 25, 1856 + E, y + 26, p);
+            p.setColor(0xFF1E2731); thin(700, y + 25, 1856 + E, y + 26);
             hit(700, y - 42, 1856 + E, y + 25, new Runnable() { public void run() { session = x; } });
         }
     }
@@ -3180,7 +3202,7 @@ final class DashView extends View {
                 if (Math.abs(pc) >= 8) mark(1856 + E - lw - 28, y - 9, pc);
                 text(Format.day(d.start), 1856 + E, y + 32, 24, DIM, regular, Paint.Align.RIGHT);
             }
-            p.setColor(0xFF1E2731); c.drawRect(700, y + 47, 1856 + E, y + 48, p);
+            p.setColor(0xFF1E2731); thin(700, y + 47, 1856 + E, y + 48);
             hit(700, y - 42, 1856 + E, y + 47, new Runnable() { public void run() { trip = t.from + "\n" + t.to; } });
         }
     }
@@ -3310,7 +3332,7 @@ final class DashView extends View {
             float ew = text(Format.efficiency(s, d.km(), d.kwh()), 1740 + E * 3 / 4, y, 26, tone(pc), regular, Paint.Align.RIGHT);
             if (pc != UNKNOWN && Math.abs(pc) >= 8) markEff(s, 1740 + E * 3 / 4 - ew - 22, y - 9, pc);
             text(Float.isNaN(d.rate) ? "" : Format.money(d.cost()), 1856 + E, y, 26, TEXT, regular, Paint.Align.RIGHT);
-            p.setColor(0xFF1E2731); c.drawRect(700, y + 25, 1856 + E, y + 26, p);
+            p.setColor(0xFF1E2731); thin(700, y + 25, 1856 + E, y + 26);
             hit(700, y - 42, 1856 + E, y + 25, new Runnable() { public void run() { drive = d; } });
         }
     }
@@ -3389,7 +3411,7 @@ final class DashView extends View {
             if (moved) mark(end - vw - 28, yy - 12, part);
             if (us != null) {
                 float x = bl + (br - bl) * b / max;
-                p.setColor(0xFFF2FBFE); r.set(x - 1.5f, yy - 20, x + 1.5f, yy + 20); c.drawRoundRect(r, 1.5f, 1.5f, p);
+                p.setColor(0xFFF2FBFE); usualAt(x, yy - 20, yy + 20);
                 text("usual " + Math.round(us[i + 1] / us[0] * u), end, yy + 28, 24, DIM, regular, Paint.Align.RIGHT);
             }
         }
@@ -3404,7 +3426,7 @@ final class DashView extends View {
     private void recovered(Drives.Drive d, float bl, float br, float end) {
         float used = d.wh[0] + d.regen, share = Style.back(d), usual = Style.usualBack(Trips.of(routes(), d), Monitor.drives.history(), d), yy = 588;
         if (Float.isNaN(share)) return;
-        p.setStyle(Paint.Style.FILL); p.setColor(0xFF1B3038); c.drawRect(692, 530, end, 531, p);
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFF1B3038); thin(692, 530, end, 531);
         p.setColor(tint(GREEN, 0x2C)); c.drawCircle(724, yy, 32, p);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(GREEN); c.drawCircle(724, yy, 32, p);
         p.setColor(TEXT); p.setStrokeWidth(2.6f); r.set(711, yy - 13, 737, yy + 13); c.drawArc(r, -40, 285, false, p);   // round and back
@@ -3417,8 +3439,8 @@ final class DashView extends View {
         p.setColor(tint(USE[0], 0x77)); r.set(bl, yy - 20, br, yy + 20); c.drawRoundRect(r, 6, 6, p);
         p.setColor(GREEN); r.set(at, yy - 20, br, yy + 20); c.drawRoundRect(r, 6, 6, p);
         p.setColor(0x66070D11);
-        for (float x = at + 14; x < br - 4; x += 14) { path.reset(); path.moveTo(x, yy - 6); path.lineTo(x - 6, yy); path.lineTo(x, yy + 6); path.lineTo(x + 3, yy + 6); path.lineTo(x - 3, yy); path.lineTo(x + 3, yy - 6); path.close(); c.drawPath(path, p); }
-        if (!Float.isNaN(usual)) { float x = br - (br - bl) * Math.min(1, usual); p.setColor(0xFFF2FBFE); r.set(x - 1.5f, yy - 27, x + 1.5f, yy + 27); c.drawRoundRect(r, 1.5f, 1.5f, p); }
+        if (words == null) for (float x = at + 14; x < br - 4; x += 14) { path.reset(); path.moveTo(x, yy - 6); path.lineTo(x - 6, yy); path.lineTo(x, yy + 6); path.lineTo(x + 3, yy + 6); path.lineTo(x - 3, yy); path.lineTo(x + 3, yy - 6); path.close(); c.drawPath(path, p); }
+        if (!Float.isNaN(usual)) { float x = br - (br - bl) * Math.min(1, usual); p.setColor(0xFFF2FBFE); usualAt(x, yy - 27, yy + 27); }
         text("+" + Format.num(d.regen / 1000f, 2) + " kWh", end, yy - 2, 28, GREEN, regular, Paint.Align.RIGHT);
         text(Math.round(share * 100) + "%" + (Float.isNaN(usual) ? " came back" : ", usual " + Math.round(usual * 100) + "%"), end, yy + 28, 24, DIM, regular, Paint.Align.RIGHT);
     }
@@ -4335,7 +4357,7 @@ final class DashView extends View {
         String note = no != null ? no : CarPower.limitNote(s, to);
         if (!note.isEmpty()) text(note, 468, 294, 24, AMBER, regular, Paint.Align.LEFT);
 
-        p.setColor(0xFF1E2731); c.drawRect(468, 326, 1460, 327, p);
+        p.setColor(0xFF1E2731); thin(468, 326, 1460, 327);
         text("Utility Mode", 468, 388, 30, TEXT, regular, Paint.Align.LEFT);
         text("Runs the climate, lights and audio from the main battery while parked.", 468, 424, 26, DIM, regular, Paint.Align.LEFT);
         text("The car can't be driven, and sets its parking brake.", 468, 456, 26, DIM, regular, Paint.Align.LEFT);
