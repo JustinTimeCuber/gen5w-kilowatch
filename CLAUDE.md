@@ -258,7 +258,8 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; the battery is a ring, `ring`, and a list opened from a
   row starts with `back`). No boxes on a page, only on what's tapped (`tile`, `button`) and on sheets; panels are parted by a thin line (`flat`), rows end in one (`hair`). The accent only for what's on or picked,
   never for a sentence. A line of explanation only where the title doesn't say it; no hint that something can be tapped. Not too bare either (Nick, the same day): in Kilowatch's own look the Charging page keeps the
-  limit in the ring, the range at it, what's in the battery, when the last session was and a line under the button; ccNC's stays shorter. Older notes below that name `secSmart`, `switchRow`, rows of the plain look
+  limit in the ring, the range at it, what's in the battery, when the last session was and a line under the button; ccNC's stays shorter. While charging, both looks show the charge's power so
+  far under the kW (`powerSoFar`: the log's 30 s samples, read again every 30 s and thinned to 120 points, and the reading on screen; made once a reading, not per frame). Older notes below that name `secSmart`, `switchRow`, rows of the plain look
   or `*Ccnc` methods mean these.
 - Simpler screens (owner's call, 2026-12-21; nothing removed): say each thing once, show a part's
   choices only while it's on, and open the rest from a one-line summary (`openRow`). The places editor

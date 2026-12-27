@@ -107,6 +107,27 @@ public final class Preview {
             .set("VCRM_QCKCHRGPWR_CUSTOM", 2310).set("VCRM_QCHCHRGRMNTIMEVALCUSTOM", 14).set("DISPLAY_SOC", 76)
             .set("TARGET_SOC_QUICK", 160).set("ELECTRIC_DTE", 109).set("DTE_QUICK_CHARGER_SOC", 370).set("XEV_MIN_BATT_TEMP", 31), now);
         Monitor.latest.powerKw = 231; Monitor.latest.powerEstimated = true;   // as Monitor's DcRate would give it
+        {   // a fast charge as it comes and goes, a night on AC, and one that has just begun: the power graph
+            Sessions keep1 = Monitor.sessions; Snapshot keep2 = Monitor.latest;
+            File dir = new File(ctx.getFilesDir(), "graphs"); dir.mkdirs(); for (File f : dir.listFiles()) f.delete();
+            Monitor.sessions = new Sessions(new Monitor.FileStore(dir));
+            for (int i = 0; i <= 28; i++) {
+                double m = i / 2.0; float kw = (float) (m < 1 ? 60 + 150 * m : m < 8 ? 212 + 3 * m : m < 10 ? 236 - 25 * (m - 8) : 186 - 2 * (m - 10));
+                Snapshot q = Decoder.decode(ac().set("FAST_CHARGING", 1).set("STD_CHA", 0).set("OBC_ACPWRDIS", 0).set("DISPLAY_SOC", 76 + i * 2).set("TARGET_SOC_QUICK", 160)
+                    .set("VCRM_QCHCHRGRMNTIMEVALCUSTOM", 6).set("ELECTRIC_DTE", 109 + i * 2).set("DTE_QUICK_CHARGER_SOC", 370).set("XEV_MIN_BATT_TEMP", 31), now - (28 - i) * 30000L);
+                q.powerKw = kw; q.powerEstimated = false; Monitor.sessions.update(q); Monitor.latest = q;
+            }
+            shot(v, out, "11b-fast-charging-graph"); v.height = 640; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            Monitor.latest.derated = true; shot(v, out, "11c-fast-charging-held-back");
+            for (File f : dir.listFiles()) f.delete();
+            Monitor.sessions = new Sessions(new Monitor.FileStore(dir));
+            for (int i = 0; i <= 960; i++) Monitor.sessions.update(Monitor.latest = Decoder.decode(ac().set("DISPLAY_SOC", 40 + i / 8).set("OBC_ACPWRDIS", i > 900 ? 66 - (i - 900) / 2 : 66 + (i * 7 % 3) - 1), now - (960 - i) * 30000L));
+            shot(v, out, "1j-charging-all-night");
+            for (File f : dir.listFiles()) f.delete();
+            Monitor.sessions = new Sessions(new Monitor.FileStore(dir));
+            Monitor.sessions.update(Monitor.latest = Decoder.decode(ac(), now)); shot(v, out, "1k-charging-just-begun");
+            Monitor.sessions = keep1; Monitor.latest = keep2;
+        }
         shot(v, out, "11-fast-charging"); { boolean hw0 = android.graphics.Canvas.hardware; android.graphics.Canvas.hardware = true; shot(v, out, "11-fast-charging-hw"); android.graphics.Canvas.hardware = hw0; }
         // parked on a cold morning, the car conditioning the battery (its indicator on)
         Monitor.latest = Decoder.decode(ac().set("CHG_STS", 0).set("OBC_ACPWRDIS", 0).set("CHARGING_INTEGRATED_REM_TIME", 0).set("STD_CHA", 0).set("EV_RDY", 1).set("EV_BATTERYCONDITIONING", 2)
@@ -567,6 +588,24 @@ public final class Preview {
             Snapshot free = Decoder.decode(ac().set("CHG_STS", 0).set("STD_CHA", 0).set("OBC_ACPWRDIS", 0).set("MICOM_GEAR_P", 1), now);
             Snapshot[] all = { Decoder.decode(ac(), now), Decoder.decode(ac(), now), dc, drv, regen, pk, none, free };
             for (int k = 0; k < 4; k++) Monkey.run(v, all, 2500, 100 + k);
+            // a car that leaves readings out, or sends nonsense
+            java.util.Random rnd = new java.util.Random(7);
+            Snapshot[] wild = new Snapshot[300];
+            for (int k = 0; k < wild.length; k++) {
+                Car c = ac();
+                if (k % 3 == 1) c.set("FAST_CHARGING", 1).set("OBC_ACPWRDIS", 0).set("STD_CHA", 0);
+                if (k % 3 == 2) c.set("CHG_STS", 0).set("OBC_ACPWRDIS", 0).set("STD_CHA", rnd.nextInt(2)).set("EV_RDY", rnd.nextInt(3)).set("MICOM_GEAR_P", 1);
+                for (String n : new java.util.ArrayList<String>(c.f.keySet())) {
+                    int q = rnd.nextInt(10);
+                    if (q < 2) c.f.remove(n); else if (q == 2) c.set(n, new int[] { 0, 1, 255, 1023, 65535, -1, 32767 }[rnd.nextInt(7)]);
+                }
+                for (String n : new java.util.ArrayList<String>(c.g.keySet())) {
+                    int q = rnd.nextInt(6);
+                    if (q == 0) c.g.remove(n); else if (q == 1) c.g.put(n, new int[c.g.get(n).length]); else if (q == 2) { int[] z = c.g.get(n).clone(); for (int i = 0; i < z.length; i++) z[i] = rnd.nextInt(256); c.g.put(n, z); }
+                }
+                wild[k] = Decoder.decode(c, now);
+            }
+            for (int k = 0; k < 4; k++) Monkey.run(v, wild, 2500, 200 + k);
         }
         saved();
         System.out.println("wrote " + out);

@@ -138,7 +138,7 @@ final class DashView extends View {
         }
         p.setTextScaleX(squeeze);
         wash = null;
-        bg = glow = platform = railShader = null;
+        bg = glow = platform = railShader = chargeShade = null;
         cardShaders.clear(); sheetShaders.clear();
         shownKey = Integer.MIN_VALUE; transAt = 0;   // no slide between two looks
         invalidate();
@@ -696,7 +696,7 @@ final class DashView extends View {
             if (shownKey != Integer.MIN_VALUE && animations) {
                 boolean sectionOnly = key / 1000 == 3 && shownKey / 1000 == 3;
                 transAt = t;
-                transLeft = sectionOnly ? 624 : 104;
+                transLeft = sectionOnly ? 600 : 104;
                 transDx = sectionOnly ? 0 : key > shownKey ? 56 : -56;
                 glowFrom = shownKey == 0 ? 1 : 0;
             }
@@ -1226,13 +1226,18 @@ final class DashView extends View {
         text(idle ? Format.dist(s, s.rangeKm) : st[1], R - uw - 12, 226, 120, TEXT, light, Paint.Align.RIGHT);
         String more = idle ? "" : st[4].isEmpty() ? st[3] : st[3].isEmpty() ? st[4] : st[3] + " " + st[4];
         if (!more.isEmpty()) text(fitW(more, R - L, 26), R, 262, 26, s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
-        final float step = roomy ? 62 : 70;
+        final Sessions.Session now1 = live && Monitor.sessions != null ? Monitor.sessions.current() : null;
+        final float step = now1 != null ? roomy ? 56 : 60 : roomy ? 62 : 70;
         // Kilowatch's own look says a little more: the range at the limit, what's in the battery, when the last session was
         String at = roomy || Float.isNaN(s.rangeAtTargetKm) || v2l || target <= 0 ? "" : Format.dist(s, s.rangeAtTargetKm) + " " + Format.unit(s) + " at " + to + "%";
         float in = roomy ? Float.NaN : com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
         String held = Float.isNaN(in) ? "" : "\u2248 " + Format.num(in, 1) + " kWh";
         if (idle && !at.isEmpty()) text(at, R, 262, 28, DIM, regular, Paint.Align.RIGHT);
         if (!roomy) y += 22;
+        if (now1 != null) {   // the charge's power so far (Nick, 2026-12-26)
+            powerSoFar(s, now1, A, L, R, 282, roomy ? 344 : 372);
+            y = roomy ? 428 : 466;
+        }
         if (idle) {
             item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, null); y += step;
             final Sessions.Session last = lastSession();
@@ -1250,8 +1255,8 @@ final class DashView extends View {
         } else {
             item(live ? "Time left" : st[5], st[6], L, R, y, null); y += step;
             item(live ? "Added" : st[7], st[8], L, R, y, null); y += step;
-            item("Range", range, L, R, y, null); y += step;
-            if (!at.isEmpty()) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, null); y += step; }
+            item("Range", range + (now1 != null && !at.isEmpty() ? " \u00b7 " + at.replace(" " + Format.unit(s) + " at ", " at ") : ""), L, R, y, null); y += step;
+            if (!at.isEmpty() && now1 == null) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, null); y += step; }
         }
         if (!held.isEmpty()) { item("In the battery", held, L, R, y, null); y += step; }
         if (SmartCharge.tonight(ctx) != null && s.plugged) {
@@ -1263,6 +1268,62 @@ final class DashView extends View {
             item(nx.to + " and back", left < 5 ? "Charge first" : left + "% left", L, R, y, null);
             if (left < 15) { r.set(L - 20, y - 26, L - 14, y + 6); p.setColor(AMBER); c.drawRoundRect(r, 3, 3, p); }   // tight
         }
+    }
+
+    private List<float[]> chargeSoFar = new ArrayList<float[]>();   // this charge's samples as last read, thinned out
+    private long chargeStart = -1, chargeRead;
+    private final Path chargeLine = new Path(), chargeUnder = new Path();
+    private Snapshot chargeOf;
+    private float chargeKey, chargeX, chargeY, chargeTop;
+    private Shader chargeShade;
+    private int chargeColor;
+
+    /** this charge's power from its start to now: the log's samples (one every 30 s, read again as often) and the reading on screen */
+    private void powerSoFar(Snapshot s, Sessions.Session x, int A, float l, float rr, float t, float b) {
+        long now = SystemClock.uptimeMillis();
+        if (x.start != chargeStart || now - chargeRead > 30000 || now < chargeRead) {
+            chargeStart = x.start; chargeRead = now; chargeOf = null;
+            List<float[]> all = new ArrayList<float[]>();
+            for (float[] v : Monitor.sessions.samples(x)) if (!Float.isNaN(v[2])) all.add(new float[] { v[0], v[2], v[2] });
+            int each = (all.size() + 119) / 120;   // a night has a thousand: the average of each few, and their highest
+            chargeSoFar = new ArrayList<float[]>();
+            for (int i = 0; i < all.size(); i += each) {
+                float at = 0, kw = 0, high = 0; int n = Math.min(each, all.size() - i);
+                for (int k = i; k < i + n; k++) { at += all.get(k)[0]; kw += all.get(k)[1]; high = Math.max(high, all.get(k)[2]); }
+                chargeSoFar.add(new float[] { at / n, kw / n, high });
+            }
+        }
+        float key = t * 10000 + b + rr;
+        if (chargeOf != s || chargeKey != key) {   // drawn many times a second, made once a reading
+            chargeOf = s; chargeKey = key;
+            List<float[]> q = new ArrayList<float[]>(chargeSoFar);
+            float here = Math.max(0, (s.time - x.start) / 60000f);
+            if (!Float.isNaN(s.powerKw) && (q.isEmpty() || here > q.get(q.size() - 1)[0])) q.add(new float[] { here, s.powerKw, s.powerKw });
+            chargeTop = 0;
+            for (float[] v : q) chargeTop = Math.max(chargeTop, v[2]);
+            float span = Math.max(10, q.isEmpty() ? 0 : q.get(q.size() - 1)[0]), max = Math.max(1, chargeTop) * 1.12f;   // the first ten minutes fill up from the left
+            chargeLine.reset(); chargeUnder.reset();
+            for (int i = 0; i < q.size(); i++) {
+                chargeX = l + (rr - 8 - l) * Math.max(0, q.get(i)[0]) / span; chargeY = b - (b - t) * Math.max(0, q.get(i)[1]) / max;
+                if (i == 0) { chargeLine.moveTo(chargeX, chargeY); chargeUnder.moveTo(chargeX, b); }
+                else chargeLine.lineTo(chargeX, chargeY);
+                chargeUnder.lineTo(chargeX, chargeY);
+            }
+            if (!q.isEmpty()) { chargeUnder.lineTo(chargeX, b); chargeUnder.close(); }
+        }
+        hair(l, rr, b);
+        text("Since " + Format.clock(x.start), l, b + 32, 26, DIM, regular, Paint.Align.LEFT);
+        if (chargeTop <= 0) return;
+        text("Peak " + Format.num(chargeTop, chargeTop >= 100 ? 0 : 1) + " kW", rr, b + 32, 26, DIM, regular, Paint.Align.RIGHT);
+        if (chargeShade == null || chargeColor != A + (int) key) {
+            chargeColor = A + (int) key;
+            chargeShade = new LinearGradient(0, t, 0, b, sk(tint(A, 0x58)), sk(tint(A, 0x06)), Shader.TileMode.CLAMP);
+        }
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFF000000); p.setShader(chargeShade); c.drawPath(chargeUnder, p); p.setShader(null);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStrokeWidth(3.4f); p.setColor(A); c.drawPath(chargeLine, p);
+        p.setStyle(Paint.Style.FILL);
+        end(chargeX, chargeY, 6, A);
     }
 
     /** the battery as a ring, in Kilowatch's own look: a dot at the limit */
