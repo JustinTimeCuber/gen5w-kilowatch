@@ -1092,11 +1092,14 @@ final class DashView extends View {
     // lists straight on the wallpaper with thin lines, cards only for what's tapped, the accent only for what's lit.
 
     /** a line of a list: what it is, how it stands, a line under it; "›" when it opens something */
-    private void item(String a, String b, float l, float rr, float y, Runnable run) {
+    private void item(String a, String b, float l, float rr, float y, Runnable run) { item(a, b, l, rr, y, 21, run); }
+
+    /** under: how far below the text its line is; half the rows' step less 10 puts the text in the middle between two lines */
+    private void item(String a, String b, float l, float rr, float y, float under, Runnable run) {
         float w = text(a, l, y, 28, DIM, regular, Paint.Align.LEFT), end = run == null ? rr : rr - 26;
         text(fitW(b, end - l - w - 24, 28), end, y, 28, TEXT, medium, Paint.Align.RIGHT);
         if (run != null) { text("›", rr, y, 32, DIM, regular, Paint.Align.RIGHT); hit(l - 8, y - 38, rr + 8, y + 22, run); }
-        hair(l, rr, y + 21);
+        hair(l, rr, y + under);
     }
 
     private void hair(float l, float rr, float y) {
@@ -1226,7 +1229,7 @@ final class DashView extends View {
         String more = idle ? "" : st[4].isEmpty() ? st[3] : st[3].isEmpty() ? st[4] : st[3] + " " + st[4];
         if (!more.isEmpty() && !wide) text(fitW(more, R - L, 26), R, 262, 26, s.derated ? AMBER : DIM, regular, Paint.Align.RIGHT);
         final Sessions.Session now1 = live && Monitor.sessions != null ? Monitor.sessions.current() : null;
-        final float step = now1 != null ? roomy ? 47 : 56 : roomy ? 62 : 70;
+        final float step = now1 != null ? roomy ? 49 : 56 : roomy ? 62 : 70, under = step / 2 - 10;
         // Kilowatch's own look says a little more: the range at the limit, what's in the battery, when the last session was
         String at = roomy || Float.isNaN(s.rangeAtTargetKm) || v2l || target <= 0 ? "" : Format.dist(s, s.rangeAtTargetKm) + " " + Format.unit(s) + " at " + to + "%";
         float in = roomy || wide ? Float.NaN : com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
@@ -1244,37 +1247,37 @@ final class DashView extends View {
         if (speed >= 0) hit(R - 320, 84, R + 8, 236, new Runnable() { public void run() { ask(ask == SPEED ? NONE : SPEED); } });
         if (now1 != null && !asking) {   // the charge's power so far (Nick, 2026-12-26)
             powerSoFar(s, now1, A, L, R, roomy ? 250 : 262, roomy ? 308 : 340);
-            y = roomy ? 386 : 428;
+            y = roomy ? 388 : 428;
         }
         if (asking) livePanel(s, L, R);
         else if (idle) {
-            item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, null); y += step;
+            item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, under, null); y += step;
             final Sessions.Session last = lastSession();
             Runnable see = last == null ? null : new Runnable() { public void run() { page = 2; session = last; drive = null; trip = null; sessionFromCharging = true; } };
-            if (roomy || last == null) item("Last session", last == null ? Format.DASH : st[1] + " " + st[2], L, R, y, see);
+            if (roomy || last == null) item("Last session", last == null ? Format.DASH : st[1] + " " + st[2], L, R, y, under, see);
             else {   // and when, and from what to what
                 text("Last session", L, y, 28, DIM, regular, Paint.Align.LEFT);
                 text(st[1] + " " + st[2], R - 26, y, 28, TEXT, medium, Paint.Align.RIGHT);
                 text(fitW(st[3] + " \u00b7 " + st[4], R - L - 26, 26), R - 26, y + 36, 26, DIM, regular, Paint.Align.RIGHT);
                 text("\u203a", R, y + 18, 32, DIM, regular, Paint.Align.RIGHT);
-                hair(L, R, y + 57); hit(L - 8, y - 38, R + 8, y + 57, see);
+                hair(L, R, y + 36 + under); hit(L - 8, y - 38, R + 8, y + 36 + under, see);
                 y += 36;
             }
             y += step;
         } else {
-            item(live ? "Time left" : st[5], st[6], L, R, y, Float.isNaN(per) || s.soc >= 99 ? null : new Runnable() { public void run() { askReady(); } }); y += step;
-            item(live ? "Added" : st[7], st[8], L, R, y, null); y += step;
-            item("Range", range + (now1 != null && !at.isEmpty() ? " \u00b7 " + at.replace(" " + Format.unit(s) + " at ", " at ") : ""), L, R, y, null); y += step;
-            if (!at.isEmpty() && now1 == null) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, null); y += step; }
+            item(live ? "Time left" : st[5], st[6], L, R, y, under, Float.isNaN(per) || s.soc >= 99 ? null : new Runnable() { public void run() { askReady(); } }); y += step;
+            item(live ? "Added" : st[7], st[8], L, R, y, under, null); y += step;
+            item("Range", range + (now1 != null && !at.isEmpty() ? " \u00b7 " + at.replace(" " + Format.unit(s) + " at ", " at ") : ""), L, R, y, under, null); y += step;
+            if (!at.isEmpty() && now1 == null) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, under, null); y += step; }
         }
-        if (!held.isEmpty()) { item("In the battery", held, L, R, y, null); y += step; }
-        if (!asking && SmartCharge.tonight(ctx) != null && s.plugged) {
-            item("Smart charging", "Tonight's plan", L, R, y, new Runnable() { public void run() { tonightOpen = true; } }); y += step;
+        if (!held.isEmpty()) { item("In the battery", held, L, R, y, under, null); y += step; }
+        if (!wide && !asking && SmartCharge.tonight(ctx) != null && s.plugged) {   // while it charges the bar is there: the plan is in Settings
+            item("Smart charging", "Tonight's plan", L, R, y, under, new Runnable() { public void run() { tonightOpen = true; } }); y += step;
         }
         Trips.Next nx = live || v2l ? null : nextTrip(s);
         if (nx != null) {   // the usual outing from here, and what would be left
             int left = nx.back(s.soc);
-            item(nx.to + " and back", left < 5 ? "Charge first" : left + "% left", L, R, y, null);
+            item(nx.to + " and back", left < 5 ? "Charge first" : left + "% left", L, R, y, under, null);
             if (left < 15) { r.set(L - 20, y - 26, L - 14, y + 6); p.setColor(AMBER); c.drawRoundRect(r, 3, 3, p); }   // tight
         }
     }
@@ -4871,8 +4874,8 @@ final class DashView extends View {
             text(to + "%", rr, y0 + 7, 56, TEXT, light, Paint.Align.RIGHT);
         }
         hair(l, rr, roomy ? 312 : 334);
-        item(ask == TIME ? "Limit" : "Done", ask == TIME ? to + "%" : Float.isNaN(per) ? Format.DASH : "about " + Format.clock(com.nemesis.kilowatch.core.ReadyBy.at(s.time, s.soc, per, to)), l, rr, roomy ? 347 : 372, null);
-        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, roomy ? 393 : 428, null);
+        item(ask == TIME ? "Limit" : "Done", ask == TIME ? to + "%" : Float.isNaN(per) ? Format.DASH : "about " + Format.clock(com.nemesis.kilowatch.core.ReadyBy.at(s.time, s.soc, per, to)), l, rr, roomy ? 345 : 372, roomy ? 13 : 18, null);
+        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, roomy ? 391 : 428, roomy ? 13 : 18, null);
         if (limitDrag >= 0) return;
         button("Cancel", l, t, l + 150, b, false, true, no);
         button("Set to " + to + "%", l + 166, t, rr, b, to != Math.round(limitNow(s)), to != Math.round(limitNow(s)), new Runnable() { public void run() { setLimit(to); } });
