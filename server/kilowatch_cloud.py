@@ -69,7 +69,7 @@ STATUS_KEYS = {"state", "time", "battery", "limit_ac", "limit_dc", "plugged", "c
                "battery_health", "charge_port", "smart_charging", "smart_start", "smart_ready", "smart_limit",
                "next_trip_to", "next_trip_battery", "month_drive_distance", "month_drive_kwh"}
 SESSION_KEYS = {"start", "end", "kind", "soc0", "soc1", "kwh", "cost", "peak_kw", "estimated", "place"}
-DRIVE_KEYS = {"start", "end", "km", "kwh", "drive_kwh", "climate_kwh", "electronics_kwh", "battery_kwh", "recovered_kwh",
+DRIVE_KEYS = {"start", "end", "km", "kwh", "drive_kwh", "climate_kwh", "electronics_kwh", "battery_kwh", "losses_kwh", "recovered_kwh",
               "soc0", "soc1", "outside_c", "cost", "from", "to", "vs_usual", "driving", "hard_starts", "hard_braking"}
 
 _lock = threading.Lock()
@@ -371,7 +371,7 @@ def car_card(car, csrf):
 
 
 PARTS = (("drive_kwh", "#2AA3C7", "Drivetrain"), ("climate_kwh", "#C9851F", "Climate"),
-         ("electronics_kwh", "#8B7BEA", "Electronics"), ("battery_kwh", "#D9597A", "Battery care"))
+         ("electronics_kwh", "#8B7BEA", "Electronics"), ("battery_kwh", "#D9597A", "Battery care"), ("losses_kwh", "#8FA3AE", "Losses"))
 
 
 def number(v):

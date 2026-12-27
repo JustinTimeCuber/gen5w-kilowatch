@@ -5,7 +5,9 @@ package com.nemesis.kilowatch.core;
  * In memory only (the drive log is Drives). Order everywhere: drivetrain, climate, electronics, battery care.
  */
 public final class Power {
-    public static final String[] NAMES = { "Drivetrain", "Climate", "Electronics", "Battery care" };
+    public static final String[] NAMES = { "Drivetrain", "Climate", "Electronics", "Battery care", "Losses" };
+    /** in a drive's totals only, after the four: what left the battery and none of them shows (Drives) */
+    public static final int LOSSES = 4;
     public static final int STEPS = 132;   // ten minutes and a little: a point sliding off the left edge stays whole
     public static final long STEP_MS = 5000;
 
