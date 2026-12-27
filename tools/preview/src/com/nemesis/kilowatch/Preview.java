@@ -817,7 +817,7 @@ public final class Preview {
         DashView.carShown = null; v.carImg = null; v.carTried = false;
         // the owner's colour, on the page and where it's picked
         android.content.SharedPreferences sp = v.getContext().getSharedPreferences("settings", 0);
-        for (String id : new String[] { "white", "black", "red" }) { sp.edit().putString("carColor", id).apply(); shot(v, dir, "26-" + id + "-" + name); }
+        for (String id : new String[] { "white", "black", "teal", "red" }) { sp.edit().putString("carColor", id).apply(); shot(v, dir, "26-" + id + "-" + name); }
         int was = v.page, sec = v.section; v.page = 3; v.section = 0; v.menuSub = 1; shot(v, dir, "26-colors");
         sp.edit().remove("carColor").apply(); v.menuSub = 0; shot(v, dir, "26-row"); v.page = was; v.section = sec;
     }

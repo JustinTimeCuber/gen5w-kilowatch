@@ -13,7 +13,7 @@ public final class CarPaint {
     public static final String[] IDS = { "gray", "white", "silver", "black", "navy", "blue", "teal", "green", "gold", "red" };
     public static final String[] NAMES = { "Gray", "White", "Silver", "Black", "Navy", "Blue", "Teal", "Green", "Gold", "Red" };
     /** the colour on the bonnet; the first is the picture as it comes */
-    public static final int[] COLORS = { 0xFF5D5E60, 0xFFC2C7CB, 0xFF8A9196, 0xFF20242A, 0xFF223A5E, 0xFF2C5A92, 0xFF22666A, 0xFF3F5C48, 0xFF8E7852, 0xFF9C2B30 };
+    public static final int[] COLORS = { 0xFF5D5E60, 0xFFC2C7CB, 0xFF8A9196, 0xFF20242A, 0xFF223A5E, 0xFF2C5A92, 0xFF1F4F50, 0xFF3F5C48, 0xFF8E7852, 0xFF9C2B30 };
 
     /** which one an id is; anything unknown is the picture as it comes */
     public static int index(String id) {
