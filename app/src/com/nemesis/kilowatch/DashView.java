@@ -1301,12 +1301,16 @@ final class DashView extends View {
             c.restore();
         }
         if (s.soc < 99.5f) { p.setColor(0xFFF2FBFE); r.set(xs - 2, t, xs + 2, b); c.drawRect(r, p); }   // the end that moves
+        // 80 % is always marked, whatever the limit (Nick, 2026-12-26): at both edges, so nothing in the bar is crossed out
+        float x80 = l + z * 80;
+        boolean onIt = x80 > xf && x80 < xs;
+        plain = onIt; p.setColor(onIt ? 0xFF06161C : TEXT); usualAt(x80, t, t + 14); usualAt(x80, b - 14, b); plain = false;
         // the limit: a handle with an arrow each way when it can be moved (else a line), its name under it. Moving, the steps show, and where it was
         boolean held = limitDrag >= 0, free = target > 0 && CarWriter.allowed(getContext());
         float px = free ? Math.min(xt, rr - 26) : xt, my = (t + b) / 2;
         if (free) { pinX = px; pinL = l; pinZ = z; pinT = t; pinB = b; }
         if (target > 0) {
-            if (held && ask != TIME) for (int k = limitLow(s); k <= 95; k += 5) { p.setColor(k <= to ? tint(A, 0xB0) : 0x66FFFFFF); r.set(l + z * k - 1.5f, b - 18, l + z * k + 1.5f, b); c.drawRect(r, p); }
+            if (held && ask != TIME) for (int k = (limitLow(s) + 4) / 5 * 5; k <= 95; k += 5) { p.setColor(k <= to ? tint(A, 0xB0) : 0x66FFFFFF); r.set(l + z * k - 1.5f, b - 18, l + z * k + 1.5f, b); c.drawRect(r, p); }
             if (moved >= 0 && target < 99.5f && moved != Math.round(target)) { p.setColor(DIM); r.set(l + z * target - 1.5f, t, l + z * target + 1.5f, b); c.drawRect(r, p); }
             p.setColor(TEXT);
             if (!free) { if (to < 99.5f) { r.set(xt - 1.5f, t, xt + 1.5f, b); c.drawRect(r, p); } }
@@ -1335,6 +1339,11 @@ final class DashView extends View {
             float fade = both && animations ? Math.min(1, Math.min(turn % 4000, 4000 - turn % 4000) / 250f) : 1;
             plain = day; text(other ? far : plus, (xf + room) / 2, my + 13, 36, tint(0xFF06161C, Math.round(255 * fade)), medium, Paint.Align.CENTER); plain = false;
         }
+        float n = 0, e80 = 0;   // its name, where the other two leave room
+        if (x != null) { p.setTextSize(26); p.setTypeface(regular); n = p.measureText(Format.pct(from) + "% at " + Format.clock(x.start)); e80 = Math.max(l, Math.min(xf, gx - n - 28)); }
+        p.setTextSize(26); p.setTypeface(regular);
+        float w80 = p.measureText("80%") / 2 + 20;
+        if ((x80 + w80 < gx || target > 0 && x80 - w80 > gx + gw) && (x == null || x80 - w80 > e80 + n || x80 + w80 < e80)) text("80%", x80, b + 36, 26, DIM, regular, Paint.Align.CENTER);
         if (x == null) return;
         String start = Format.pct(from) + "% at " + Format.clock(x.start);
         p.setTextSize(26); p.setTypeface(regular);
@@ -4749,7 +4758,7 @@ final class DashView extends View {
     private float pinX = -1, pinL, pinZ, pinT, pinB, grabbed;   // where it's drawn; -1: not there, or not to be moved
 
     /**
-     * A finger on the limit's knob: it follows in steps of 5 %, never to or under the level now (that would end the charge: Stop does that).
+     * A finger on the limit's knob: it follows in steps of 1 %, never to or under the level now (that would end the charge: Stop does that).
      * Letting go sends nothing: it asks (limitPanel), so a brushed screen changes nothing.
      */
     private boolean dragLimit(int act, float x, float y) {
@@ -4764,7 +4773,7 @@ final class DashView extends View {
         }
         if (limitDrag < 0) return false;
         if (pinX < 0 || s == null || act == MotionEvent.ACTION_CANCEL) { limitDrag = -1; if (ask != TIME) ask(NONE); return true; }   // the charge ended under the finger
-        int v = Math.round((x - grabbed - pinL) / pinZ / 5) * 5, old = limitDrag;
+        int v = Math.round((x - grabbed - pinL) / pinZ), old = limitDrag;
         float per = perPct(s);
         if (ask == TIME && !Float.isNaN(per)) {   // the finish time is what's moved, by whole steps on the clock
             long was = readyAt;
@@ -4774,9 +4783,9 @@ final class DashView extends View {
             if (act == MotionEvent.ACTION_UP) limitDrag = -1;
             return true;
         }
-        // near where it was, it's left as it was, also one that isn't a 5
-        limitDrag = Math.abs(x - grabbed - pinL - pinZ * limitWas) < pinZ * 2.5f ? limitWas : Math.max(limitLow(s), Math.min(100, v));
-        if (limitDrag != old) playSoundEffect(SoundEffectConstants.CLICK);   // each step can be heard
+        // a finger that only rests on it doesn't move it, nor does one rolling off as it lets go
+        if (act != MotionEvent.ACTION_UP && !(old == limitWas && Math.abs(x - grabbed - pinL - pinZ * limitWas) < 14)) limitDrag = v == limitWas ? v : Math.max(limitLow(s), Math.min(100, v));
+        if (limitDrag / 5 != old / 5) playSoundEffect(SoundEffectConstants.CLICK);   // every 5 % can be heard: each 1 % would be a rattle
         if (act != MotionEvent.ACTION_UP) return true;
         int to = limitDrag;
         ask(to != limitWas ? LIMIT : NONE);
@@ -4785,7 +4794,7 @@ final class DashView extends View {
         return true;
     }
 
-    private static int limitLow(Snapshot s) { return Math.max(50, Math.min(100, ((int) Math.floor(s.soc) / 5 + 1) * 5)); }
+    private static int limitLow(Snapshot s) { return com.nemesis.kilowatch.core.ReadyBy.lowest(s.soc); }
 
     private static float perPct(Snapshot s) { return com.nemesis.kilowatch.core.ReadyBy.perPct(s.minutesLeft, s.targetForState(), s.soc, s.powerKw, capKwh()); }
 
