@@ -414,7 +414,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `CHARGE_STATE` and the inlet types don't change). DC and V2L run on guesses (the owner has
   no DC charger nearby and doesn't use V2L); parked with climate still needed.
 - Setters on the car: `setTargetSOC` works, also while AC charging (2026-12-08: read back
-  80/80, then the owner's 80 -> 100 % mid-charge took). `setOBCCurrent` did nothing (2026-12-26). Still open: whether 1 % limits stick, `setVCMSCurrent` and its read-back, the
+  80/80, then the owner's 80 -> 100 % mid-charge took). `setVCMSCurrent` works mid-charge (2026-12-26, beta.267: 60 % took 6.6 to 3.9 kW, as the car's EV app does); `setOBCCurrent` did nothing. Still open: whether 1 % limits stick, the
   10-minute minute fields, and what the off-peak mode (`CR_EV_ChgCtrMode`) values mean (kept as
   read until then). The climate temperature is decoded (2-36, see Smart charging), not yet seen on a car.
 - On the car: does the head unit's Android 4.4 reach a self-hosted server (HTTP on the LAN,

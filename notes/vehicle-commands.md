@@ -49,7 +49,8 @@ to the MICOM, which puts it on CAN. Kilowatch sends no CAN frames of its own.
 - The car's EV settings call the three 100 %, 90 % and 60 %, and so does Kilowatch (0-2). Set to 60 % there
   mid-charge, the same car went from 6.6 to 3.9 kW (2026-12-26).
 - Kilowatch: only when `VCMS_CHGINCURRMODSTA` reads 1-3, which
-  only a VCMS reports. Not yet tried on a car.
+  only a VCMS reports. Confirmed on
+  a US Ioniq 5 260903 mid-charge (2026-12-26): 60 % took it from 6.6 to 3.9 kW.
 
 ## setOBCCurrent(int iccb, int evse)
 
