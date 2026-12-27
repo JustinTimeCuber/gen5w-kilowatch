@@ -222,6 +222,7 @@ final class Cloud implements Runnable {
     private void drives(String url, String token) throws IOException {
         if (Monitor.drives == null) return;
         SharedPreferences p = prefs(app);
+        if (!p.getBoolean("cloudLosses", false)) p.edit().putBoolean("cloudLosses", true).putLong("cloudDrivesUpTo", 0).apply();   // 0.2.1: every drive's energy corrected, there too
         long upTo = p.getLong("cloudDrivesUpTo", 0);
         List<Drives.Drive> all = new ArrayList<Drives.Drive>(Monitor.drives.history());
         if (all.isEmpty() || all.get(all.size() - 1).end <= upTo) return;

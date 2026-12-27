@@ -1188,6 +1188,9 @@ public class CoreTest {
         List<Drives.Drive> l = new Drives(m).history();
         check(Math.abs(l.get(0).wh[4] - 300) < 1 && l.get(0).guess && !l.get(1).guess && l.get(1).kwh() == 9.2f, "losses: an older drive by this car's own, 15 %: " + l.get(0).wh[4]);
         check(Float.isNaN(l.get(0).outC) && l.get(1).outC == 5, "outside: -40 in an older drive is no reading");
+        Trips.Next nx = new Trips.Next(); nx.need = 20;
+        check(nx.back(63.5f) == 43, "before leaving: back with 43 %, as the car will show it, not 44");
+        check(Float.isNaN(Decoder.decode(driving().set("ELECTRIC_DTE", 0).set("DISPLAY_SOC", 66), 0).rangeKm) && Decoder.decode(driving().set("ELECTRIC_DTE", 0).set("DISPLAY_SOC", 4), 0).rangeKm == 0, "range: 0 with a third left is no reading");
         // downhill: more came back than went out
         Drives d = new Drives(new Mem()); Snapshot e = null;
         for (int i = 0; i < 100; i++) { e = dr(t + i * 5000L, true, 1000 + i / 10f, -10 * i, i, i / 10, 126); e.batteryWh = 0; d.update(e, "", 0.15f); }

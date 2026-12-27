@@ -3395,7 +3395,7 @@ final class DashView extends View {
             if (odd) mark(tx, bottom + 25, q);
             text(kw, tx + (odd ? 20 : 0), bottom + 34, 24, odd ? tone(q) : TEXT, medium, Paint.Align.LEFT);
             text(Format.day(d.start), x, bottom + 66, 24, DIM, regular, Paint.Align.CENTER);
-            if (!Float.isNaN(d.outC)) text(Format.temp(s, Math.round(d.outC)), x, bottom + 96, 24, GREY, regular, Paint.Align.CENTER);
+            if (!Float.isNaN(d.outC)) text(Format.temp(s, d.outC), x, bottom + 96, 24, GREY, regular, Paint.Align.CENTER);
             hit(l + step * i, top, l + step * (i + 1), bottom + 104, new Runnable() { public void run() { drive = d; } });
         }
         float ly = bottom - (bottom - top) * t.kwh() / max;
@@ -3501,7 +3501,7 @@ final class DashView extends View {
         if (!Float.isNaN(d.soc0) && !Float.isNaN(d.soc1)) { line("Battery", Format.pct(d.soc0) + "% \u2192 " + Format.pct(d.soc1) + "%", y, TEXT); y += 43; }
         if (!Float.isNaN(d.rate)) { line("Cost", "about " + Format.money(d.cost()), y, TEXT); y += 43; }
         if (hours > 0.02f) { line("Average speed", Math.round(d.km() / u / hours) + (s.miles ? " mph" : " km/h"), y, TEXT); y += 43; }
-        if (!Float.isNaN(d.outC)) line("Outside", Format.temp(s, Math.round(d.outC)), y, TEXT);
+        if (!Float.isNaN(d.outC)) line("Outside", Format.temp(s, d.outC), y, TEXT);
         button("Back", 160, 622, 320, 686, false, true, new Runnable() { public void run() { drive = null; } });
 
         card(664, 24, 1896 + E, 696);
