@@ -119,6 +119,29 @@ public final class Preview {
             }
             shot(v, out, "11b-fast-charging-graph");
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 640; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            {   // the limit dragged: 80 % is at 148 + 17.2 x 80
+                android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); boolean may = sp.getBoolean("allowChanges", true); sp.edit().putBoolean("allowChanges", true).apply();
+                float at80 = 1524, z = 17.2f; Snapshot q = Monitor.latest;
+                shot(v, null, null); v.onTouchEvent(new MotionEvent(at80 + 9, 620, MotionEvent.ACTION_DOWN));
+                v.onTouchEvent(new MotionEvent(at80 + 9 + z * 11, 560, MotionEvent.ACTION_MOVE)); say("dragging the limit: steps of 5", v.limitDrag == 90); shot(v, out, "11d-limit-dragged");
+                v.onTouchEvent(new MotionEvent(300, 620, MotionEvent.ACTION_MOVE)); say("never to or under the level now", v.limitDrag == 70); shot(v, out, "11e-limit-dragged-low");
+                v.onTouchEvent(new MotionEvent(1919, 620, MotionEvent.ACTION_MOVE)); say("nor over 100", v.limitDrag == 100); shot(v, out, "11f-limit-dragged-full");
+                v.onTouchEvent(new MotionEvent(at80 + 9 + 12, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + 9 + 12, 620, MotionEvent.ACTION_UP)); say("let go where it was: nothing sent", v.limitDrag < 0 && v.limitAsk < 0 && v.popupTitle == null);
+                v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_CANCEL)); say("a cancelled drag sends nothing", v.limitDrag < 0 && v.limitAsk < 0 && v.popupTitle == null);
+                v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); Monitor.latest = Decoder.decode(ac().set("CHG_STS", 0).set("OBC_ACPWRDIS", 0).set("STD_CHA", 0), now); shot(v, null, null);
+                v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP)); say("unplugged under the finger: nothing sent", v.limitDrag < 0 && v.limitAsk < 0 && v.popupTitle == null); Monitor.latest = q;
+                sp.edit().putBoolean("allowChanges", false).apply(); shot(v, out, "11g-limit-fixed"); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); say("changes off: it doesn't move", v.limitDrag < 0); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_UP)); sp.edit().putBoolean("allowChanges", true).apply();
+                shot(v, null, null); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP));
+                say("let go at 90: asked, nothing sent", v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "11h-limit-ask"); v.height = 640; v.limitAsk = 90; shot(v, out, "tb-limit-ask"); v.height = 720; v.limitAsk = 90;   // the other looks' pictures drop it, as they have no such bar
+                tapOn(v, "Cancel"); say("Cancel: as it was", v.limitAsk < 0 && v.popupTitle == null);
+                for (int k = 0; k < 3; k++) {
+                    shot(v, null, null); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP));
+                    if (k == 0) { android.os.SystemClock.now += 16000; shot(v, null, null); say("not answered for 15 s: as it was", v.limitAsk < 0); }
+                    else if (k == 1) { shot(v, null, null); v.page = 1; shot(v, null, null); v.page = 0; shot(v, null, null); say("gone to another page: as it was", v.limitAsk < 0); }
+                }
+                tapOn(v, "Set to 90%"); say("confirmed: sent once", "Limit 90%".equals(v.popupTitle) && v.limitAsk < 0); Thread.sleep(400); v.popupTitle = null; android.os.SystemClock.now += 13000;
+                sp.edit().putBoolean("allowChanges", may).apply();
+            }
             Monitor.latest.derated = true; shot(v, out, "11c-fast-charging-held-back");
             for (File f : dir.listFiles()) f.delete();
             Monitor.sessions = new Sessions(new Monitor.FileStore(dir));

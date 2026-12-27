@@ -138,7 +138,7 @@ final class DashView extends View {
         }
         p.setTextScaleX(squeeze);
         wash = null;
-        bg = glow = platform = railShader = chargeShade = barTrack = null;
+        bg = glow = platform = railShader = chargeShade = null;
         cardShaders.clear(); sheetShaders.clear();
         shownKey = Integer.MIN_VALUE; transAt = 0;   // no slide between two looks
         invalidate();
@@ -635,6 +635,7 @@ final class DashView extends View {
         ox = 0;
         oy = (getHeight() - H * scale) / 2;
         framed = CcncLook.now != null && words == null && race == null;
+        pinX = -1;
         roomy = false;
         wayBack = null; inSheet = false;
         if (framed) {   // between ccNC's bars: the pages (128 to 1896 + E, 24 to 696 as drawn) without the rail
@@ -720,6 +721,7 @@ final class DashView extends View {
         else if (page == 1 && editing) places(s);
         else { lay(-22); plan(s); unlay(); }
         if (roomy) p.setTextScaleX(squeeze);
+        if (pinX < 0) limitAsk = -1;   // another page, or the charge is over: nothing left to answer
         least = 0;
         c.restoreToCount(base);   // also anything a page shifted and returned early from
         hx = hy = 0;
@@ -1124,7 +1126,7 @@ final class DashView extends View {
         final Context ctx = getContext();
         long now = SystemClock.uptimeMillis();
         final boolean live = s.state == Snapshot.State.AC || s.state == Snapshot.State.DC, v2l = s.state == Snapshot.State.V2L, ok = CarWriter.allowed(ctx), heat = heating(s);
-        float target = s.targetForState();
+        float target = live ? limitNow(s) : s.targetForState();
 
         // in pixel mode the car is there to be raced; the buttons on and around it are drawn later, so they go first
         if (words != null && parkedNow()) hit(572 + E / 2, 272, 1282 + E / 2, 582, new Runnable() { public void run() { newRace(); } });
@@ -1225,11 +1227,14 @@ final class DashView extends View {
         String held = Float.isNaN(in) ? "" : "\u2248 " + Format.num(in, 1) + " kWh";
         if (idle && !at.isEmpty()) text(at, R, 262, 28, DIM, regular, Paint.Align.RIGHT);
         if (!roomy) y += 22;
-        if (now1 != null) {   // the charge's power so far (Nick, 2026-12-26)
+        if (limitAsk >= 0 && SystemClock.uptimeMillis() - limitAskAt > ASK_MS) limitAsk = -1;   // not answered: as it was
+        if (now1 != null && !(wide && (limitDrag >= 0 || limitAsk >= 0))) {   // the charge's power so far (Nick, 2026-12-26)
             powerSoFar(s, now1, A, L, R, roomy ? 282 : 262, roomy ? 344 : 340);
             y = 428;
         }
-        if (idle) {
+        final int asked = wide ? limitDrag >= 0 ? limitDrag : limitAsk : -1;
+        if (asked >= 0) limitPanel(s, asked, L, R);
+        else if (idle) {
             item("Limits", "AC " + st[6] + " · DC " + st[8], L, R, y, null); y += step;
             final Sessions.Session last = lastSession();
             Runnable see = last == null ? null : new Runnable() { public void run() { page = 2; session = last; drive = null; trip = null; sessionFromCharging = true; } };
@@ -1250,7 +1255,7 @@ final class DashView extends View {
             if (!at.isEmpty() && now1 == null) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, null); y += step; }
         }
         if (!held.isEmpty()) { item("In the battery", held, L, R, y, null); y += step; }
-        if (SmartCharge.tonight(ctx) != null && s.plugged) {
+        if (asked < 0 && SmartCharge.tonight(ctx) != null && s.plugged) {
             item("Smart charging", "Tonight's plan", L, R, y, new Runnable() { public void run() { tonightOpen = true; } }); y += step;
         }
         Trips.Next nx = live || v2l ? null : nextTrip(s);
@@ -1261,91 +1266,70 @@ final class DashView extends View {
         }
     }
 
-    private Shader barBefore, barAdded, barTrack, barGloss, barLight, barPush;
-    private int barColor;
-    private float barKey;
+    private Shader barLight;
 
     /**
-     * The charge as one large solid bar, 0 to 100 % of the battery (Nick, 2026-12-26: not cells, not a battery): deep colour for what was there
-     * when it started, bright for what has been added since, with light flowing through it and pushing out of the end that moves; the way to the
-     * limit breathes faintly.
+     * The charge as one large flat bar, 0 to 100 % of the battery (Nick, 2026-12-26: flat and simple; not cells, no gloss): dim for what was there
+     * when it started, the state's colour for what has been added since, faint up to the limit. One soft light runs through what's added.
      */
     private void chargeBar(Snapshot s, int A, float target, float l, float rr, long now) {
         if (Float.isNaN(s.soc)) return;
-        final float t = 602, b = 674, rad = 36, z = (rr - l) / 100, LIGHT = 520, PUSH = 150;
+        final float t = 598, b = 676, rad = 16, z = (rr - l) / 100, LIGHT = 300;
+        final int moved = limitDrag >= 0 ? limitDrag : limitAsk;
         Sessions.Session x = Monitor.sessions == null ? null : Monitor.sessions.current();
-        float from = x == null || Float.isNaN(x.soc0) ? s.soc : Math.max(0, Math.min(s.soc, x.soc0)), to = target > 0 ? Math.max(s.soc, Math.min(100, target)) : 100;
+        float from = x == null || Float.isNaN(x.soc0) ? s.soc : Math.max(0, Math.min(s.soc, x.soc0)), to = moved >= 0 ? moved : target > 0 ? Math.max(s.soc, Math.min(100, target)) : 100;
         float xf = l + z * from, xs = l + z * s.soc, xt = l + z * to;
-        if (barTrack == null || barColor != A || barKey != xf * 4096 + xs) {
-            barColor = A; barKey = xf * 4096 + xs;
-            int dark = 0xFF0C151D;
-            barTrack = new LinearGradient(0, t, 0, b, sk(0xFF0B1218), sk(0xFF192631), Shader.TileMode.CLAMP);
-            barBefore = new LinearGradient(l, 0, Math.max(l + 1, xf), 0, sk(mix(A, dark, 0.76f)), sk(mix(A, dark, 0.5f)), Shader.TileMode.CLAMP);
-            barAdded = new LinearGradient(xf, 0, Math.max(xf + 1, xs), 0, sk(mix(A, dark, 0.16f)), sk(mix(A, 0xFFFFFFFF, 0.22f)), Shader.TileMode.CLAMP);
-            barGloss = new LinearGradient(0, t, 0, b, new int[] { 0x38FFFFFF, 0x0CFFFFFF, 0x00000000, 0x3A000000 }, new float[] { 0, 0.42f, 0.5f, 1 }, Shader.TileMode.CLAMP);
-            barLight = new LinearGradient(0, 0, LIGHT, 0, new int[] { 0x00FFFFFF, 0x12FFFFFF, 0x5CFFFFFF, 0x00FFFFFF }, new float[] { 0, 0.45f, 0.86f, 1 }, Shader.TileMode.CLAMP);
-            barPush = new LinearGradient(0, 0, PUSH, 0, new int[] { sk(tint(A, 0xB0)), sk(tint(A, 0x38)), sk(tint(A, 0)) }, new float[] { 0, 0.4f, 1 }, Shader.TileMode.CLAMP);
-        }
-        float breath = 0.5f + 0.5f * (float) Math.sin(now / 2600.0 * 2 * Math.PI);
         p.setStyle(Paint.Style.FILL);
-        // a halo around what's been added, then the track over it
-        if (xs - xf > 2) { r.set(xf, t, xs, b); glowRect(r, 10, 10 + 6 * breath, tint(A, 0x58)); p.setColor(0xFF0B1218); c.drawRoundRect(r, 10, 10, p); p.clearShadowLayer(); }
-        slab(barTrack, l, rr, l, rr, t, b, rad);
-        if (xt > xs) { c.save(); c.clipRect(xs, t, xt, b); r.set(l, t, rr, b); p.setColor(tint(A, 0x16 + (int) (0x14 * breath))); c.drawRoundRect(r, rad, rad, p); c.restore(); }
-        // light pushing out of the moving end, into what's still empty
-        float reach = PUSH * (0.6f + 0.4f * breath);
-        c.save(); c.clipRect(xs, t, Math.min(rr - 4, xs + reach), b);
-        c.translate(xs, 0); c.scale(reach / PUSH, 1);
-        p.setColor(0xFF000000); p.setShader(barPush); c.drawRect(0, t, PUSH, b, p); p.setShader(null);
-        c.restore();
-        // the bar itself
-        slab(barBefore, l, xf, l, rr, t, b, rad);
-        if (xs > xf) slab(barAdded, xf, xs, l, rr, t, b, rad);
-        slab(barGloss, l, xs, l, rr, t, b, rad);
-        // light flowing through it to the end, slower than the eye chases; faint before the start, clear after it
-        float at = l - LIGHT + (xs - l + LIGHT) * (now % 3200) / 3200f;
-        for (int k = 0; k < 2; k++) {
-            float a = Math.max(k == 0 ? l + 10 : xf, at), e = Math.min(k == 0 ? xf : xs, at + LIGHT);
-            if (e <= a) continue;
-            c.save(); c.clipRect(a, t + (k == 0 ? 1 : 0), e, b); c.translate(at, 0);
-            p.setColor(0xFF000000); p.setShader(barLight); p.setAlpha(k == 0 ? 0x50 : 0xFF); c.drawRect(0, t, LIGHT, b, p); p.setShader(null); p.setAlpha(255);
+        slab(0xFF121C26, l, rr, l, rr, t, b, rad);
+        slab(tint(A, 0x2C), xs, xt, l, rr, t, b, rad);
+        slab(tint(A, 0x70), l, xf, l, rr, t, b, rad);
+        slab(A, xf, xs, l, rr, t, b, rad);
+        if (xs - xf > 4) {
+            if (barLight == null) barLight = new LinearGradient(0, 0, LIGHT, 0, new int[] { 0x00FFFFFF, 0x4CFFFFFF, 0x00FFFFFF }, null, Shader.TileMode.CLAMP);
+            float at = xf - LIGHT + (xs - xf + LIGHT) * (now % 2800) / 2800f;
+            c.save(); c.clipRect(xf, t, Math.min(xs, rr - rad / 2), b); c.translate(at, 0);
+            p.setColor(0xFF000000); p.setShader(barLight); c.drawRect(0, t, LIGHT, b, p); p.setShader(null);
             c.restore();
         }
-        // the end that moves
-        if (s.soc < 99.5f) {
-            r.set(xs - 2, t, xs + 2, b);
-            glowRect(r, 2, 6 + 5 * breath, tint(A, 0xD0));
-            p.setColor(0xFFF2FBFE); c.drawRoundRect(r, 2, 2, p); p.clearShadowLayer();
-        }
-        // the limit, its name under it
-        String goal = "limit " + Math.round(to) + "%";
-        p.setTextSize(26); p.setTypeface(regular);
-        float gw = p.measureText(goal), gx = Math.min(rr - gw, Math.max(l, xt - gw / 2));
+        if (s.soc < 99.5f) { p.setColor(0xFFF2FBFE); r.set(xs - 2, t, xs + 2, b); c.drawRect(r, p); }   // the end that moves
+        // the limit: a knob with an arrow each way when it can be moved (else a line), its name under it. Moving, the steps show, and where it was
+        boolean held = limitDrag >= 0, free = target > 0 && CarWriter.allowed(getContext());
+        float px = free ? Math.min(xt, rr - 39) : xt, my = (t + b) / 2;
+        if (free) { pinX = px; pinL = l; pinZ = z; pinT = t; pinB = b; }
         if (target > 0) {
-            if (to < 99.5f) { p.setColor(TEXT); r.set(xt - 1.5f, t - 6, xt + 1.5f, b + 6); c.drawRoundRect(r, 1.5f, 1.5f, p); }
-            text(goal, gx, b + 38, 26, DIM, regular, Paint.Align.LEFT);
-        } else gx = rr;
-        // where it began, and how much came in
+            if (held) for (int k = limitLow(s); k <= 95; k += 5) { p.setColor(k <= to ? tint(A, 0xB0) : 0x66FFFFFF); r.set(l + z * k - 1.5f, b - 18, l + z * k + 1.5f, b); c.drawRect(r, p); }
+            if (moved >= 0 && target < 99.5f && moved != Math.round(target)) { p.setColor(DIM); r.set(l + z * target - 1.5f, t, l + z * target + 1.5f, b); c.drawRect(r, p); }
+            p.setColor(TEXT);
+            if (!free) { if (to < 99.5f) { r.set(xt - 1.5f, t, xt + 1.5f, b); c.drawRect(r, p); } }
+            else {
+                float k = held ? 44 : 33, w = held ? 14 : 11, h = held ? 11 : 9;
+                c.drawCircle(px, my, k, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4.5f); p.setStrokeCap(Paint.Cap.ROUND); inked = true; p.setColor(0xFF10202A); inked = false;
+                for (int d = -1; d <= 1; d += 2) { c.drawLine(px + d * (w - h * 0.7f), my - h, px + d * (w + h * 0.3f), my, p); c.drawLine(px + d * (w + h * 0.3f), my, px + d * (w - h * 0.7f), my + h, p); }
+                p.setStyle(Paint.Style.FILL); p.setStrokeCap(Paint.Cap.BUTT);
+            }
+        }
+        String goal = "limit " + Math.round(to) + "%";
+        p.setTextSize(26); p.setTypeface(moved >= 0 ? medium : regular);
+        float gw = p.measureText(goal), gx = Math.min(rr - gw, Math.max(l, xt - gw / 2));
+        if (target > 0) text(goal, gx, b + 36, 26, moved >= 0 ? TEXT : DIM, moved >= 0 ? medium : regular, Paint.Align.LEFT); else gx = rr;
+        // how much came in, in it; where it began under it
+        String plus = "+" + Math.round(s.soc - from) + "%";
+        float room = Math.min(xs, free ? px - 46 : xs);
+        p.setTextSize(36); p.setTypeface(medium);
+        if (s.soc - from >= 0.5f && room - xf > p.measureText(plus) + 36) text(plus, (xf + room) / 2, my + 13, 36, 0xFF06161C, medium, Paint.Align.CENTER);
         if (x == null) return;
-        String start = Format.pct(from) + "% at " + Format.clock(x.start), plus = s.soc - from >= 0.5f ? "+" + Math.round(s.soc - from) + "%" : "";
-        p.setTextSize(26); p.setTypeface(medium); float pw = plus.isEmpty() ? 0 : p.measureText(plus) + 16;
-        p.setTypeface(regular); float sw = p.measureText(start), sx = Math.max(l, Math.min(xf, gx - sw - pw - 28));
-        text(start, sx, b + 38, 26, DIM, regular, Paint.Align.LEFT);
-        text(plus, sx + sw + 16, b + 38, 26, A, medium, Paint.Align.LEFT);
+        String start = Format.pct(from) + "% at " + Format.clock(x.start);
+        p.setTextSize(26); p.setTypeface(regular);
+        text(start, Math.max(l, Math.min(xf, gx - p.measureText(start) - 28)), b + 36, 26, DIM, regular, Paint.Align.LEFT);
     }
 
-    /** the part from a to e of a bar with round ends (l to rr) */
-    private void slab(Shader g, float a, float e, float l, float rr, float t, float b, float rad) {
+    /** the part from a to e of a flat bar with round ends (l to rr) */
+    private void slab(int color, float a, float e, float l, float rr, float t, float b, float rad) {
         if (e <= a) return;
         c.save(); c.clipRect(a, t, e, b);
-        r.set(l, t, rr, b); p.setColor(0xFF000000); p.setShader(g); c.drawRoundRect(r, rad, rad, p); p.setShader(null);
+        r.set(l, t, rr, b); p.setColor(color); c.drawRoundRect(r, rad, rad, p);
         c.restore();
-    }
-
-    private static int mix(int a, int b, float k) {
-        int o = 0xFF;
-        for (int sh = 16; sh >= 0; sh -= 8) o = o << 8 | Math.round((a >> sh & 255) * (1 - k) + (b >> sh & 255) * k);
-        return o;
     }
 
     private List<float[]> chargeSoFar = new ArrayList<float[]>();   // this charge's samples as last read, thinned out
@@ -4698,6 +4682,7 @@ final class DashView extends View {
     public boolean onTouchEvent(MotionEvent e) {
         float x = (e.getX() - ox) / scale, y = (e.getY() - oy) / scale;   // the view's own drawing coordinates
         int act = e.getAction();
+        if (dragLimit(act, x, y)) { removeCallbacks(again); pressedHit = null; invalidate(); return true; }
         if (scroll(act, x, y)) return true;
         if (steer(act, x, y)) { removeCallbacks(again); pressedHit = null; invalidate(); return true; }
         if (act == MotionEvent.ACTION_DOWN) {   // shade what's under the finger straight away
@@ -4727,6 +4712,82 @@ final class DashView extends View {
         if (pressedHit != null) pressedUntil = SystemClock.uptimeMillis() + PRESS_MS;
         invalidate();
         return true;
+    }
+
+    // ---- the limit on the charging bar, dragged (Nick, 2026-12-26)
+
+    int limitDrag = -1, limitAsk = -1;   // where a finger holds it now, in %; where it was let go, until confirmed. Package-visible for the preview
+    private long limitAskAt;
+    private static final long ASK_MS = 15000;
+    private int limitWas, limitSent = -1;   // the car's before; the one just sent, shown until the car reports it
+    private long limitSentAt;
+    private float pinX = -1, pinL, pinZ, pinT, pinB, grabbed;   // where it's drawn; -1: not there, or not to be moved
+
+    /**
+     * A finger on the limit's knob: it follows in steps of 5 %, never to or under the level now (that would end the charge: Stop does that).
+     * Letting go sends nothing: it asks (limitPanel), so a brushed screen changes nothing.
+     */
+    private boolean dragLimit(int act, float x, float y) {
+        x -= layX; y -= layY;
+        final Snapshot s = Monitor.latest;
+        if (act == MotionEvent.ACTION_DOWN) {
+            limitDrag = -1;
+            if (page != 0 || pinX < 0 || s == null || popupTitle != null || Math.abs(x - pinX) > 64 || y < pinT - 28 || y > pinB + 44) return false;
+            for (Hit h : hits) if (h.r.width() > 1500) return false;   // a sheet is over it
+            limitWas = Math.round(limitNow(s)); limitDrag = limitAsk >= 0 ? limitAsk : limitWas; limitAsk = -1; grabbed = x - (pinL + pinZ * limitDrag);
+            return true;
+        }
+        if (limitDrag < 0) return false;
+        if (pinX < 0 || s == null || act == MotionEvent.ACTION_CANCEL) { limitDrag = -1; return true; }   // the charge ended under the finger
+        int v = Math.round((x - grabbed - pinL) / pinZ / 5) * 5, old = limitDrag;
+        // near where it was, it's left as it was, also one that isn't a 5
+        limitDrag = Math.abs(x - grabbed - pinL - pinZ * limitWas) < pinZ * 2.5f ? limitWas : Math.max(limitLow(s), Math.min(100, v));
+        if (limitDrag != old) playSoundEffect(SoundEffectConstants.CLICK);   // each step can be heard
+        if (act != MotionEvent.ACTION_UP) return true;
+        if (limitDrag != limitWas) { limitAsk = limitDrag; limitAskAt = SystemClock.uptimeMillis(); }
+        limitDrag = -1;
+        return true;
+    }
+
+    private static int limitLow(Snapshot s) { return Math.max(50, Math.min(100, ((int) Math.floor(s.soc) / 5 + 1) * 5)); }
+
+    /** confirmed: only the limit of the charging under way, once, then read back, as from the Plan page */
+    private void setLimit() {
+        final Snapshot s = Monitor.latest;
+        int to = limitAsk;
+        limitAsk = -1;
+        if (s == null || to < 0 || popupBusy) return;
+        if (to < limitLow(s)) { show("Limit " + to + "%", one("Not sent: the battery is past that by now."), 5000); return; }
+        ChargePlan want = new ChargePlan();
+        if (s.fast) want.dcLimit = to; else want.acLimit = to;
+        final Changes ch = Changes.between(ChargePlan.fromCar(s), want);
+        if (ch.none()) { show("Limit " + to + "%", one(ch.skipped.isEmpty() ? "The car already has it." : "Not sent: " + ch.skipped.get(0) + "."), 5000); return; }
+        limitSent = to; limitSentAt = SystemClock.uptimeMillis();
+        final Context ctx = getContext();
+        run("Limit " + to + "%", new Task() { public List<String> run() { return CarWriter.send(ctx, new HevSource(), ch); } });
+    }
+
+    /** a new limit, where the graph and the list are: what it means, by the car's own figures for the one it has, and once it's let go whether to set it */
+    private void limitPanel(Snapshot s, int to, float l, float rr) {
+        float is = s.targetForState();
+        text("New limit", l, 300, 28, DIM, regular, Paint.Align.LEFT);
+        text(to + "%", rr, 308, 56, TEXT, light, Paint.Align.RIGHT);
+        hair(l, rr, 332);
+        float mins = s.minutesLeft > 0 && is - s.soc >= 1 ? s.minutesLeft * (to - s.soc) / (is - s.soc) : s.powerKw > 0.5f ? (to - s.soc) / 100 * capKwh() / s.powerKw * 66 : Float.NaN;
+        item("Done", Float.isNaN(mins) || mins <= 0 || mins > 3 * 1440 ? Format.DASH : "about " + Format.clock(s.time + (long) (mins * 60000)), l, rr, 372, null);
+        item("Range", Float.isNaN(s.rangeAtTargetKm) || is <= 0 ? Format.DASH : Format.dist(s, s.rangeAtTargetKm / is * to) + " " + Format.unit(s), l, rr, 428, null);
+        if (limitDrag >= 0) return;
+        Runnable no = new Runnable() { public void run() { limitAsk = -1; } };
+        button("Cancel", l, 474, l + 150, 558, false, true, no);
+        button("Set to " + to + "%", l + 166, 474, rr, 558, true, true, new Runnable() { public void run() { setLimit(); } });
+        wayBack = no;
+    }
+
+    /** the limit in use, or the one just sent while the car hasn't said it yet (its answer takes a few seconds; after 12 the car's own again) */
+    private float limitNow(Snapshot s) {
+        float is = s.targetForState();
+        if (limitSent > 0 && (Math.round(is) == limitSent || SystemClock.uptimeMillis() - limitSentAt > 12000)) limitSent = -1;
+        return limitSent > 0 ? limitSent : is;
     }
 
     /** a small target counts out to this size around it: about 13 mm on this screen (cars: 12 mm or more) */
