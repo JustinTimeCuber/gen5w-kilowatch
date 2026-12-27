@@ -16,8 +16,13 @@ public final class MainActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         keepOn(!byItself(getIntent()));
         CcncLook.show(this);
+        // Hyundai's PhoneWindow leaves room for the car's top bar once, as the content goes in, and only if the app has never touched the
+        // full-screen flag, clearing it included (getForcedWindowFlags; android.policy of 260903). So: set it here for ccNC's look, never clear it.
+        full = CcncLook.now != null;
+        if (full) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         view = new DashView(this);
         view.nav = nav;
+        if (b != null) { view.page = b.getInt("page"); view.section = b.getInt("section"); }   // reopened for another look (frame)
         view.lookChanged = new Runnable() { public void run() { frame(); } };
         media = new CcncMedia(this, new Runnable() { public void run() { view.invalidate(); } });
         frame();
@@ -84,10 +89,16 @@ public final class MainActivity extends Activity {
 
     /** in the ccNC look Kilowatch fills the screen, with ccNC's bars in place of the car's */
     private void frame() {
-        boolean full = CcncLook.now != null;
-        if (full) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if ((CcncLook.now != null) != full) { if (!isFinishing()) recreate(); return; }   // the other look needs a window of its own (onCreate)
         if (media != null) media.listen(full && front);
+    }
+
+    private boolean full;   // this window fills the screen
+
+    @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt("page", view.page); b.putInt("section", view.section);
     }
 
     /** the car's Back and ccNC's: out of a sheet or a page first, then out of Kilowatch */

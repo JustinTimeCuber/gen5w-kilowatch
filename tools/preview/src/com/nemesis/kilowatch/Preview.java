@@ -99,7 +99,7 @@ public final class Preview {
         v.newsDue = false;   // the What's new card only in its own shot (15)
         shot(v, out, "1-charging"); themed(v, out, "charging"); cars(v, out, "charging");
         // with the car's top bar showing: the view is shorter (the bar's height here is a guess)
-        v.height = 640; shot(v, out, "0-with-top-bar"); v.height = 720;
+        v.height = 637; shot(v, out, "0-with-top-bar"); v.height = 720;
         // fast charging (DC): 231 kW, 38% to an 80% DC limit
         String keep = Monitor.notice;
         Monitor.notice = null;
@@ -118,7 +118,7 @@ public final class Preview {
                 q.powerKw = kw; q.powerEstimated = false; Monitor.sessions.update(q); Monitor.latest = q;
             }
             { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); android.os.SystemClock.now = k; }
-            if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 640; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 637; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
             {   // the limit dragged: 80 % is at 148 + 17.2 x 80
                 android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); boolean may = sp.getBoolean("allowChanges", true); sp.edit().putBoolean("allowChanges", true).apply();
                 float at80 = 1524, z = 17.2f; Snapshot q = Monitor.latest;
@@ -132,7 +132,7 @@ public final class Preview {
                 v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP)); say("unplugged under the finger: nothing sent", v.limitDrag < 0 && v.limitAsk < 0 && v.popupTitle == null); Monitor.latest = q;
                 sp.edit().putBoolean("allowChanges", false).apply(); shot(v, out, "11g-limit-fixed"); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); say("changes off: it doesn't move", v.limitDrag < 0); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_UP)); sp.edit().putBoolean("allowChanges", true).apply();
                 shot(v, null, null); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP));
-                say("let go at 90: asked, nothing sent", v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "11h-limit-ask"); v.height = 640; v.ask = DashView.LIMIT; v.limitAsk = 90; shot(v, out, "tb-limit-ask"); v.height = 720; v.ask = DashView.LIMIT; v.limitAsk = 90;   // the other looks' pictures drop it, as they have no such bar
+                say("let go at 90: asked, nothing sent", v.limitAsk == 90 && v.popupTitle == null); shot(v, out, "11h-limit-ask"); v.height = 637; v.ask = DashView.LIMIT; v.limitAsk = 90; shot(v, out, "tb-limit-ask"); v.height = 720; v.ask = DashView.LIMIT; v.limitAsk = 90;   // the other looks' pictures drop it, as they have no such bar
                 tapOn(v, "Cancel"); say("Cancel: as it was", v.limitAsk < 0 && v.popupTitle == null);
                 for (int k = 0; k < 3; k++) {
                     shot(v, null, null); v.onTouchEvent(new MotionEvent(at80, 620, MotionEvent.ACTION_DOWN)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_MOVE)); v.onTouchEvent(new MotionEvent(at80 + z * 10, 620, MotionEvent.ACTION_UP));
@@ -225,7 +225,7 @@ public final class Preview {
             Monitor.drives.update(energy(kw, 62, 0, i, now - (125 - i) * 5000L), i < 5 ? "Home" : "", 0.142f);
             Monitor.power.add(Monitor.latest = energy(kw, 62 + (int) (26 * Math.cos(q * 5) + 6 * Math.sin(q * 40)), 0, i, now - (125 - i) * 5000L));
         }
-        shot(v, out, "16-energy"); themed(v, out, "energy"); cars(v, out, "energy"); v.height = 640; shot(v, out, "tb-energy"); v.height = 720;
+        shot(v, out, "16-energy"); themed(v, out, "energy"); cars(v, out, "energy"); v.height = 637; shot(v, out, "tb-energy"); v.height = 720;
         { boolean hw0 = android.graphics.Canvas.hardware; android.graphics.Canvas.hardware = true; shot(v, out, "16-energy-hw"); android.graphics.Canvas.hardware = hw0; }
         {   // creeping about in a car park, then parked: frames 0, 3, 6 and 12 s apart must show the same past (a car's video, 2026-12-24)
             com.nemesis.kilowatch.core.Power keepPower = new com.nemesis.kilowatch.core.Power();
@@ -260,7 +260,7 @@ public final class Preview {
         {   // V2L and Utility Mode
             Snapshot before = Monitor.latest, pw = Decoder.decode(ac().set("STD_CHA", 0).set("CHG_STS", 0).set("EV_RDY", 1).set("CHRG_V2XDISCHRGLIMSOCVAL_SYNC", 40).set("VCU_UTILMODUSMSTA", 1).set("MICOM_GEAR_P", 1), System.currentTimeMillis());
             Monitor.latest = pw;
-            tapOn(v, "V2L and Utility Mode"); say("the Plan page's V2L button opens its sheet", v.powerOpen); shot(v, out, "2i-power"); v.height = 640; shot(v, out, "tb-power"); v.height = 720;
+            tapOn(v, "V2L and Utility Mode"); say("the Plan page's V2L button opens its sheet", v.powerOpen); shot(v, out, "2i-power"); v.height = 637; shot(v, out, "tb-power"); v.height = 720;
             for (int i = 0; i < 9; i++) tap(v, 1216, 206); shot(v, out, "2j-power-limit-above-level");
             tap(v, 1355, 532); say("Utility Mode: one tap sends nothing", v.powerOpen); shot(v, out, "2k-power-utility-sure");
             tap(v, 1375, 624); say("Done closes it", !v.powerOpen);
@@ -332,8 +332,8 @@ public final class Preview {
         v.editing = false;
         v.page = 1; shot(v, out, "2d-plan-many-places");
         v.page = 2; shot(v, out, "6-history");
-        tap(v, 900, 72); shot(v, out, "17-drives"); tap(v, 1200, 150); shot(v, out, "17b-drive"); v.height = 640; shot(v, out, "tb-drive"); v.height = 720;
-        tap(v, 1790, 68); shot(v, out, "17d-driving"); v.height = 640; shot(v, out, "tb-driving"); v.height = 720;
+        tap(v, 900, 72); shot(v, out, "17-drives"); tap(v, 1200, 150); shot(v, out, "17b-drive"); v.height = 637; shot(v, out, "tb-drive"); v.height = 720;
+        tap(v, 1790, 68); shot(v, out, "17d-driving"); v.height = 637; shot(v, out, "tb-driving"); v.height = 720;
         tap(v, 1640, 68); tap(v, 240, 656); tap(v, 1780, 72); shot(v, out, "17c-drives-older"); tap(v, 760, 72);
         ChargePlan editWas = v.edit;
         // near misses, held steppers, and a sheet keeping taps off what's under it
@@ -505,7 +505,7 @@ public final class Preview {
             fs.write(com.nemesis.kilowatch.core.Habits.LOG, "");
         }
         v.section = 0;
-        v.height = 640; shot(v, out, "0d-settings-with-top-bar"); v.height = 720;
+        v.height = 637; shot(v, out, "0d-settings-with-top-bar"); v.height = 720;
         // full charges on the Plan page: 100% once under way (limits 80/90 to go back to), monthly on
         long fcDay = com.nemesis.kilowatch.core.FullCharge.DAY;
         com.nemesis.kilowatch.core.FullCharge fc = new com.nemesis.kilowatch.core.FullCharge();
@@ -535,7 +535,7 @@ public final class Preview {
         v.page = 0; shot(v, out, "10-away");
         // every page with the car's top bar showing (a shorter, so wider, view)
         Sessions.Session awayWas = Monitor.awaySession; Monitor.awaySession = null;
-        v.height = 640;
+        v.height = 637;
         v.page = 1; shot(v, out, "tb-plan");
         v.page = 2; v.session = null; shot(v, out, "tb-history");
         v.page = 1; v.editing = true; shot(v, out, "tb-places-editing"); v.editing = false;
@@ -574,7 +574,7 @@ public final class Preview {
         v.section = 2; shot(v, out, "18f-pixels-keys"); v.section = 4; v.remotePage = 1; shot(v, out, "18g-pixels-phone"); v.remotePage = 0; v.section = 1;
         { Snapshot was18 = Monitor.latest; v.page = 0; Monitor.latest = Decoder.decode(ac().set("CHG_STS", 0).set("OBC_ACPWRDIS", 0).set("STD_CHA", 0).set("MICOM_GEAR_P", 1), now); shot(v, out, "18h-pixels-parked");
           v.page = 2; v.drive = Monitor.drives.history().get(0); shot(v, out, "18i-pixels-drive"); v.drive = null; v.showDrives = false; shot(v, out, "18j-pixels-charges"); v.page = 1; v.editing = true; v.edit = Plans.place(ctx, 0); shot(v, out, "18k-pixels-places"); v.editing = false; Monitor.latest = was18; }
-        v.page = 0; v.height = 640; shot(v, out, "tb-pixels"); v.height = 720;
+        v.page = 0; v.height = 637; shot(v, out, "tb-pixels"); v.height = 720;
         // the car, tapped: the race
         Monitor.latest.time = System.currentTimeMillis();
         tap(v, 980, 400); say("a tap on the pixel car opens the race", v.race != null);
@@ -586,7 +586,7 @@ public final class Preview {
         for (int i = 0; i < 150; i++) { android.os.SystemClock.now += 16; if (i % 40 == 0) g.steer(i / 40); shot(v, null, null); }
         shot(v, out, "19a-race");
         for (int i = 0; i < 700 && g.phase == com.nemesis.kilowatch.core.Racer.RUN; i++) { android.os.SystemClock.now += 16; Monitor.latest.time = System.currentTimeMillis(); if (i % 30 == 0) g.steer(i / 30 % 4); shot(v, null, null); if (i == 400) shot(v, out, "19b-race"); }
-        v.height = 640; shot(v, out, "tb-race"); v.height = 720;
+        v.height = 637; shot(v, out, "tb-race"); v.height = 720;
         for (int i = 0; i < 9000 && g.phase == com.nemesis.kilowatch.core.Racer.RUN; i++) { android.os.SystemClock.now += 16; Monitor.latest.time = System.currentTimeMillis(); shot(v, null, null); }
         android.os.SystemClock.now += 1000;
         shot(v, out, "19c-race-over");
@@ -609,16 +609,16 @@ public final class Preview {
         {
             v.pixelMode = false; v.page = 3; v.section = 6; v.remotePage = 0; v.popupTitle = null; Monitor.latest = Decoder.decode(ac(), now);
             int had = Monitor.drives.history().size();
-            { android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); String tk = sp.getString("cloudToken", ""); sp.edit().putString("cloudToken", "").apply(); v.section = 5; shot(v, out, "23-backup"); sp.edit().putString("cloudToken", tk).apply(); } v.height = 640; shot(v, out, "tb-backup"); v.height = 720;
+            { android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); String tk = sp.getString("cloudToken", ""); sp.edit().putString("cloudToken", "").apply(); v.section = 5; shot(v, out, "23-backup"); sp.edit().putString("cloudToken", tk).apply(); } v.height = 637; shot(v, out, "tb-backup"); v.height = 720;
             { android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); String tk = sp.getString("cloudToken", ""); boolean ok = sp.getBoolean("odoKm", false);
                 sp.edit().putString("cloudToken", "x").putString("cloudUrl", "http://192.168.1.20:8080").putLong("cloudBackupAt", now - 5 * 3600000L).putBoolean("odoKm", true).apply();
                 Backups.said = "Added 12 charges and 41 drives. Places and settings are back."; shot(v, out, "23b-backup-server");
                 Cloud.backupState = "Your server is an older version: update it for drives and backups."; shot(v, out, "23c-backup-old-server"); Cloud.backupState = "";
-                Backups.foundOn = "USB drive"; Backups.found = Backups.make(ctx); shot(v, out, "23d-restore"); v.height = 640; shot(v, out, "tb-restore"); v.height = 720;
+                Backups.foundOn = "USB drive"; Backups.found = Backups.make(ctx); shot(v, out, "23d-restore"); v.height = 637; shot(v, out, "tb-restore"); v.height = 720;
                 tap(v, 559, 534); say("Cancel leaves everything", Backups.found == null);
                 sp.edit().putString("cloudToken", tk).putBoolean("odoKm", ok).remove("cloudBackupAt").apply(); Backups.said = null; }
             v.section = 6;
-            tapOn(v, "Support Kilowatch"); say("Support opens", v.supportOpen); shot(v, out, "20c-support"); v.height = 640; shot(v, out, "tb-support"); v.height = 720;
+            tapOn(v, "Support Kilowatch"); say("Support opens", v.supportOpen); shot(v, out, "20c-support"); v.height = 637; shot(v, out, "tb-support"); v.height = 720;
             tap(v, 1375, 612); say("and closes", !v.supportOpen);
             tapOn(v, "Delete drives"); say("Delete drives asks first", had > 0 && Monitor.drives.history().size() == had);
             shot(v, out, "20-help-delete-drives");
@@ -734,11 +734,11 @@ public final class Preview {
             Snapshot home = Decoder.decode(ac().set("CHG_STS", 0).set("STD_CHA", 0).set("OBC_ACPWRDIS", 0).set("MICOM_GEAR_P", 1), now);
             Monitor.latest = home; shot(v, out, "21-before-leaving");
             float soc = home.soc; home.soc = 21; shot(v, out, "21b-before-leaving-low"); home.soc = soc;
-            v.height = 640; shot(v, out, "tb-before-leaving"); v.height = 720;
+            v.height = 637; shot(v, out, "tb-before-leaving"); v.height = 720;
             v.page = 2; v.session = null; v.drive = null; v.trip = null; shot(v, null, null);
             tap(v, 1068, 72); say("the Trips tab", v.showTrips); shot(v, out, "22-trips");
             tap(v, 1200, 160); say("a trip opens", v.trip != null); shot(v, out, "22b-trip");
-            v.height = 640; shot(v, out, "tb-trip"); v.height = 720;
+            v.height = 637; shot(v, out, "tb-trip"); v.height = 720;
             tap(v, 1800, 400); say("its last drive opens", v.drive != null); shot(v, out, "22c-trip-drive");
             v.drive = Monitor.drives.history().get(Monitor.drives.history().size() - 2); shot(v, out, "22d-drive-cold"); v.drive = Monitor.drives.history().get(0); shot(v, out, "22e-drive-good");
             tap(v, 1790, 68); shot(v, out, "22g-driving-first"); v.drive = Monitor.drives.history().get(Monitor.drives.history().size() - 1); shot(v, out, "22h-driving-hard"); themed(v, out, "driving");
