@@ -302,12 +302,15 @@ public final class Drives {
         return pc + "% " + (by > 0 ? "more" : "less") + " than usual, mostly " + WHAT[a] + (two ? " and " + WHAT[b] : "") + ".";
     }
 
-    /** km of range that climate takes from the energy left, at this drive's rate; 0 while there's too little to tell */
-    public static float climateKm(float[] wh, float km, float kwhLeft) {
-        if (wh == null || !(km >= 5) || !(kwhLeft > 0)) return 0;
-        float t = Power.total(wh);
-        if (t < 500 || wh[1] <= 0 || t - wh[1] < 0.2f * t) return 0;
-        return kwhLeft * 1000 * (km / (t - wh[1]) - km / t);
+    /**
+     * What climate has used on this drive, as the distance that energy usually drives. Not what it would take from all
+     * the range left: that ran the first minutes on to an empty battery (419 km after 5 km in town, a photo, 2026-12-27).
+     * usual: {km, kWh}, or null: then this drive's own rate, no lower than a car this size needs. 0: nothing to say yet.
+     */
+    public static float climateKm(float[] wh, float km, float[] usual) {
+        if (wh == null || !(wh[1] > 0)) return 0;
+        float per = usual != null && usual[0] > 0 ? usual[1] * 1000 / usual[0] : km > 0 ? Power.total(wh) / km : 0;
+        return wh[1] / Math.max(130, per);
     }
 
     /** what the energy in the battery cost per kWh: the last charges up to a full battery; NaN with none */

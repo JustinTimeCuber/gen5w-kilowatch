@@ -1152,9 +1152,9 @@ public class CoreTest {
         x.wh = new float[] { 1200, 200, 100, 0, 0 }; check(Drives.why(x, u).equals("17% less than usual, mostly driving itself."), "drives: " + Drives.why(x, u));
         x.wh = new float[] { 1500, 230, 100, 0, 0 }; check(Drives.why(x, u).equals("About your usual."), "drives: about the usual");
         check(Drives.usual(l.subList(0, 2), null, 480) == null, "drives: 20 km is too little to call usual");
-        // 20 km: 4 kWh, 0.8 of it climate; 40 kWh left goes 200 km, or 250 without
-        check(Math.abs(Drives.climateKm(new float[] { 3000, 800, 200, 0 }, 20, 40) - 50) < 0.1, "drives: climate costs 50 km of the range left");
-        check(Drives.climateKm(new float[] { 300, 100, 20, 0 }, 3, 40) == 0 && Drives.climateKm(null, 20, 40) == 0, "drives: too early to tell");
+        float[] town = { 310, 460, 90, 0, 0 };   // 5.3 km in town, 16.2 kWh/100 km: said 419 km of range
+        check(Math.abs(Drives.climateKm(town, 5.3f, null) - 2.8f) < 0.05 && Math.abs(Drives.climateKm(town, 5.3f, new float[] { 400, 80 }) - 2.3f) < 0.01, "drives: climate used about 3 km of range");
+        check(Drives.climateKm(new float[] { -900, 200, 50, 0, 0 }, 6, null) < 1.6f && Drives.climateKm(town, Float.NaN, null) < 3.6f && Drives.climateKm(null, 20, null) == 0, "drives: downhill it isn't more than it is");
     }
 
     /** the car's battery total, in whole kWh, against the four: what an owner's log showed (21.0 kWh out, 19.0 counted) */

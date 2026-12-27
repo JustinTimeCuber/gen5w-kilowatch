@@ -16,6 +16,7 @@ final class WhatsNew {
         "Efficiency now counts all the energy that left the battery.",
         "So it reads about 10% lower, and drives cost a little more.",
         "Older drives are corrected too, by estimate.",
+        "Fixed: climate could claim hundreds of miles of lost range.",
         "Fixed: cars without an outside temperature showed -40\u00b0.",
     };
 

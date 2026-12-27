@@ -1943,7 +1943,7 @@ final class DashView extends View {
         float got = wh == null || Monitor.drives == null ? Float.NaN : Monitor.drives.regen();
         if (!Float.isNaN(got)) { line4("Recovered", "+" + Format.num(got / 1000f, 2) + " kWh", L, R, y); y += step; }
         String cost = climateCost(s);
-        if (!cost.isEmpty()) { line4("Climate costs", cost.substring(cost.indexOf('~'), cost.indexOf(" of range")), L, R, y); y += step; }
+        if (!cost.isEmpty()) { line4("Climate used", cost, L, R, y); y += step; }
         float left = com.nemesis.kilowatch.core.Energy.kwh(s.soc, capKwh());
         if (!Float.isNaN(left)) line4("In the battery", "\u2248 " + Format.num(left, 1) + " kWh", L, R, y, false);
 
@@ -1972,12 +1972,11 @@ final class DashView extends View {
         if (more) hair(l, rr, y + 19);
     }
 
-    /** what climate takes from the range left, at this drive's rate (core/Drives) */
-    private static String climateCost(Snapshot s) {
-        if (!s.carOn || Monitor.drives == null || Float.isNaN(s.soc)) return "";
-        float km = com.nemesis.kilowatch.core.Drives.climateKm(s.driveWh, Monitor.drives.km(), s.soc / 100f * capKwh());
-        int n = Math.round(s.miles ? km / 1.609344f : km);
-        return n < 1 ? "" : " \u00b7 costs ~" + n + " " + Format.unit(s) + " of range";
+    /** what climate has used on this drive, as range (core/Drives) */
+    private String climateCost(Snapshot s) {
+        if (!s.carOn || Monitor.drives == null) return "";
+        float km = Drives.climateKm(s.driveWh, Monitor.drives.km(), usualKm()), v = s.miles ? km / 1.609344f : km;
+        return v < 0.1f ? "" : "\u2248 " + Format.num(v, v < 9.95f ? 1 : 0) + " " + Format.unit(s) + " of range";
     }
 
     /** the end of a line: a ring in its colour round a light middle */
