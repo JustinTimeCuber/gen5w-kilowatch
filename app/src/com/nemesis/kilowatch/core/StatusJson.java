@@ -109,8 +109,8 @@ public final class StatusJson {
         StringBuilder b = new StringBuilder("{");
         num(b, "start", d.start); num(b, "end", d.end);
         num(b, "km", d.km());
-        String[] n = { "drive_kwh", "climate_kwh", "electronics_kwh", "battery_kwh" };
-        for (int i = 0; i < 4; i++) money(b, n[i], d.wh[i] / 1000);
+        String[] n = { "drive_kwh", "climate_kwh", "electronics_kwh", "battery_kwh", "losses_kwh" };
+        for (int i = 0; i < 5; i++) money(b, n[i], d.wh[i] / 1000);
         money(b, "kwh", d.kwh());
         money(b, "recovered_kwh", d.regen / 1000);
         num(b, "soc0", d.soc0); num(b, "soc1", d.soc1); num(b, "outside_c", d.outC);

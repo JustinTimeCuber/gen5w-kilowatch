@@ -75,7 +75,7 @@ public final class Sessions {
                 if (p.length > 11 && !p[11].isEmpty()) s.rate = Float.parseFloat(p[11]);
                 if (p.length > 13 && !p[13].isEmpty()) { s.touKwh = Float.parseFloat(p[12]); s.touRate = Float.parseFloat(p[13]); }
                 if (p.length > 14 && !p[14].isEmpty()) s.odoKm = Float.parseFloat(p[14]);
-                if (p.length > 15 && !p[15].isEmpty()) s.outC = Float.parseFloat(p[15]);
+                if (p.length > 15 && !p[15].isEmpty()) { s.outC = Float.parseFloat(p[15]); if (s.outC <= -40) s.outC = Float.NaN; }   // -40: no reading
                 if (s.touRate == 0f) s.freeKwh = s.touKwh;   // before 0.1.2: one window only
                 try {   // extras: a damaged one must not cost the session
                     if (p.length > 16 && !p[16].isEmpty()) s.wallKwh = Float.parseFloat(p[16]);

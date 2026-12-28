@@ -88,8 +88,7 @@ final class CarWriter {
                 : "Sent charging current " + ChargePlan.CURRENT[to.current] + "; the car shows " + (got.current < 0 ? "nothing yet" : ChargePlan.CURRENT[got.current]));
         }
         if ((ch.commands & Changes.OFFPEAK) != 0) {
-            out.add(Arrays.equals(got.weekday, to.weekday) && Arrays.equals(got.weekend, to.weekend) ? "Off-peak hours set"
-                : "Sent off-peak hours; the car shows weekdays " + Changes.window(got.weekday) + ", weekends " + Changes.window(got.weekend));
+            out.add(Changes.offPeakSaid(to, got));
         }
         if ((ch.commands & Changes.CONDITIONING) != 0) {
             out.add(got.conditioning == to.conditioning ? "Battery conditioning " + (to.conditioning == 1 ? "on" : "off")

@@ -23,7 +23,8 @@ public final class Drives {
         public float odo0, odo1, soc0 = Float.NaN, soc1 = Float.NaN, outC = Float.NaN;
         public float rate = Float.NaN;   // what the energy in the battery cost, per kWh, when it was logged
         public String from = "", to = "";
-        public float[] wh = new float[4];   // Power's order; the motors' is what is left after braking gave some back
+        public float[] wh = new float[5];   // Power's order, the losses last; the motors' is what is left after braking gave some back
+        public boolean guess = true;        // the losses are worked out from other drives, not from the car's battery total
         public float regen = Float.NaN;     // Wh braking gave back; NaN: the car didn't say
         private float regen0;               // the car's own count when the drive began, if it didn't start again
         public Style style = new Style();
@@ -36,7 +37,7 @@ public final class Drives {
             return start + "," + end + "," + f(odo0) + "," + f(odo1) + "," + f(soc0) + "," + f(soc1) + "," + Math.round(wh[0]) + "," + Math.round(wh[1]) + ","
                 + Math.round(wh[2]) + "," + Math.round(wh[3]) + "," + f(outC) + "," + (Float.isNaN(rate) ? "" : String.format(Locale.US, "%.4f", rate)) + ","
                 + from.replace(',', ' ').replace('\n', ' ') + "," + to.replace(',', ' ').replace('\n', ' ')
-                + "," + f(regen) + "," + f(regen0) + "," + style.csv();
+                + "," + f(regen) + "," + f(regen0) + "," + style.csv() + "," + (guess ? "" : String.valueOf(Math.round(wh[4])));
         }
 
         private static String f(float v) { return Float.isNaN(v) ? "" : String.format(Locale.US, "%.1f", v); }
@@ -54,6 +55,8 @@ public final class Drives {
                 if (p.length >= 17) {   // from 0.2.0 on
                     d.regen = n(p[14]); d.regen0 = p[15].isEmpty() ? 0 : n(p[15]); d.style = Style.parse(p[16]);
                 }
+                if (p.length >= 18 && !p[17].isEmpty()) { d.wh[4] = n(p[17]); d.guess = false; }   // from 0.2.1 on
+                if (d.outC <= -40) d.outC = Float.NaN;   // no reading, kept as one until 0.2.1
                 return d.km() >= 0 && !Float.isNaN(Power.total(d.wh)) ? d : null;
             } catch (RuntimeException e) { return null; }
         }
@@ -82,6 +85,7 @@ public final class Drives {
         if (!log.isEmpty()) lastOdo = log.get(log.size() - 1).odo1;
         String t = store.read(OPEN);
         if (t != null) open = Drive.parse(t);
+        if (open != null) guess(open);
         if (open != null) live = open.style;   // the first reading decides: goes on, or is logged as it was
     }
 
@@ -94,6 +98,54 @@ public final class Drives {
         if (t != null) for (String x : t.split("\n")) { Drive d = Drive.parse(x); if (d != null) l.add(d); }
         log.clear();
         log.addAll(l);
+        learn();
+        for (Drive d : l) guess(d);
+    }
+
+    // ---------------------------------------------------------------- losses
+
+    /** what's lost between the battery and the four, as a part of the four: 21.0 kWh out, 19.0 counted (an owner's log, 2026-12-27) */
+    static final float LOST = 0.105f;
+    private float lost = LOST;
+
+    /** the same from the owner's own drives, once there are enough with the car's battery total: short ones say little, it counts whole kWh */
+    private void learn() {
+        float four = 0, l = 0;
+        for (int i = log.size() - 1; i >= 0 && four < 200000; i--) {
+            Drive d = log.get(i);
+            float q = four(d.wh);
+            if (d.guess || q < 5000) continue;
+            four += q; l += d.wh[4];
+        }
+        lost = four < 15000 ? LOST : Math.max(0, Math.min(0.3f, l / four));
+    }
+
+    private void guess(Drive d) { if (d.guess) d.wh[4] = Math.max(0, lost * four(d.wh)); }
+
+    private static float four(float[] wh) { return wh[0] + wh[1] + wh[2] + wh[3]; }
+
+    /** the car's battery total goes with the four: not one from another drive, stuck, or not filled in */
+    private static boolean fits(float battery, float four) {
+        return battery <= 1.35f * Math.max(0, four) + 1000 && battery + 1000 >= 0.95f * four;
+    }
+
+    /**
+     * The losses of this drive so far. The car's own battery total has everything in it, but in whole kWh, cut off.
+     * So they grow with the four, and are held to what that total allows: exact each time it goes up one, and right
+     * again by itself after a restart. was: the same drive's last figures. True when the car's total said something.
+     */
+    private boolean wrong;
+
+    private boolean losses(Snapshot s, float[] was) {
+        float q = four(s.driveWh);
+        float l = Math.max(0, was == null ? lost * q : was[4] + lost * (q - four(was)));
+        if (was == null) wrong = false;
+        if (s.carOn && !Float.isNaN(s.batteryWh) && !fits(s.batteryWh, q)) wrong = true;   // once wrong, not used again this drive
+        boolean said = s.carOn && !wrong && !Float.isNaN(s.batteryWh);   // off, it's back at 0 before the others
+        if (said) l = Math.max(s.batteryWh > 0 ? s.batteryWh - q : 0, Math.max(0, Math.min(s.batteryWh + 999 - q, l)));   // 0 can be less than nothing, downhill
+        else if (wrong && (open == null || open.guess)) l = Math.max(0, lost * q);   // it never said anything: not held to it either
+        s.driveWh[4] = l;
+        return said && s.batteryWh > 0;
     }
 
     /** deletes every logged drive, and the one under way isn't logged either */
@@ -105,6 +157,10 @@ public final class Drives {
 
     /** km of this drive, or of the one just ended; NaN when its start wasn't seen */
     public float km() { return open != null ? open.km() : km; }
+
+    private volatile boolean joined;
+    /** Kilowatch came in during this drive, so its distance isn't known (the Energy page says so) */
+    public boolean joined() { return joined; }
 
     /** Wh braking gave back on this drive, or the one just ended; NaN when not known */
     public float regen() { return open != null ? open.regen : regen; }
@@ -164,8 +220,10 @@ public final class Drives {
             return;
         }
         float t = mark(s.driveWh);
-        whole(s.driveWh, topped(s, t, open != null && t >= mark(open.wh) - 1 ? open.wh : open == null && closedT >= 0 && t >= closedT ? closedWh : null));
+        float[] was = open != null && t >= mark(open.wh) - 1 ? open.wh : open == null && closedT >= 0 && t >= closedT ? closedWh : null;
+        whole(s.driveWh, topped(s, t, was));
         s.driveWh[0] += over;
+        boolean said = losses(s, was);
         if (open != null && (t < mark(open.wh) - 1 || s.odoKm < open.odo1 - 0.2f || s.time < open.start)) close(rate);
         if (t < closedT) { closedT = -1; km = regen = Float.NaN; }   // the car started its totals again
         if (!s.carOn) {
@@ -182,7 +240,8 @@ public final class Drives {
             float since = s.odoKm - lastOdo;
             boolean fits = since >= 0 && since <= 3 && all <= 1500 && since <= 0.013f * all + 0.2f;
             km = Float.NaN;
-            if (!fits && all > 150) return;   // joined in the middle: not known, not logged
+            joined = !fits && all > 150;
+            if (joined) return;   // joined in the middle: not known, not logged
             open = new Drive();
             drop = !keep;
             open.start = s.time; open.odo0 = fits ? lastOdo : s.odoKm; open.soc0 = s.soc; open.from = place;
@@ -192,6 +251,7 @@ public final class Drives {
             saved = 0;
         }
         open.end = s.time; open.odo1 = s.odoKm; open.wh = s.driveWh.clone(); open.to = place;
+        if (said) open.guess = false;
         // none at all over a kilometre or more: the car doesn't fill it
         if (!Float.isNaN(s.regenWh)) open.regen = s.regenWh <= open.regen0 && !(open.regen > 0) ? Float.NaN : Math.max(0, s.regenWh - open.regen0);
         if (Float.isNaN(open.soc0)) open.soc0 = s.soc;
@@ -206,21 +266,21 @@ public final class Drives {
         regen = d.regen;
         closedWh = d.wh; closedT = mark(d.wh); lastOdo = d.odo1; km = d.km();
         d.rate = rate;
-        if (!drop && d.km() >= MIN_KM && d.end > d.start) { log.add(d); store.append(LOG, d.csv()); }
+        if (!drop && d.km() >= MIN_KM && d.end > d.start) { log.add(d); store.append(LOG, d.csv()); learn(); }
         store.delete(OPEN);   // after the log has it
         drop = false;
     }
 
-    /** the last drives until minKm (leaving one out): {km, the four in Wh}; null under 30 km, too few to call usual */
+    /** the last drives until minKm (leaving one out): {km, the five in Wh}; null under 30 km, too few to call usual */
     public static float[] usual(List<Drive> l, Drive not, float minKm) {
-        float[] o = new float[5];
+        float[] o = new float[6];
         for (int i = l.size() - 1; i >= 0 && o[0] < minKm; i--) {
             Drive d = l.get(i);
             if (d == not) continue;
             o[0] += d.km();
-            for (int k = 0; k < 4; k++) o[k + 1] += d.wh[k];
+            for (int k = 0; k < 5; k++) o[k + 1] += d.wh[k];
         }
-        return o[0] < 30 || o[1] + o[2] + o[3] + o[4] <= 0 ? null : o;
+        return o[0] < 30 || o[1] + o[2] + o[3] + o[4] + o[5] <= 0 ? null : o;
     }
 
     private static final String[] WHAT = { "driving itself", "climate", "electronics", "battery care" };
@@ -230,9 +290,9 @@ public final class Drives {
         if (usual == null || d.km() < 1.6f) return "";
         float all = 0, was = 0;
         float[] more = new float[4];
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {   // the losses go with the driving
             float a = d.wh[i] / d.km(), b = usual[i + 1] / usual[0];
-            all += a; was += b; more[i] = a - b;
+            all += a; was += b; more[i % 4] += a - b;
         }
         float by = all - was;
         int pc = Math.round(Math.abs(by) / was * 100);
@@ -247,12 +307,15 @@ public final class Drives {
         return pc + "% " + (by > 0 ? "more" : "less") + " than usual, mostly " + WHAT[a] + (two ? " and " + WHAT[b] : "") + ".";
     }
 
-    /** km of range that climate takes from the energy left, at this drive's rate; 0 while there's too little to tell */
-    public static float climateKm(float[] wh, float km, float kwhLeft) {
-        if (wh == null || !(km >= 5) || !(kwhLeft > 0)) return 0;
-        float t = Power.total(wh);
-        if (t < 500 || wh[1] <= 0 || t - wh[1] < 0.2f * t) return 0;
-        return kwhLeft * 1000 * (km / (t - wh[1]) - km / t);
+    /**
+     * What climate has used on this drive, as the distance that energy usually drives. Not what it would take from all
+     * the range left: that ran the first minutes on to an empty battery (419 km after 5 km in town, a photo, 2026-12-27).
+     * usual: {km, kWh}, or null: then this drive's own rate, no lower than a car this size needs. 0: nothing to say yet.
+     */
+    public static float climateKm(float[] wh, float km, float[] usual) {
+        if (wh == null || !(wh[1] > 0)) return 0;
+        float per = usual != null && usual[0] > 0 ? usual[1] * 1000 / usual[0] : km > 0 ? Power.total(wh) / km : 0;
+        return wh[1] / Math.max(130, per);
     }
 
     /** what the energy in the battery cost per kWh: the last charges up to a full battery; NaN with none */

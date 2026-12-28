@@ -17,6 +17,12 @@ public final class Decoder {
 
     public static final float DEFAULT_CAPACITY_KWH = 77.4f; // 2023 Ioniq 5 long range, usable
 
+    /** which of the car's two sources for the charge port door counts: 0 the first, 1 the second, only when just that one says open or closed (1 or 2) */
+    public static int door(Integer first, Integer second) {
+        boolean a = first != null && (first == 1 || first == 2), b = second != null && (second == 1 || second == 2);
+        return !a && (b || first == null) ? 1 : 0;
+    }
+
     public static Snapshot decode(CarSource car, long now) {
         Snapshot s = new Snapshot();
         s.time = now;
@@ -79,9 +85,11 @@ public final class Decoder {
 
         s.miles = get(s, "TRIP_UNIT") == 2;                   // 2 on a US car showing miles; TO CHECK which is km
         s.rangeKm = range(get(s, "ELECTRIC_DTE"), s.miles);
+        if (s.rangeKm == 0 && s.soc > 5) s.rangeKm = Float.NaN;   // 0 for a moment as the car goes on or off (two owners' logs): not read
         s.odoKm = odometer(get(s, "ODOMETER"));
         Integer out = s.raw.get("DATC_OUTSIDE_TEMP");
-        s.outsideC = out != null && sane(out, -450, 550) ? out / 10f : Float.NaN;
+        s.outsideC = out != null && sane(out, -399, 550)   // -40 is no reading (an owner's car gave nothing else)
+             ? out / 10f : Float.NaN;
         // °C or °F: the climate service's setting (1 C, 2 F), else the region, else the distance unit
         int tu = get(s, "DATC_TEMP_UNIT"), us = get(s, "HU_REGION_US");
         if (tu == 1 || tu == 2) { s.fahrenheit = tu == 2; s.tempUnitFrom = "car"; }
@@ -118,9 +126,13 @@ public final class Decoder {
         int c1 = get(s, "DATC_CLMTPWRSUM_W"), e1 = get(s, "LDC_LOADPWRSUMVAL"), h1 = get(s, "XEV_BATHEATPWRSUM_WH"), h2 = get(s, "DATC_BATTERYPOWSUM_WH");
         int w1 = get(s, "MCU_MG1MOTPOWER_WH"), w2 = get(s, "MCU_MG2MOTPOWER_WH");
         if (gen2 && sane(c1, 0, 65534) && sane(e1, 0, 65534) && (sane(w1, 0, 65534) || sane(w2, 0, 65534)))
-            s.driveWh = new float[] { motorWh(w1) + motorWh(w2), c1, e1 * 10f, (sane(h1, 0, 254) ? h1 * 100f : 0) + (sane(h2, 0, 65534) ? h2 : 0) };
+            s.driveWh = new float[] { motorWh(w1) + motorWh(w2), c1, e1 * 10f, (sane(h1, 0, 254) ? h1 * 100f : 0) + (sane(h2, 0, 65534) ? h2 : 0), 0 };
+        // all that left the battery, losses included, net of regen: tenths of a kWh, in whole kWh, cut off (an owner's log, 2026-12-27)
+        int bat = get(s, "XEV_BATPWRSUM_KWH");
+        s.batteryWh = sane(bat, 0, 2000) ? bat * 100f : Float.NaN;
         // each motor's own count of what braking gave back (HKMC_TAppService reads the same two, 65535 as none). The car's EV
-        // app takes the totals above as they come on these cars, with a sign, so they are net of this. TO CHECK on a car
+        // app takes the totals above as they come on these cars, with a sign, so they are net of this: an owner's 48 minutes,
+        // 2026-12-27, 7.5 kWh by the totals, 8.0 by the live power with its minus, 9.3 without
         if (s.driveWh != null) { s.motorWh = new int[] { w1, w2 }; s.motorW = new float[] { motor(m1) * 1000f, motor(m2) * 1000f }; }
         int g1 = get(s, "MCU_MG1GENPOWER_WH"), g2 = get(s, "MCU_MG2GENPOWER_WH");
         if (gen2 && (sane(g1, 0, 65534) || sane(g2, 0, 65534))) s.regenWh = (sane(g1, 0, 65534) ? g1 : 0) + (sane(g2, 0, 65534) ? g2 : 0);
@@ -139,8 +151,7 @@ public final class Decoder {
         if (s.raw.containsKey("XEV_MIN_BATT_TEMP") && bt >= -40 && bt <= 60) s.battTempC = bt;
         s.coolW = watts(get(s, "DATC_BATTERYCOMPPWRCON_W"), 20, 1000);
         s.condFail = s.raw.containsKey("BMS_BATTCONDFAILPOPUP") ? get(s, "BMS_BATTCONDFAILPOPUP") : -1;
-        int stop = get(s, "VCMS_CHGSTOP_STA");                // 255 = no value
-        s.stopCode = sane(stop, 1, 254) ? stop : 0;
+        // VCMS_CHGSTOP_STA isn't why a charge stopped: at 1 the car offers its Stop button (notes/vehicle-commands.md). In the log only.
         // VCMS_CHGALARM_STA went 0 -> 2 -> 8 on a normal AC start: a status, not a fault. Shown raw only.
         s.alarmCode = get(s, "ALRAM_QUCKCHAR_FAIL") > 0 ? get(s, "ALRAM_QUCKCHAR_FAIL") : 0;
 
@@ -154,7 +165,7 @@ public final class Decoder {
             if (s.charging) return s.fast ? Snapshot.State.DC : Snapshot.State.AC;
             float target = s.fast ? s.targetDc : s.targetAc;
             if (finished || (!Float.isNaN(s.soc) && target > 0 && s.soc >= target - 0.5f)) return Snapshot.State.DONE;
-            if (s.stopCode > 0 || s.alarmCode > 0) return Snapshot.State.STOPPED;
+            if (s.alarmCode > 0) return Snapshot.State.STOPPED;
             return Snapshot.State.WAITING;
         }
         // "using power while parked": not while the car is ready to drive (the log's driving part). TO CHECK

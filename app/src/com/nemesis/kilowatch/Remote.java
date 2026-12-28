@@ -224,7 +224,8 @@ final class Remote implements Runnable {
         com.nemesis.kilowatch.core.Tonight t = SmartCharge.tonight(app);
         x.smart = t == null ? "on" : "planned";
         if (t == null) return;
-        x.smartStart = t.start; x.smartReady = t.departure; x.smartLimit = t.target;
+        x.smartStart = t.start; x.smartReady = SmartCharge.active != null ? SmartCharge.active.ready : t.end;   // when it's charged, not when the owner leaves
+         x.smartLimit = t.target;
     }
 
     private static String drivesKey;

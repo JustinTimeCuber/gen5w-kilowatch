@@ -35,8 +35,10 @@ public final class Snapshot {
     /** power now, as on the car's Electricity use screen: the motors (minus: regen) and the electronics */
     public float driveW = Float.NaN, electronicsW = Float.NaN;
 
-    /** this drive's energy in Wh, in Power's order; null when the car doesn't give it */
+    /** this drive's energy in Wh, in Power's order, the losses last (Drives fills them in); null when the car doesn't give it */
     public float[] driveWh;
+    /** Wh out of the battery this drive by the car's own total, which counts whole kWh; NaN when it doesn't say */
+    public float batteryWh = Float.NaN;
     /** each motor's own total as read, and its power now in W: for a total that has stopped at its top (Drives) */
     public int[] motorWh;
     public float[] motorW;
@@ -60,7 +62,7 @@ public final class Snapshot {
     public int battTempC = Integer.MIN_VALUE;   // lowest battery cell temperature, whole C; MIN_VALUE unknown
     public float coolW = Float.NaN;        // battery cooling (climate compressor) power
     public int condFail = -1;              // BMS_BATTCONDFAILPOPUP as read (meanings not known yet)
-    public int stopCode, alarmCode;
+    public int alarmCode;
 
     /** every raw signal as read, for the Signals page and the log */
     public final Map<String, Integer> raw = new LinkedHashMap<String, Integer>();

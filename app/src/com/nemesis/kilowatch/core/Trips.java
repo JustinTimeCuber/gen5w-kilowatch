@@ -108,19 +108,19 @@ public final class Trips {
 
     /** the last ones added up, one left out */
     private static float[] sum(List<Drives.Drive> runs, Drives.Drive not) {
-        float[] o = new float[5];
+        float[] o = new float[6];
         for (int i = runs.size() - 1, n = 0; i >= 0 && n < LAST; i--) {
             Drives.Drive d = runs.get(i);
             if (d == not) continue;
             n++;
             o[0] += d.km();
-            for (int k = 0; k < 4; k++) o[k + 1] += d.wh[k];
+            for (int k = 0; k < 5; k++) o[k + 1] += d.wh[k];
         }
         return o;
     }
 
     /** Wh per km of a sum */
-    private static float per(float[] u) { return u == null || u[0] <= 0 ? Float.NaN : (u[1] + u[2] + u[3] + u[4]) / u[0]; }
+    private static float per(float[] u) { return u == null || u[0] <= 0 ? Float.NaN : (u[1] + u[2] + u[3] + u[4] + u[5]) / u[0]; }
 
     /** the regular trip a drive is one of, else null (a detour isn't) */
     public static Route of(List<Route> routes, Drives.Drive d) {
@@ -162,7 +162,7 @@ public final class Trips {
         public String to;
         public int need;     // %, what the busier ones took, rounded up
         public int seen;
-        public int back(float soc) { return Math.round(soc - need); }
+        public int back(float soc) { return Level.whole(soc - need); }
     }
 
     static List<Outing> outings(List<Drives.Drive> log, String here) {
