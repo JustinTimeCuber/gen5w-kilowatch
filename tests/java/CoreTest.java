@@ -923,6 +923,25 @@ public class CoreTest {
         check(time, "ready by: the limit is reached by then"); check(moves, "ready by: later is more, earlier is less, up to 100 %");
     }
 
+    static void glide() {
+        Glide g = new Glide(2);
+        g.set(new float[] { 5, -3 }, 0, false);
+        check(g.get(0) == 5 && g.get(1) == -3 && !g.step(100), "glide: the first figures are there at once");
+        g.set(new float[] { 45, -3 }, 1000, false);
+        float was = 5; boolean on = true, past = false;
+        for (long t = 1000; t <= 1700; t += 10) { boolean m = g.step(t); on &= m; on &= g.get(0) >= was; past |= g.get(0) > 45; was = g.get(0); }
+        check(on && !past && was == 45 && !g.step(1710) && g.get(1) == -3, "glide: grows all the way, never past it, there in 0.7 s: " + was);
+        g.set(new float[] { -45, 0 }, 2000, false); g.step(2350);
+        check(Math.abs(g.get(0)) < 0.01 && g.minus(1), "glide: half way through nothing at half time: " + g.get(0));
+        g.set(new float[] { -45, 0 }, 2400, false); g.step(2700);
+        check(g.get(0) == -45 && g.minus(0) && !g.minus(1), "glide: the same target again doesn't start it over");
+        g.set(new float[] { 10, 0 }, 3000, false); g.step(3200); float mid = g.get(0);
+        g.set(new float[] { 60, 0 }, 3200, false); g.step(3200);
+        check(g.get(0) == mid, "glide: a new target goes on from where it was");
+        g.step(99999); check(g.get(0) == 60, "glide: a frame long after is at the end");
+        g.set(new float[] { 1, 1 }, 100000, true); check(g.get(0) == 1 && !g.step(100000), "glide: at once when asked");
+    }
+
     static void style() {
         java.util.Random q = new java.util.Random(5);
         double[] a = { 0 }, b = { 0 }, c = { 0 }, e = { 0 };
@@ -1967,6 +1986,7 @@ public class CoreTest {
         energyNow();
         drives(); batteryTotal();
         style();
+        glide();
         java.util.List<String> set = java.util.Arrays.asList(Signals.SETTERS);
         check(set.contains("setVCMSCurrent") && !set.contains("setOBCCurrent"), "current: the command the car's EV app uses on these cars");
         added();

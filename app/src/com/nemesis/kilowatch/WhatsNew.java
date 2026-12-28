@@ -11,13 +11,9 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.2";
+    static final String ID = "0.2.3";
     static final String[] LINES = {
-        "Fixed: the steering wheel's star key was forgotten after a restart.",
-        "Fixed: holding a star key reset it.",
-        "New: a long press of a star key can do something of its own.",
-        "New: a star key can open the Energy page.",
-        "If your keys were reset, set them once more: Settings, Keys and pop-ups.",
+        "The Energy page glides from one reading to the next instead of jumping.",
     };
 
     /** true once after an update that brought new LINES */

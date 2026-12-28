@@ -1834,7 +1834,13 @@ final class DashView extends View {
     private final PathMeasure[] along = new PathMeasure[4];
     private final Shader[] ribbonShade = new Shader[4];
     private final boolean[] ribbonBack = new boolean[4];
-    // the last ten minutes, made once per reading: the chart's line and fill
+    // what a new reading glides to instead of jumping: each ribbon's thickness (minus on regen), how far each is there at all, the battery's green
+    final com.nemesis.kilowatch.core.Glide flow = new com.nemesis.kilowatch.core.Glide(9);
+    // and the chart's top and bottom in kW, and its newest point
+    final com.nemesis.kilowatch.core.Glide axis = new com.nemesis.kilowatch.core.Glide(3);
+    // the last ten minutes, made once per reading, and per frame while it glides: the chart's line and fill
+    private float[] chartX, chartKw;
+    private int chartPeak;
     private Path curve = new Path(), under = new Path();
     private Shader curveShade, underShade;
     private float curveAvg, curveX, curveY, peakX, peakY, peakKw;
@@ -1843,31 +1849,32 @@ final class DashView extends View {
     private float flowE = -1, chartE = -1;
     final float[] dotAt = new float[4], dotSpeed = new float[4];   // the lights on each ribbon: where, and how fast
     private long flowAt;
-    private int[] chartScale = { 2, 0 };
     private boolean chartAny;
 
     /** one ribbon with its lights, or a thin line when nothing runs */
-    private void stream(int i, boolean on, float[] w, float dt) {
-        if (on) {
-            p.setColor(0xFF000000); p.setShader(ribbonShade[i]); c.drawPath(ribbon[i], p); p.setShader(null);
+    private void stream(int i, float[] w, float dt) {
+        float there = flow.get(4 + i);
+        if (there > 0) {
+            p.setColor(0xFF000000); p.setAlpha(Math.round(255 * there)); p.setShader(ribbonShade[i]); c.drawPath(ribbon[i], p); p.setShader(null); p.setAlpha(255);
             flowing = true;
             // lights along it: more power, faster; towards the battery on regen
             // they move on from where they are: taken from the clock at the speed of the moment, every
             // new reading made them jump. The speed itself eases, through standstill when it turns round
-            float len = along[i].getLength(), kw = Math.abs(w[i]) / 1000f;
-            float speed = Math.min(1.5f, 0.1f + 0.32f * (float) Math.sqrt(kw)) * (ribbonBack[i] ? -1 : 1);   // times along it a second
+            float len = along[i].getLength(), kw = w == null ? 0 : Math.abs(w[i]) / 1000f;
+            float speed = Math.min(1.5f, 0.1f + 0.32f * (float) Math.sqrt(kw)) * (w != null && w[i] < 0 ? -1 : 1);   // times along it a second
             dotSpeed[i] += (speed - dotSpeed[i]) * Math.min(1, dt * 4);
             dotAt[i] = ((dotAt[i] + dotSpeed[i] * dt) % 1 + 1) % 1;
             int color = ribbonBack[i] ? GREEN : USE[i];
             for (int k = 0; k < 5; k++) {
                 float f = (dotAt[i] + k / 5f) % 1f;
                 along[i].getPosTan(f * len, dot, null);
-                int a = (int) (255 * Math.min(1, Math.min(f, 1 - f) * 7));
+                int a = (int) (255 * there * Math.min(1, Math.min(f, 1 - f) * 7));
                 p.setColor(tint(color, a / 3)); c.drawCircle(dot[0], dot[1], 7, p);
                 p.setColor(tint(0xFFFFFFFF, a * 9 / 10)); c.drawCircle(dot[0], dot[1], 2.6f, p);
             }
-        } else {
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(LINE); c.drawPath(middle[i], p); p.setStyle(Paint.Style.FILL);
+        }
+        if (there < 1) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(tint(LINE, Math.round(255 * (1 - there)))); c.drawPath(middle[i], p); p.setStyle(Paint.Style.FILL);
         }
     }
 
@@ -1879,8 +1886,12 @@ final class DashView extends View {
         float[] w = com.nemesis.kilowatch.core.Power.now(s), wh = s.driveWh;
         float key = E + 10000, l = 44, R = 1876 + E, L = 1420 + E, x1 = (roomy ? 748 : 690) + E / 2, top = low(520), bottom = low(616);
         flowing = false;
-        if (chartOf != s || chartE != key) { history(s, l, R - 8, top, bottom); chartOf = s; chartE = key; }
-        boolean back = w != null && s.usingW() < 0;
+        long now = SystemClock.uptimeMillis();
+        boolean back = w != null && s.usingW() < 0, fresh = !animations || now - flowAt > 3000;   // the page just opened: as it is, at once
+        boolean read = chartOf != s;
+        if (read) { history(s, now, fresh); chartOf = s; }
+        if (axis.step(now)) { read = true; flowing = true; }   // still gliding: the next frame soon, whatever else stands still
+        if (read || chartE != key) { chartPaths(l, R - 8, top, bottom); chartE = key; }
 
         // left: what it uses now, over the car
         text(w == null ? "Energy" : back ? "Going back in" : "Using now", l, 112, 42, TEXT, medium, Paint.Align.LEFT);
@@ -1890,15 +1901,18 @@ final class DashView extends View {
         } else text("Shows while the car is on", l, 154, 28, DIM, regular, Paint.Align.LEFT);
         final float k = 0.84f, cx = l - 6, cy = roomy ? 238 : 258;   // the car as on the page of its own, moved and smaller
         carImage();
-        long now = SystemClock.uptimeMillis();
+        if (flowOf != s) flows(w, back, now, fresh);
+        boolean moved = flowOf != s;
+        flowOf = s;
+        if (flow.step(now)) moved = flowing = true;
         boolean charging = s.state == Snapshot.State.AC || s.state == Snapshot.State.DC, v2l = s.state == Snapshot.State.V2L;
         c.save(); c.translate(cx - 122 * k, cy - 205 * k); c.scale(k, k);
         if (carImg != null) { r.set(122, 205, 642, 472.5f); p.setColor(0xFFFFFFFF); p.setFilterBitmap(true); c.drawBitmap(carImg, null, r, p); }
-        cells(s, 241, PACK_T, 266.5f, 58.8f, 4.1f, charging || v2l ? unthemed(accent(s)) : back ? GREEN : unthemed(CYAN), now, charging, v2l);
+        cells(s, 241, PACK_T, 266.5f, 58.8f, 4.1f, charging || v2l ? unthemed(accent(s)) : mix(unthemed(CYAN), GREEN, flow.get(8)), now, charging, v2l);
         c.restore();
 
         // the middle: the four, now and this drive
-        if (flowOf != s || flowE != key) { ribbons(w, cx + (PACK_R - 4 - 122) * k, x1 + 28, 28, cy + ((PACK_T + PACK_B) / 2 - 205) * k); flowOf = s; flowE = key; }
+        if (moved || flowE != key) { ribbons(cx + (PACK_R - 4 - 122) * k, x1 + 28, 28, cy + ((PACK_T + PACK_B) / 2 - 205) * k); flowE = key; }
         float dt = Math.min(100, now - flowAt) / 1000f, x = x1 + 28, a = x1 + (roomy ? 420 : 390), b = x1 + (roomy ? 600 : 560);
         flowAt = now;
         text("Now", a, 88, 28, DIM, regular, Paint.Align.RIGHT);
@@ -1906,15 +1920,17 @@ final class DashView extends View {
         for (int i = 0; i < 4; i++) {
             boolean on = w != null && Math.abs(w[i]) >= 10;
             float y = rowY(i);
-            stream(i, on, w, dt);
-            int color = !on ? GREY : ribbonBack[i] ? GREEN : USE[i];
+            float there = flow.get(4 + i);
+            boolean in = on && w[i] < 0;   // the words and numbers are the reading's, at once
+            stream(i, w, dt);
+            int color = mix(GREY, ribbonBack[i] ? GREEN : USE[i], there);
             p.setColor(0xFF111B24); c.drawCircle(x, y, 28, p);
-            p.setColor(tint(color, on ? 0x2C : 0x14)); c.drawCircle(x, y, 28, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(tint(color, on ? 0xFF : 0x66)); c.drawCircle(x, y, 28, p);
-            useIcon(i, x, y, on ? TEXT : GREY);
-            text(i == 0 && ribbonBack[0] && on ? "Regen" : com.nemesis.kilowatch.core.Power.NAMES[i], x + 56, y + 10, 28, TEXT, regular, Paint.Align.LEFT);
+            p.setColor(tint(color, Math.round(0x14 + 0x18 * there))); c.drawCircle(x, y, 28, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(tint(color, Math.round(0x66 + 0x99 * there))); c.drawCircle(x, y, 28, p);
+            useIcon(i, x, y, mix(GREY, TEXT, there));
+            text(i == 0 && in ? "Regen" : com.nemesis.kilowatch.core.Power.NAMES[i], x + 56, y + 10, 28, TEXT, regular, Paint.Align.LEFT);
             // the motors come in whole kW, the rest finer
-            text(w == null ? Format.DASH : Format.num(Math.abs(w[i]) / 1000f, i == 0 || !on ? 0 : 1) + " kW", a, y + 10, 28, on ? ribbonBack[i] ? GREEN : TEXT : GREY, medium, Paint.Align.RIGHT);
+            text(w == null ? Format.DASH : Format.num(Math.abs(w[i]) / 1000f, i == 0 || !on ? 0 : 1) + " kW", a, y + 10, 28, in ? GREEN : on ? TEXT : GREY, medium, Paint.Align.RIGHT);
             text(wh == null ? Format.DASH : (wh[i] < 0 ? "\u2212" : "") + Format.num(Math.abs(wh[i]) / 1000f, 2) + " kWh", b, y + 10, 28, DIM, regular, Paint.Align.RIGHT);
             if (i < 3) hair(x + 56, b, y + (roomy ? 43 : 48));
         }
@@ -1952,7 +1968,7 @@ final class DashView extends View {
 
         // the last ten minutes, on the wallpaper
         text("Last 10 minutes", l, low(500), 28, DIM, regular, Paint.Align.LEFT);
-        float zero = top + (bottom - top) * chartScale[0] / (chartScale[0] - chartScale[1]);
+        float zero = top + (bottom - top) * axis.get(0) / (axis.get(0) - axis.get(1));
         if (!chartAny) { text("Fills in while the car is on", (l + R) / 2, low(578), 28, DIM, regular, Paint.Align.CENTER); return; }
         hair(l, R - 8, zero);
         text("Average " + Format.num(curveAvg, curveAvg < 10 ? 1 : 0) + " kW" + (peakKw >= 5 ? " \u00b7 peak " + Format.num(peakKw, 0) : ""), R, low(500), 28, DIM, regular, Paint.Align.RIGHT);
@@ -1997,15 +2013,35 @@ final class DashView extends View {
     }
 
     /**
+     * how thick each ribbon is to be: its share of the power, not the power, so it's the share that glides. With its sign, so that the drivetrain's
+     * narrows to nothing and comes back in green; the kW gliding through nothing would have made the other three swell on the way.
+     */
+    private void flows(float[] w, boolean back, long now, boolean fresh) {
+        float sum = 0;
+        if (w != null) for (float x : w) sum += Math.abs(x);
+        float[] to = new float[9];
+        for (int i = 0; i < 4; i++) if (w != null && Math.abs(w[i]) >= 10) { to[i] = Math.max(3, 62 * Math.abs(w[i]) / sum) * (w[i] < 0 ? -1 : 1); to[4 + i] = 1; }
+        to[8] = back ? 1 : 0;
+        flow.set(to, now, fresh);
+    }
+
+    /** a colour part of the way from a to b, both opaque */
+    static int mix(int a, int b, float k) {
+        if (k <= 0) return a;
+        if (k >= 1) return b;
+        int o = 0xFF;
+        for (int n = 16; n >= 0; n -= 8) { int x = a >> n & 255; o = o << 8 | Math.round(x + ((b >> n & 255) - x) * k); }
+        return o;
+    }
+
+    /**
      * from the battery (x0, around mid) to the icons (in a column at ix, ir in radius): each ribbon opens out into a collar around
      * its icon and closes behind it (Nick, 2026-12-26: it used to stop flat against it)
      */
-    private void ribbons(float[] w, float x0, float ix, float ir, float mid) {
-        float sum = 0;
-        if (w != null) for (float x : w) sum += Math.abs(x);
+    private void ribbons(float x0, float ix, float ir, float mid) {
         float[] th = new float[4];
         float used = 0;
-        for (int i = 0; i < 4; i++) { th[i] = sum <= 0 ? 3 : Math.max(3, 62 * Math.abs(w[i]) / sum); used += th[i]; }
+        for (int i = 0; i < 4; i++) { th[i] = Math.max(3, Math.abs(flow.get(i))); used += th[i]; }
         float ro = ir + 6, x1 = ix - ro * 1.9f, gap = 9, y = mid - (used + 3 * gap) / 2, m = (x0 + x1) / 2 + 20;
         for (int i = 0; i < 4; i++) {
             float a = y, b = y + th[i], cy = rowY(i), half = th[i] / 2;
@@ -2028,7 +2064,7 @@ final class DashView extends View {
             middle[i] = new Path();
             middle[i].moveTo(x0, (a + b) / 2); middle[i].cubicTo(m, (a + b) / 2, m, cy, x1, cy); middle[i].lineTo(ix - ir, cy);
             along[i] = new PathMeasure(middle[i], false);
-            ribbonBack[i] = w != null && w[i] < 0;
+            ribbonBack[i] = flow.minus(i);
             int color = ribbonBack[i] ? GREEN : USE[i];
             ribbonShade[i] = new LinearGradient(x0, 0, ix, 0, tint(color, 0x58), tint(color, 0xD0), Shader.TileMode.CLAMP);
         }
@@ -2181,30 +2217,41 @@ final class DashView extends View {
         return l + (end - l) * Math.max(0, Math.min(1, (kmPerKwh / 1.609344f - 1) / 5));
     }
 
-    /** the paths for the chart: past points only slide left, they never change */
-    private void history(Snapshot s, float l, float end, float top, float bottom) {
+    /** the chart's points: past ones only slide left, they never change */
+    private void history(Snapshot s, long now, boolean fresh) {
         List<float[]> q = Monitor.power.points(s.time);
         int n = q.size();
+        boolean had = chartAny;
         chartAny = n > 1;
-        if (!chartAny) { chartScale = new int[] { 2, 0 }; return; }
+        if (!chartAny) { axis.set(new float[] { 2, 0, 0 }, now, true); return; }
         float up = 0, down = 0, all = 0, ms = com.nemesis.kilowatch.core.Power.WINDOW_MS; int peak = -1, in = 0;
+        chartX = new float[n]; chartKw = new float[n];
         for (int i = 0; i < n; i++) {
             float[] a = q.get(i);
+            chartX[i] = a[0] / ms; chartKw[i] = a[5];
             if (a[0] > ms) continue;
             up = Math.max(up, a[5]); down = Math.max(down, -a[5]); all += a[5]; in++;
             if (i < n - 1 && (peak < 0 || a[5] > q.get(peak)[5])) peak = i;   // not the one still being averaged
         }
-        chartScale = Monitor.power.steady(up, down, s.time);
+        int[] scale = Monitor.power.steady(up, down, s.time);
         curveAvg = in == 0 ? 0 : all / in;
-        float k = (bottom - top) / (chartScale[0] - chartScale[1]), zero = top + chartScale[0] * k;
+        chartPeak = peak;
+        peakKw = peak < 0 ? 0 : chartKw[peak];
+        axis.set(new float[] { scale[0], scale[1], chartKw[n - 1] }, now, fresh || !had);
+    }
+
+    /** the chart's line and fill, on the scale of the moment */
+    private void chartPaths(float l, float end, float top, float bottom) {
+        if (!chartAny) return;
+        int n = chartX.length;
+        float k = (bottom - top) / (axis.get(0) - axis.get(1)), zero = top + axis.get(0) * k;
         float[] xs = new float[n], ys = new float[n];
-        for (int i = 0; i < n; i++) { xs[i] = end - (end - l) * q.get(i)[0] / ms; ys[i] = zero - q.get(i)[5] * k; }
+        for (int i = 0; i < n; i++) { xs[i] = end - (end - l) * chartX[i]; ys[i] = zero - (i < n - 1 ? chartKw[i] : axis.get(2)) * k; }
         curve = smooth(new Path(), xs, ys);
         under = smooth(new Path(), xs, ys);
         under.lineTo(xs[n - 1], zero); under.lineTo(xs[0], zero); under.close();
         curveX = xs[n - 1]; curveY = ys[n - 1];
-        peakKw = peak < 0 ? 0 : q.get(peak)[5];
-        if (peak >= 0) { peakX = xs[peak]; peakY = ys[peak]; }
+        if (chartPeak >= 0) { peakX = xs[chartPeak]; peakY = ys[chartPeak]; }
         curveShade = new LinearGradient(l, 0, end, 0, new int[] { sk(GLOW[0]), sk(GLOW[1]), sk(GLOW[2]) }, null, Shader.TileMode.CLAMP);
         float z = Math.max(0.02f, Math.min(0.98f, (zero - top) / (bottom - top)));   // fading towards the line from both sides
         underShade = new LinearGradient(0, top, 0, bottom, new int[] { 0x903FC9A0, 0x103FC9A0, 0x704CC38A }, new float[] { 0, z, 1 }, Shader.TileMode.CLAMP);

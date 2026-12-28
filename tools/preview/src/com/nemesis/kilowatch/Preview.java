@@ -567,7 +567,7 @@ public final class Preview {
         android.os.SystemClock.now += 70; shot(v, out, "0b-transition");
         android.os.SystemClock.now += 1000;
         v.onTouchEvent(new MotionEvent(52 * 1, 158, MotionEvent.ACTION_DOWN)); shot(v, out, "0c-pressed");
-        smooth(v, now);
+        smooth(v, out, now);
         { Snapshot was24 = Monitor.latest; v.page = 0; DashView.animations = false;
             for (int soc : new int[] { 0, 20, 50, 79, 100 }) { Monitor.latest = Decoder.decode(ac(), now); Monitor.latest.soc = soc; shot(v, out, "24-level-" + soc); }
             Monitor.latest = was24; DashView.animations = true; }
@@ -787,7 +787,9 @@ public final class Preview {
     }
 
     /** a switch of screens frame by frame: the rail stands still, the glow comes and goes evenly; and the Energy page's lights never jump */
-    static void smooth(DashView v, long now) {
+    private static float thickWant;
+
+    static void smooth(DashView v, File out, long now) throws Exception {
         Snapshot was = Monitor.latest;
         int[][] go = { { 0, 4 }, { 4, 0 }, { 3, 2 }, { 0, 3 } };
         Monitor.latest = energy(12, 62, 0, 125, now);
@@ -816,6 +818,27 @@ public final class Preview {
         }
         say(String.format(java.util.Locale.US, "the lights move evenly, whatever the reading does: at most %.3f of the way a frame", worst), worst < 0.06f);
         say(String.format(java.util.Locale.US, "and faster where more goes: %.1f times", fast / slow), fast > 3 * slow);
+        // from braking to pulling away and back, a new reading a second: a ribbon grows and narrows, it never jumps, and is there before the next
+        float most = 0, thick = v.flow.get(0), top = v.axis.get(0), scale = 0; boolean there = true, none = false;
+        for (int i = 0; i < 240; i++) {
+            if (i % 40 == 0) {
+                if (i > 0) there &= Math.abs(Math.abs(v.flow.get(0)) - thickWant) < 0.01f;
+                int k = i / 40; Monitor.latest = k % 3 == 2 ? energy(0, 20, 0, 125, now + 9000 + i) : energy(k % 3 == 0 ? -40 : 60, 20, 0, 125, now + 9000 + i);
+                float[] w = com.nemesis.kilowatch.core.Power.now(Monitor.latest); float sum = 0; for (float x : w) sum += Math.abs(x);
+                thickWant = Math.abs(w[0]) < 10 ? 0 : 62 * Math.abs(w[0]) / sum;
+            }
+            draw(v);
+            most = Math.max(most, Math.abs(v.flow.get(0) - thick)); thick = v.flow.get(0);
+            scale = Math.max(scale, Math.abs(v.axis.get(0) - top)); top = v.axis.get(0);
+            none |= Math.abs(thick) < 4;
+            android.os.SystemClock.now += 25;
+        }
+        say(String.format(java.util.Locale.US, "a ribbon glides: at most %.1f a frame, through nothing on the way to regen (%s), there within the second (%s)", most, none, there), most < 11 && none && there);
+        Monitor.latest = energy(40, 75, 0, 125, now + 50000); draw(v); android.os.SystemClock.now += 900; draw(v);
+        Monitor.latest = energy(-9, 75, 38, 125, now + 51000); draw(v);
+        for (int ms = 0; ms < 700; ms += 175) { android.os.SystemClock.now += 175; shot(v, out, "16i-energy-glide-" + (ms + 175)); }
+        android.os.SystemClock.now += 60000; Monitor.latest = energy(-40, 20, 0, 125, now + 99000); draw(v);
+        say("opened again, the ribbons are where they belong at once", v.flow.get(0) < -50 && v.flow.get(8) == 1);
         Monitor.latest = was;
     }
 
