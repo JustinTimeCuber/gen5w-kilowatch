@@ -17,6 +17,6 @@ javac -encoding UTF-8 -nowarn -d "$B" $(find "$ROOT/tools/preview/stubs" "$APP/c
   "$APP/SmartCharge.java" "$APP/Backups.java" "$APP/CcncLook.java" "$APP/CcncBar.java" "$APP/Share.java" "$APP/ShareProvider.java" "$APP/CcncOffer.java" "$APP/CcncIcon.java" "$ROOT/app/src/dev/ccnc/sdk/CcncExtension.java" 2>&1 | grep -v "^Picked up\|^Note:" || true
 cd "$W"
 rc=0
-java -Djava.io.tmpdir="$W" -Dfile.encoding=UTF-8 -cp "$B" com.nemesis.kilowatch.SmartSim > out.txt 2>&1 || rc=$?
+java -Dkw.root="$ROOT" -Djava.io.tmpdir="$W" -Dfile.encoding=UTF-8 -cp "$B" com.nemesis.kilowatch.SmartSim > out.txt 2>&1 || rc=$?
 grep -v "^Picked up" out.txt
 exit $rc

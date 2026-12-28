@@ -468,13 +468,14 @@ public final class Preview {
         v.section = 2; shot(v, out, "8c2-star-keys-not-answering");
         StarKey.headPending = null; StarKey.wheelPending = null;
         // the wheel key's root service didn't answer (#36)
-        StarKey.wheelSaid = "No answer: this needs the NEMESIS package, or HMG-API.";
+        StarKey.wheelSaid = "No answer. Restart the head unit, then try again.";
         StarKey.wheelSaidAt = System.currentTimeMillis();
         shot(v, out, "8c3-star-keys-wheel-no-answer");
         StarKey.wheelSaid = null;
         ctx.getSharedPreferences("settings", 0).edit().putInt("headHold", StarKey.PORT).putInt("wheelHold", StarKey.PRECONDITION).apply();
         shot(v, out, "8c4-star-keys-held");
         v.menuSub = 2; shot(v, out, "8c5-star-key-press-and-hold"); v.menuSub = 0;
+        StarKey.Mod.is = StarKey.Mod.YES; shot(v, out, "8c6-star-keys-hmg-api"); v.menuSub = 1; shot(v, out, "8c7-star-key-hmg-api"); v.menuSub = 0; StarKey.Mod.is = StarKey.Mod.UNKNOWN;
         ctx.getSharedPreferences("settings", 0).edit().remove("headHold").remove("wheelHold").apply();
         // Smart charging after three weeks at Home: leaves 7:40 on weekdays, 9:30 at weekends; tonight's plan
         {

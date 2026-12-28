@@ -11,15 +11,12 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.2";
+    static final String ID = "0.2.3";
     static final String[] LINES = {
-        "The Energy page has a new layout, and moves smoothly.",
-        "Tap its chart for this drive, or for mi/kWh along the way.",
-        "Its range turns amber if you're using more than the car expects.",
-        "Your car in its own color: Settings > Changing settings.",
-        "A star key can open the Energy page, and a long press can do more.",
-        "Fixed: star keys were reset by a restart or a long press.",
-        "If yours were reset, set them again: Settings > Keys and pop-ups.",
+        "Turning changes off now ends 100% once and puts your limits back.",
+        "It also puts back a limit that was lowered to stop a charge.",
+        "With HMG-API, both star keys are set in the car's button settings.",
+        "A star key you set in Kilowatch before keeps working.",
     };
 
     /** true once after an update that brought new LINES */

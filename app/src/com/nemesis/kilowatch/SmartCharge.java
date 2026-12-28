@@ -146,6 +146,10 @@ final class SmartCharge {
         String skip = p.getString("smartSkip", "");
         if (!skip.isEmpty() && !s.plugged && !skip.equals(where)) { p.edit().remove("smartSkip").apply(); skip = ""; }
         if (pend == 0 && !busy && p.getBoolean("smartBack", false)) p.edit().remove("smartBack").apply();
+        if (p.getBoolean("smartOffAfter", false) && !busy && othersPending(c)) {   // a stop's and a full charge's limits first: they lie over Smart charging's
+            if (s.time - othersTried > 60000 || s.time < othersTried) { othersTried = s.time; putBackOthers(c); }
+            return;
+        }
         if (pend == 0 && !busy && p.getBoolean("smartOffAfter", false)) changesOff(c, p);
         if (pend != 0 && !busy) {
             int parts = p.getBoolean("smartBack", false) || p.getBoolean("smartOffAfter", false) || (!s.plugged && !at.equals(where)) ? pend
@@ -439,24 +443,41 @@ final class SmartCharge {
     }
 
     /**
-     * Before "Let Kilowatch change charge settings" goes off: whatever Smart charging changed goes
-     * back first (afterwards it couldn't, and the car would keep, say, "charge only 3-10 AM" at
-     * every charger), then the switch goes off. False when there's nothing to put back.
+     * Before "Let Kilowatch change charge settings" goes off: whatever Smart charging, a full charge or a
+     * stop changed goes back first (afterwards it couldn't, and the car would keep, say, "charge only 3-10 AM"
+     * at every charger, also once Kilowatch is removed), then the switch goes off. False when there's nothing to put back.
      */
     static boolean putBackThenOff(Context c) {
         SharedPreferences p = prefs(c);
-        if (pending(p) == 0) return false;
+        if (pending(p) == 0 && !othersPending(c)) return false;
         p.edit().putBoolean("smartOffAfter", true).apply();
         restoreTried = 0;
-        status = "Putting Smart charging's changes back, then changes go off";
+        othersTried = 0;
+        status = "Putting the car's settings back, then changes go off";
         return true;
+    }
+
+    private static long othersTried;
+
+    private static boolean othersPending(Context c) { return CarWriter.stopLeft(c) || FullChargeControl.left(c); }
+
+    /** a stop's and a full charge's limits back, whichever is in the car first; what couldn't go back is tried again a minute later */
+    private static void putBackOthers(final Context c) {
+        busy = true;
+        new Thread(new Runnable() { public void run() {
+            try {
+                if (CarWriter.stopLeft(c)) CarWriter.stopBack(c, FullChargeControl.left(c));
+                if (FullChargeControl.left(c)) FullChargeControl.putBack(c);
+                if (CarWriter.stopLeft(c) && !FullChargeControl.left(c)) CarWriter.stopBack(c, false);   // the full charge lay over the stop
+            } finally { busy = false; }
+        } }, "kilowatch-smart").start();
     }
 
     static boolean offPending(Context c) { return prefs(c).getBoolean("smartOffAfter", false); }
 
     private static void changesOff(Context c, SharedPreferences p) {
         p.edit().remove("smartOffAfter").putBoolean("allowChanges", false).apply();
-        CarWriter.log(c, "changes off (after Smart charging put the car's settings back)");
+        CarWriter.log(c, "changes off (after the car's settings went back)");
         status = "";
     }
 

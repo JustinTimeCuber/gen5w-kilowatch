@@ -4201,7 +4201,7 @@ final class DashView extends View {
     private void listChanges(SharedPreferences sp, Context ctx) {
         if (menuSub > 0) { listColors(sp); return; }
         boolean allow = sp.getBoolean("allowChanges", true);
-        check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting Smart charging's changes back first, then off"
+        check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting the car's settings back first, then off"
             : allow ? "Each change is sent when you tap it, and read back" : "Off: Kilowatch only reads", allow, new Runnable() { public void run() { switchChanges(); } });
         heading("On screen");
         opens("Car color", paints()[com.nemesis.kilowatch.core.CarPaint.index(paints(), sp.getString("carColor", null))].name, sub(1));
@@ -4295,8 +4295,8 @@ final class DashView extends View {
     /** a star key's line: what it does, or how a change is going */
     private void keyItem(String title, int now, StarKey.Pending pending, long stuckMs, String said, long saidAt, boolean fixed, int held, Runnable run) {
         long t = System.currentTimeMillis();
-        String say = fixed ? "Set it in the car's button settings" : now == StarKey.OFF ? "As the car's own button settings say" : StarKey.NAMES[now];
-        if (held != StarKey.OFF) say = (fixed || now == StarKey.OFF ? "Press: the car's setting" : say) + " \u00b7 Hold: " + StarKey.NAMES[held];
+        String say = fixed ? (now == StarKey.OFF ? "Set it in the car's button settings" : StarKey.NAMES[now] + ", from the car's button settings") : now == StarKey.OFF ? "As the car's own button settings say" : StarKey.NAMES[now];
+        if (held != StarKey.OFF) say = (now == StarKey.OFF ? "Press: the car's setting" : StarKey.NAMES[now]) + " \u00b7 Hold: " + StarKey.NAMES[held];
         int color = DIM;
         if (pending != null) {
             boolean stuck = t - pending.since > stuckMs;
@@ -4308,12 +4308,12 @@ final class DashView extends View {
     }
 
     private void listKeys(SharedPreferences sp, final Context ctx) {
-        final boolean wheel = menuSub == 2, hmg = StarKey.hmgApi();
+        final boolean wheel = menuSub == 2, mod = StarKey.asMod(ctx);
         if (menuSub > 0) {
             StarKey.Pending go = wheel ? StarKey.wheelPending : StarKey.headPending;
             int now = go != null ? go.what : wheel ? StarKey.wheel() : StarKey.headUnit(), held = StarKey.hold(ctx, wheel);
             String[] does = { "The car's own button settings decide", "Starts or cancels battery warming", "Opens it, or closes it while it's open, in Park", "Brings up this screen", "Goes to the Energy page" };
-            if (!(wheel && hmg)) {
+            if (!mod) {
                 heading("Short press");
                 for (int i = 0; i < does.length; i++) {
                     final int k = i;
@@ -4326,12 +4326,12 @@ final class DashView extends View {
                 tick(StarKey.NAMES[i], i == 0 ? "Opens the settings for the key" : does[i], DIM, i == held, true, new Runnable() { public void run() { StarKey.setHold(ctx, wheel, k); } });
             }
             endList();
-            guide(wheel && hmg ? "With HMG-API, a short press is set in the car's own button settings, where Kilowatch is one of the choices."
+            guide(mod ? "With HMG-API, a short press is set in the car's own button settings, where Kilowatch is one of the choices."
                 : "What the star key does when you press it and, further down, when you hold it.", 108);
             return;
         }
-        keyItem("Head unit star key", StarKey.headUnit(), StarKey.headPending, StarKey.STUCK_MS, StarKey.headSaid, StarKey.headSaidAt, false, StarKey.hold(ctx, false), sub(1));
-        keyItem("Steering wheel star key", StarKey.wheel(), StarKey.wheelPending, StarKey.WHEEL_STUCK_MS, StarKey.wheelSaid, StarKey.wheelSaidAt, hmg, StarKey.hold(ctx, true), sub(2));
+        keyItem("Head unit star key", StarKey.shown(false), StarKey.headPending, StarKey.STUCK_MS, StarKey.headSaid, StarKey.headSaidAt, mod, StarKey.hold(ctx, false), sub(1));
+        keyItem("Steering wheel star key", StarKey.shown(true), StarKey.wheelPending, StarKey.WHEEL_STUCK_MS, StarKey.wheelSaid, StarKey.wheelSaidAt, mod, StarKey.hold(ctx, true), sub(2));
         heading("Pop-ups");
         check("When a charge ends", "Finished, or stopped short while still plugged in", sp.getBoolean("chargeEndPopup", true), flip("chargeEndPopup", true));
         final int below = sp.getInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.DEFAULT_BELOW);
@@ -4342,7 +4342,7 @@ final class DashView extends View {
             new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below + 5))).apply(); } });
         check("Open Kilowatch when you plug in", "If the head unit's screen is on", sp.getBoolean("openOnPlug", false), flip("openOnPlug", false));
         endList();
-        guide(hmg ? "With HMG-API, a short press of the steering wheel's star key is set in the car's own button settings, where Kilowatch is one of the choices."
+        guide(mod ? "With HMG-API, a short press is set in the car's own button settings, where Kilowatch is one of the choices."
             : "The star keys can precondition the battery, open the charge port or open Kilowatch. Opening the car's own button settings turns them off again.", 108);
     }
 
@@ -4543,8 +4543,8 @@ final class DashView extends View {
     private void switchChanges() {
         Context ctx = getContext();
         boolean on = prefs().getBoolean("allowChanges", true);
-        // Smart charging's changes go back first: with changes off they couldn't, and the car
-        // would keep, say, "charge only 3-10 AM" at every charger
+        // what Kilowatch changed for a while goes back first (Smart charging, a full charge's limits, a stop's): with
+        // changes off it couldn't, and the car would keep, say, "charge only 3-10 AM" at every charger
         if (on && SmartCharge.putBackThenOff(ctx)) return;
         prefs().edit().remove("smartOffAfter").putBoolean("allowChanges", !on).apply();
         CarWriter.log(ctx, "changes " + (!on ? "allowed" : "off"));
@@ -4819,7 +4819,7 @@ final class DashView extends View {
     private void forgetDrives(Context ctx, int n) {
         Monitor.drives.forget();
         drive = null; trip = null; drivesFrom = 0; usualN = -1; routesN = -1; nextKey = null;
-        if (!StarKey.hmgApi()) new Monitor.FileStore(ctx.getFilesDir()).write("forget-drives", System.currentTimeMillis() + "\n");
+        if (!StarKey.asMod(ctx)) new Monitor.FileStore(ctx.getFilesDir()).write("forget-drives", System.currentTimeMillis() + "\n");
         // the owner's server deletes them too, with the backups they're in
         if (Cloud.linked(ctx)) prefs().edit().putBoolean("cloudForget", true).putLong("cloudDrivesUpTo", 0).putLong("cloudBackupAt", 0).apply();
         show("Drives deleted", one(n + (n == 1 ? " drive" : " drives") + " deleted" + (Cloud.linked(ctx) ? ", on your server too" : "") + ". Backups on USB stay."), 5000);

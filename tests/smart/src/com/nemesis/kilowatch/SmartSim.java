@@ -268,6 +268,73 @@ public class SmartSim {
 
     /** what another app's routine asks for (StarKey.answer), and what it's told */
     /** the star keys against the car's mode service: kept over a restart, put back, and those an older version set */
+    static void starMod(Context c) {
+        String head = "persist.sys.key.custom", wheel = "persist.sys.key.swrccustom";
+        java.util.Map<String, String> p = android.os.SystemProperties.P;
+        check(StarKey.Mod.of("kilowatch\n", 0) == StarKey.Mod.YES && StarKey.Mod.of("not allowed", 13) == StarKey.Mod.NO && StarKey.Mod.of(null, 1) == StarKey.Mod.UNKNOWN
+            && StarKey.Mod.of("root", 0) == StarKey.Mod.UNKNOWN, "HMG-API: which Kilowatch this is, by hmgapid's answer");
+        StarKey.Mod.is = StarKey.Mod.YES;
+        check(StarKey.asMod(c), "HMG-API: running as the mod");
+        boolean every = StarKey.Mod.IDS.length == StarKey.NAMES.length;
+        for (int i = 1; i < StarKey.NAMES.length; i++) {
+            p.put(head, StarKey.action(i)); p.put(wheel, StarKey.action(i));   // as 0.2.2 left them
+            every &= StarKey.Held.todo(c, StarKey.HEAD_NONE, 2) == StarKey.Held.PAGE;   // not the car's page, which would reset it
+            StarKey.save(c); com.hkmc.mode.IModeManager.Stub.restart();
+            every &= p.get(head).equals("hmgapi.star.kilowatch." + StarKey.Mod.IDS[i]) && p.get(wheel).equals(p.get(head)) && StarKey.shown(false) == i && StarKey.shown(true) == i;
+            every &= StarKey.headUnit() == StarKey.OFF && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2) == StarKey.Held.NOTHING;   // the car's page knows this one
+        }
+        check(every, "HMG-API: a key set by 0.2.2 is handed over with the same choice, and stays over a restart");
+        String mod = "";
+        try { mod = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("kw.root"), "kilowatch", "mod.json")), "UTF-8"); } catch (java.io.IOException e) { }
+        for (int i = 1; i < StarKey.Mod.IDS.length; i++) every &= mod.replaceAll("\\s+", " ").matches(".*\"id\": \"" + StarKey.Mod.IDS[i] + "\", \"title\": \"[^\"]*\", \"broadcast\": \"" + StarKey.action(i).replace(".", "\\.") + "\".*");
+        check(every, "HMG-API: the names are mod.json's own");
+        p.put(head, "com.hkmc.intent.action.MAP_SHORTCUT"); StarKey.save(c);
+        check(p.get(head).equals("com.hkmc.intent.action.MAP_SHORTCUT"), "HMG-API: the owner's other choice is left alone");
+        com.hkmc.mode.IModeManager.Stub.asInterface(null).setCustomKey(StarKey.HEAD_NONE); com.hkmc.mode.IModeManager.Stub.asInterface(null).setKey(5, StarKey.WHEEL_NONE);
+        StarKey.Mod.is = StarKey.Mod.NO;
+        check(!StarKey.asMod(c), "the NEMESIS package, also with HMG-API on the head unit: sets its own keys");
+    }
+
+    /** "Let Kilowatch change charge settings" off with a stop's and a full charge's limits in the car: the owner's go back first */
+    static void changesOff(Context c, SharedPreferences sp, long t) throws Exception {
+        Map<String, Integer> f = HevSource.f;
+        Monitor.place = "";
+        String[] names = { "a full charge", "a stop", "a stop during a full charge", "a full charge during a stop", "a limit changed since a stop" };
+        for (int k = 0; k < names.length; k++, t += H) {
+            f.put("TARGET_SOC_SLOW", 160); f.put("TARGET_SOC_QUICK", 180);
+            sp.edit().putBoolean("allowChanges", true).remove("smartOffAfter").apply();
+            FullChargeControl.state = new FullCharge();
+            if (k == 1 || k == 3 || k == 4) {
+                sp.edit().putInt("stoppedAc", 80).putInt("stoppedDc", 90).putInt("stoppedToAc", 60).putInt("stoppedToDc", 90).apply();
+                f.put("TARGET_SOC_SLOW", k == 4 ? 140 : 120);
+            }
+            if (k == 0 || k == 2 || k == 3) {
+                Monitor.latest = snap(t, 65, true); FullChargeControl.once(c); settle();
+                if (k == 3) { FullChargeControl.step(c, snap(t, 65, true)); settle(); }
+                check(f.get("TARGET_SOC_SLOW") == 200 && f.get("TARGET_SOC_QUICK") == 200, "changes off, " + names[k] + ": the car at 100 %");
+            }
+            if (k == 2) { sp.edit().putInt("stoppedAc", 100).putInt("stoppedDc", 100).putInt("stoppedToAc", 60).putInt("stoppedToDc", 100).apply(); f.put("TARGET_SOC_SLOW", 120); }
+            check(SmartCharge.putBackThenOff(c) && CarWriter.allowed(c), "changes off, " + names[k] + ": waits for the limits");
+            FullChargeControl.step(c, snap(t + 1000, 65, true)); settle();
+            for (int i = 1; i < 4; i++) { SmartCharge.step(c, snap(t + i * 61000, 65, true)); settle(); }
+            check(f.get("TARGET_SOC_SLOW") == (k == 4 ? 140 : 160) && f.get("TARGET_SOC_QUICK") == 180 && !CarWriter.allowed(c) && !CarWriter.stopLeft(c) && !FullChargeControl.left(c),
+                "changes off, " + names[k] + ": the owner's back, then off: AC " + f.get("TARGET_SOC_SLOW") / 2 + ", DC " + f.get("TARGET_SOC_QUICK") / 2);
+        }
+        sp.edit().putBoolean("allowChanges", true).apply();
+        // the car doesn't answer with its limits: nothing is forgotten, the switch waits
+        FullChargeControl.state = new FullCharge();
+        f.put("TARGET_SOC_SLOW", 160); Monitor.latest = snap(t, 65, true); FullChargeControl.once(c); settle();
+        SmartCharge.putBackThenOff(c);
+        Integer ac = f.remove("TARGET_SOC_SLOW");
+        SmartCharge.step(c, snap(t + 61000, 65, true)); settle();
+        check(CarWriter.allowed(c) && FullChargeControl.left(c), "changes off: the car doesn't say its limits, so nothing is forgotten");
+        f.put("TARGET_SOC_SLOW", ac);
+        SmartCharge.step(c, snap(t + 130000, 65, true)); settle(); SmartCharge.step(c, snap(t + 131000, 65, true));
+        check(f.get("TARGET_SOC_SLOW") == 160 && !CarWriter.allowed(c), "and a minute later it's done");
+        sp.edit().putBoolean("allowChanges", true).apply();
+        FullChargeControl.state = new FullCharge(); f.put("TARGET_SOC_QUICK", 160); Monitor.place = "Home";
+    }
+
     static void starKeys(Context c) {
         java.util.Map<String, String> p = android.os.SystemProperties.P;
         String wheel = "persist.sys.key.swrccustom";
@@ -282,7 +349,7 @@ public class SmartSim {
         for (int i = 1; i < StarKey.NAMES.length; i++) {
             StarKey.setWheel(c, i); StarKey.setHeadUnit(c, i); com.hkmc.mode.IModeManager.Stub.restart();
             StarKey.setHold(c, true, i);
-            every &= StarKey.wheel() == i && StarKey.headUnit() == i && StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == i;
+            every &= StarKey.wheel() == i && StarKey.headUnit() == i && StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2) == i;
         }
         check(every && StarKey.of("com.nemesis.kilowatch.action.OPEN_ENERGY") == StarKey.ENERGY, "star keys: every choice, on both keys and held");
         StarKey.setHold(c, true, StarKey.OFF); StarKey.setWheel(c, StarKey.OFF); StarKey.setHeadUnit(c, StarKey.PORT);   // as before
@@ -292,13 +359,13 @@ public class SmartSim {
         p.put(wheel, StarKey.ACTION);   // as an update or 0.2.1 set it: the property only
         StarKey.keep(c); com.hkmc.mode.IModeManager.Stub.restart();
         check(StarKey.wheel() == StarKey.PRECONDITION, "star keys: one set by an older version is saved at the next start of the app");
-        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == StarKey.Held.PAGE && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2, false) == StarKey.Held.PAGE, "star keys: held, ours opens Kilowatch's page");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2) == StarKey.Held.PAGE && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2) == StarKey.Held.PAGE, "star keys: held, ours opens Kilowatch's page");
         StarKey.setWheel(c, StarKey.OFF);
-        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == StarKey.Held.NOTHING && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2, true) == StarKey.Held.NOTHING, "star keys: held, one that isn't ours is the car's");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2) == StarKey.Held.NOTHING, "star keys: held, one that isn't ours is the car's");
         StarKey.setHold(c, true, StarKey.PORT);   // a press stays the car's
-        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == StarKey.PORT && StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, true) == StarKey.PORT, "star keys: a hold does its own");
-        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 1, false) == StarKey.Held.NOTHING && StarKey.Held.todo(c, StarKey.ACTION, 2, false) == StarKey.Held.NOTHING
-            && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2, false) == StarKey.Held.PAGE, "star keys: a short press doesn't, nor the other key");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2) == StarKey.PORT && StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2) == StarKey.PORT, "star keys: a hold does its own");
+        check(StarKey.Held.todo(c, StarKey.WHEEL_NONE, 1) == StarKey.Held.NOTHING && StarKey.Held.todo(c, StarKey.ACTION, 2) == StarKey.Held.NOTHING
+            && StarKey.Held.todo(c, StarKey.HEAD_NONE, 2) == StarKey.Held.PAGE, "star keys: a short press doesn't, nor the other key");
         StarKey.setHold(c, true, StarKey.OFF);
         StarKey.setHeadUnit(c, StarKey.OFF);
         com.hkmc.mode.IModeManager.Stub.asInterface(null).setKey(5, "com.hkmc.intent.action.MAP_SHORTCUT");
@@ -665,7 +732,10 @@ public class SmartSim {
             && !Monitor.took(Arrays.asList("The EV service isn't answering: nothing sent.")), "arrival: anything else is spelled out");
         elsewhere(c, sp, t + 3 * D, econ0, dep0);
         asked(c, sp);
+        StarKey.Mod.is = StarKey.Mod.NO;
+        starMod(c);
         starKeys(c);
+        changesOff(c, sp, t + 40 * D);
         stopStart(c, sp);
         carPower(c, sp);
         offered(c, sp);

@@ -42,13 +42,13 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color, the Energy page (one release: Nick, 2026-12-28; `notes/energy-page.md`), the charge port on an Ioniq 6 (left out of What's new until an Ioniq 6 owner confirms it closes). Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6, left out of What's new until an Ioniq 6 owner confirms it closes); the next is 0.2.3: the HMG-API review's follow-ups (`notes/hmg-api-review.md`). Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
   the hand-made test1-test13, codes 1-13); a pre-release tagged `v<VERSION>-beta.<k>` builds
   that name; a release tagged `v<VERSION>` builds plain VERSION (code ...999, above every beta).
-  The release's files are attached by CI. Secrets: `KWT_KEYSTORE_B64` (base64 of
+  The release's files are attached by CI, once: it refuses a release that has them already, as HMG-API's catalogue pins the mod's zip by SHA-256. Secrets: `KWT_KEYSTORE_B64` (base64 of
   `kilowatch.jks`), `HMGAPI_MOD_KEY` (`kilowatch-mod.key`). Don't hand out builds made here.
 - Commits authored as Nick (`Nick <n.torkos@gmail.com>`); Claude only as co-author; no links to Claude sessions.
 
@@ -127,6 +127,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `MISS_MARGIN` (5) under its limit (or a lower limit since, e.g. a stop) pauses "Ready just in time"
   at that place (`smartPaused:<place>`, Settings shows it with Resume); switching "allow changes" off
   with anything pending puts it all back first (`putBackThenOff`, `smartOffAfter`), then goes off;
+  since 0.2.3 a stop's and a full charge's limits go back first too (`putBackOthers`, `CarWriter.stopBack`, `FullChargeControl.putBack`: whichever is in the car first, forgotten only once the car shows the owner's; test `SmartSim.changesOff`), so that switch is what an owner turns off before uninstalling (README);
   the warm-up only while plugged in or at `WARM_UNPLUGGED_MIN` (50 %) or more, else it waits for the
   plug (`smartWarmLater`, planned with `plan(..., DEP)` at plug-in). Not handled yet: cold nights
   (speed learned in milder weather, more use per day), a lower charging current than when the speed
@@ -365,7 +366,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   key changed later in the car's settings stays. preun.sh puts a key that points at either
   action back to None and notes the action (`star.head`/`star.wheel` in the state folder; an
   empty note from before the charge port means Precondition), so an update's post.sh points it
-  back. Test: `tests/test_star.sh`. The Star keys page changes each key on its own thread (`StarKey.change`, no shared lock: #36, where 15-second waits of the wheel's setter for a root service that never answered held a class lock both setters shared, so taps did nothing); the choice shows at once, then how it ended (`headSaid`/`wheelSaid`) or that it isn't going through (6 s head unit, 20 s wheel). With HMG-API (`/system/framework/hmgapi-hook.jar`) the wheel's row is read-only and points at the car's button settings. The head unit's key set from the app and the charge port action are confirmed on a car (#36).
+  back. Test: `tests/test_star.sh`. The Star keys page changes each key on its own thread (`StarKey.change`, no shared lock: #36, where 15-second waits of the wheel's setter for a root service that never answered held a class lock both setters shared, so taps did nothing); the choice shows at once, then how it ended (`headSaid`/`wheelSaid`) or that it isn't going through (6 s head unit, 20 s wheel). As the HMG-API mod (`StarKey.asMod`: `hmgapid whoami` answers `kilowatch`; not just HMG-API being there, as the NEMESIS package can run beside it) both keys' short press is set in the car's button settings only (0.2.3): HMG-API keeps and cleans up just its own names, `hmgapi.star.kilowatch.<mod.json id>`. A key still on our own action (0.2.2 offered that for the head unit's) is handed over under that name at the next start (`StarKey.save`; `Mod.IDS` = mod.json's `star_key` ids, tested); nothing is saved until whoami has answered. Not yet on a car. The head unit's key set from the app and the charge port action are confirmed on a car (#36).
 - `ChargePort` (2026-12-21): the charge port button under the car on the Charging page,
   shown only in Park (`MICOM_GEAR_P`, the system service's `getGearPStatus`) and not plugged in:
   Open, or Close while the door reads open (`Snapshot.portDoor`; out of Park an amber "Charge port open" instead).
