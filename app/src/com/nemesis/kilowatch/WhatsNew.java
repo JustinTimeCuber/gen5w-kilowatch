@@ -17,6 +17,7 @@ final class WhatsNew {
         "Fixed: holding a star key reset it.",
         "New: a long press of a star key can do something of its own.",
         "New: a star key can open the Energy page.",
+        "Fixed: the charge port could be opened but not closed on an Ioniq 6.",
         "If your keys were reset, set them once more: Settings, Keys and pop-ups.",
     };
 
