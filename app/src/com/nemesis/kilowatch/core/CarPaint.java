@@ -92,10 +92,36 @@ public final class CarPaint {
         }
     }
 
-    /** how much a car in this paint needs something behind it to stand out, 0-1: a dark one on a dark page, a light one on a light theme */
-    public static float need(Paint paint, boolean lightPage) {
+    /** how hard a car in this paint is to tell from the page, 0-1: a dark one on a dark page, a light one on a light theme */
+    static float need(Paint paint, boolean lightPage) {
         float l = (0.299f * (paint.color >> 16 & 255) + 0.587f * (paint.color >> 8 & 255) + 0.114f * (paint.color & 255)) * DAY;
         return Math.max(0, Math.min(1, lightPage ? (l - 140) / 50 : (62 - l) / 44));
+    }
+
+    private static final int REACH = 4;   // how far in from the outline, in the picture's pixels
+
+    /**
+     * A thin line of light just inside the car's outline, as far as the paint needs one (dark, on a light theme): fading inwards, so it reads as light
+     * on the bodywork (Nick, 2026-12-28; a glow behind the car looked like an effect). In place, after paint.
+     */
+    public static void edge(int[] car, int w, Paint paint, boolean lightPage) {
+        float need = need(paint, lightPage);
+        if (need <= 0) return;
+        int h = car.length / w, n = 2 * REACH + 1;
+        int[] in = new int[car.length], row = new int[car.length];   // how much of what is around is the car: less near its outline. Its soft edge counts in part, or the line comes out dotted; its shadow not
+        for (int i = 0; i < car.length; i++) in[i] = Math.max(0, Math.min(64, ((car[i] >>> 24) - 90) / 2));
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int c = 0; for (int d = Math.max(0, x - REACH); d <= Math.min(w - 1, x + REACH); d++) c += in[y * w + d]; row[y * w + x] = c; }
+        float lr = lightPage ? 0x3A : 0xA6, lg = lightPage ? 0x46 : 0xB4, lb = lightPage ? 0x50 : 0xBF;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int i = y * w + x, p = car[i];
+            if (p >>> 24 == 0) continue;
+            int c = 0;
+            for (int d = Math.max(0, y - REACH); d <= Math.min(h - 1, y + REACH); d++) c += row[d * w + x];
+            if (in[i] == 0) continue;
+            float out = Math.min(1, (1 - c / (float) (64 * n * n)) * 2.1f), a = 0.62f * need * in[i] / 64f * (float) Math.pow(out, 1.7);
+            if (a <= 0.01f) continue;
+            car[i] = p & 0xFF000000 | mix(p >> 16 & 255, lr, a) << 16 | mix(p >> 8 & 255, lg, a) << 8 | mix(p & 255, lb, a);
+        }
     }
 
     private static int mix(float from, float to, float a) { return Math.max(0, Math.min(255, Math.round(from + (to - from) * a))); }
