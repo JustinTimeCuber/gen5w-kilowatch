@@ -867,11 +867,21 @@ public final class Preview {
             shot(v, dir, "25-" + m[1] + "-" + name);
         }
         DashView.carShown = null; v.carImg = null; v.carTried = false;
+        // the owner's colour, on the page and where it's picked
+        android.content.SharedPreferences sp = v.getContext().getSharedPreferences("settings", 0);
+        for (String[] one : new String[][] { { null, "car_top.png" }, { "CVEV", "car_top_ev6.png" } }) {
+            DashView.carShown = one[0]; v.carImg = null; v.carTried = false;
+            for (com.nemesis.kilowatch.core.CarPaint.Paint x : com.nemesis.kilowatch.core.CarPaint.list(one[1])) { sp.edit().putString("carColor", x.id).apply(); shot(v, dir, "26-" + (one[0] == null ? "" : "ev6-") + x.id + "-" + name); }
+            int was = v.page, sec = v.section; v.page = 3; v.section = 0; v.menuSub = 1; shot(v, dir, "26-colors" + (one[0] == null ? "" : "-ev6")); v.page = was; v.section = sec; v.menuSub = 0;
+        }
+        DashView.carShown = null; v.carImg = null; v.carTried = false;
+        int was = v.page, sec = v.section; v.page = 3; v.section = 0; v.menuSub = 1; shot(v, dir, "26-colors");
+        sp.edit().remove("carColor").apply(); v.menuSub = 0; shot(v, dir, "26-row"); v.page = was; v.section = sec;
     }
 
     /** every settings list, scrolled to its end */
     static void lists(DashView v, File dir, String name) {
-        int[][] all = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 2, 0, 1 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 1, 0 }, { 4, 2, 0 }, { 4, 3, 0 }, { 5, 0, 0 }, { 6, 0, 0 } };
+        int[][] all = { { 0, 0, 0 }, { 0, 0, 1 }, { 1, 0, 0 }, { 2, 0, 0 }, { 2, 0, 1 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 1, 0 }, { 4, 2, 0 }, { 4, 3, 0 }, { 5, 0, 0 }, { 6, 0, 0 } };
         for (int[] a : all) {
             v.page = 3; v.section = a[0]; v.remotePage = a[1]; v.menuSub = a[2];
             draw(v);

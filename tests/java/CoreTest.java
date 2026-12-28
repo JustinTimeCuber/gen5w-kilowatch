@@ -156,6 +156,24 @@ public class CoreTest {
         Snapshot s = Decoder.decode(realAc().set("DISPLAY_SOC", 127).set("TARGET_SOC_SLOW", 160), 0);   // 63.5 %, AC limit 80
         ChargePlan p = Stop.plan(s);
         check(p != null && p.acLimit == 60 && p.dcLimit == -1, "stop: AC limit to 60% at 63.5%, DC left alone");
+        {   // the car in the owner's colour: only the paint, its shape kept, how see-through each pixel is kept
+            int w = 200, h = 260, g = 0xFF5A5A5A; int[] car = new int[w * h], mask = new int[w * h];
+            java.util.Arrays.fill(car, g); for (int i = 0; i < w * h / 2; i++) mask[i] = 0xFFFFFFFF;
+            car[0] = 0x802D2D2D; car[w * h - 1] = 0xFF123456;
+            float base = CarPaint.base(car, w);
+            CarPaint.Paint[] five = CarPaint.list("car_top.png"), six = CarPaint.list("car_top_ev6.png"), other = CarPaint.list("car_top_ioniq6.png");
+            int[] matte = car.clone(), light = car.clone(); for (int i = 1; i < w; i++) light[i] = 0xFFA0A0A0; matte = light.clone();
+            CarPaint.paint(car, mask, other[9], base);
+            CarPaint.paint(light, mask, five[2], base); CarPaint.paint(matte, mask, five[3], base);
+            check(Math.abs(base - 0x5A) <= 1 && Math.abs((car[1] >> 16 & 255) - 0x9C) <= 3 && Math.abs((car[1] & 255) - 0x30) <= 3 && car[0] >>> 24 == 0x80 && (car[0] >> 16 & 255) < (car[1] >> 16 & 255) * 0.6f
+                && car[w * h - 2] == g && car[w * h - 1] == 0xFF123456, "car colour: paint only, light and shade kept " + base + " " + Integer.toHexString(car[1]));
+            check((light[1] >> 8 & 255) / (float) (light[w + 1] >> 8 & 255) > 1.15f && (matte[1] >> 8 & 255) / (float) (matte[w + 1] >> 8 & 255) < 1.2f && Math.abs((matte[w + 1] >> 8 & 255) - 0x77 * 0.85f) <= 3,
+                "car colour: a matte one has no bright spots " + Integer.toHexString(matte[1]) + " " + Integer.toHexString(matte[w + 1]));
+            java.util.Set<String> ids = new java.util.HashSet<String>(); int n = 0;
+            for (CarPaint.Paint[] l : new CarPaint.Paint[][] { five, six, other }) for (int i = 1; i < l.length; i++) { ids.add(l[i].id); n++; }
+            check(ids.size() == n && n == 27 && CarPaint.index(other, "red") == 9 && CarPaint.index(five, null) == 0 && CarPaint.index(five, "runway-red") == 0 && CarPaint.index(six, "runway-red") == 9
+                && Backup.keeps("settings", "carColor"), "car colour: each car its own; one of another car's is the picture as it comes, and it's in a backup");
+        }
         check(Level.whole(s.soc) == 63 && Level.whole(63f) == 63 && Level.whole(64f) == 64 && Level.whole(99.5f) == 99 && Level.whole(100f) == 100
             && Level.gain(49.5f, 63.5f) == 14 && Level.gain(63f, 63.5f) == 0, "level: 63.5 % reads 63, as in the cluster");
         Changes ch = Changes.between(ChargePlan.fromCar(s), p);

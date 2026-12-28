@@ -1,6 +1,6 @@
-# Energy page: plan for 0.2.3
+# Energy page: plan for 0.2.2
 
-Agreed with Nick, 2026-12-28, from mockups. Steps 1 and 2 are built (not yet on a car); 3 and 4 are next.
+Agreed with Nick, 2026-12-28, from mockups. Steps 1 and 2 are built (not yet on a car); 3 and 4 come later.
 
 ## Build order
 

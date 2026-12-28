@@ -11,11 +11,16 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.3";
+    static final String ID = "0.2.2";
     static final String[] LINES = {
-        "The Energy page has a new layout, and glides from one reading to the next instead of jumping.",
-        "Its chart: blue is energy out, green is energy back. Tap it for this drive, and for mi/kWh along the way.",
-        "The range there turns amber when you're using clearly more than the car expects.",
+        "The Energy page has a new layout, and moves smoothly.",
+        "Tap its chart for this drive, or for mi/kWh along the way.",
+        "Its range turns amber if you're using more than the car expects.",
+        "Your car in its own color: Settings > Changing settings.",
+        "A star key can open the Energy page, and a long press can do more.",
+        "Fixed: star keys were reset by a restart or a long press.",
+        "If yours were reset, set them again: Settings > Keys and pop-ups.",
+        "Fixed: an Ioniq 6's charge port could be opened but not closed.",
     };
 
     /** true once after an update that brought new LINES */

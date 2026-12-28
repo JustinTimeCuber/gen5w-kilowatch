@@ -1625,17 +1625,36 @@ final class DashView extends View {
 
     static String carShown;   // the preview's choice
 
+    private int carColor;   // the colour carImg is in (CarPaint)
+    private com.nemesis.kilowatch.core.CarPaint.Paint[] paints() { return com.nemesis.kilowatch.core.CarPaint.list(carFile()); }
+
     private void carImage() {
+        int want = com.nemesis.kilowatch.core.CarPaint.index(paints(), prefs().getString("carColor", null));
+        if (want != carColor) { carImg = null; carTried = false; }
         if (carImg == null && !carTried) {
-            carTried = true;
+            carTried = true; carColor = want;
             String file = carFile();
             boolean six = file.endsWith("ioniq6.png");   // its port sits further forward
             portX = six ? 1230 : 1290; portY = six ? 267 : 263;
             try {
                 java.io.InputStream in = getContext().getAssets().open(file);
                 try { carImg = android.graphics.BitmapFactory.decodeStream(in); } finally { in.close(); }
-            } catch (Exception ignored) { }
+                if (want > 0) carImg = painted(carImg, file.replace("car_top", "paint"), want);
+            } catch (Exception ignored) { }   // the paint only: grey, as it comes
         }
+    }
+
+    /** the picture with its paint in the owner's colour; done once, when it's opened or the colour changes */
+    private Bitmap painted(Bitmap car, String mask, int color) throws java.io.IOException {
+        java.io.InputStream in = getContext().getAssets().open(mask);
+        Bitmap m;
+        try { m = android.graphics.BitmapFactory.decodeStream(in); } finally { in.close(); }
+        int w = car.getWidth(), h = car.getHeight();
+        if (m == null || m.getWidth() != w || m.getHeight() != h) return car;
+        int[] a = new int[w * h], b = new int[w * h];
+        car.getPixels(a, 0, w, 0, 0, w, h); m.getPixels(b, 0, w, 0, 0, w, h);
+        com.nemesis.kilowatch.core.CarPaint.paint(a, b, paints()[color], com.nemesis.kilowatch.core.CarPaint.base(a, w));
+        return Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888);
     }
 
     /** the top-down car (front to the left) with the battery lit inside the floor */
@@ -4113,6 +4132,7 @@ final class DashView extends View {
     String crumbs() {
         if (page != 3) return "";
         if (section == 4 && remotePage > 0) return REMOTE[remotePage - 1];
+        if (section == 0 && menuSub > 0) return "Car color";
         return section == 2 && menuSub > 0 ? menuSub == 1 ? "Head unit star key" : "Steering wheel star key" : "";
     }
 
@@ -4121,7 +4141,7 @@ final class DashView extends View {
         LB = low(620); LR = roomy ? 1408 : 1340; GL = LR + 54;
         final float step = roomy ? 79 : 86;
         final Context ctx = getContext();
-        if (section != 2) menuSub = 0;
+        if (section != 2 && section != 0) menuSub = 0;
         for (int i = 0; i < SECTIONS.length; i++) {
             final int k = i;
             float y = LT + i * step;
@@ -4153,15 +4173,47 @@ final class DashView extends View {
     }
 
     private void listChanges(SharedPreferences sp, Context ctx) {
+        if (menuSub > 0) { listColors(sp); return; }
         boolean allow = sp.getBoolean("allowChanges", true);
         check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting Smart charging's changes back first, then off"
             : allow ? "Each change is sent when you tap it, and read back" : "Off: Kilowatch only reads", allow, new Runnable() { public void run() { switchChanges(); } });
-        heading("With ccNC");
+        heading("On screen");
+        opens("Car color", paints()[com.nemesis.kilowatch.core.CarPaint.index(paints(), sp.getString("carColor", null))].name, sub(1));
         check("Look like ccNC", "Full screen, with its bars, theme and font", CcncLook.wanted(ctx), new Runnable() { public void run() { switchLook(); } });
         note("If you change off-peak hours in ccNC, Smart charging leaves them alone until you next plug in.", DIM);
         endList();
         guide("Covers everything Kilowatch can send to the car: charge limits, AC current, off-peak hours, departures, full charges, Stop charging and preconditioning. "
             + "The car keeps what it was sent after you switch this off.", 108);
+    }
+
+    /** the car's colour: its maker's (CarPaint), all ten at once, the car itself beside them, changing as they're tapped */
+    private void listColors(final SharedPreferences sp) {
+        final com.nemesis.kilowatch.core.CarPaint.Paint[] list = paints();
+        final int now = com.nemesis.kilowatch.core.CarPaint.index(list, sp.getString("carColor", null)), across = 5;
+        float w = (LR - LL - 40) / across, h = 208;   // most names take two lines
+        for (int row = 0; row * across < list.length; row++) {
+            if (!take(h, null)) continue;
+            for (int i = row * across; i < list.length && i < (row + 1) * across; i++) {
+                final int k = i;
+                float x = LL + 20 + (i % across + 0.5f) * w, y = ly - h + 68;
+                p.setStyle(Paint.Style.FILL); plain = true;
+                p.setColor(list[i].color); c.drawCircle(x, y, 40, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(com.nemesis.kilowatch.core.Skin.light() ? 0x66203040 : 0x66FFFFFF); c.drawCircle(x, y, 40, p);
+                plain = false;
+                if (i == now) { p.setStrokeWidth(4); p.setColor(CYAN); c.drawCircle(x, y, 49, p); }
+                p.setStyle(Paint.Style.FILL);
+                String n = list[i].name; int cut = n.indexOf(' ');
+                if (cut > 0 && n.indexOf(' ', cut + 1) > 0 && cut < 6) cut = n.indexOf(' ', cut + 1);
+                text(cut < 0 ? n : n.substring(0, cut), x, y + 82, 28, i == now ? TEXT : DIM, i == now ? medium : regular, Paint.Align.CENTER);
+                if (cut > 0) text(n.substring(cut + 1), x, y + 114, 28, i == now ? TEXT : DIM, i == now ? medium : regular, Paint.Align.CENTER);
+                rowHit(x - w / 2 + 2, ly - h, x + w / 2 - 2, ly, new Runnable() { public void run() { sp.edit().putString("carColor", list[k].id).apply(); } });
+            }
+        }
+        endList();
+        carImage();
+        float room = Math.min(1876 + E - GL, 620);
+        if (carImg != null) { r.set(GL, 108, GL + room, 108 + room * 391 / 760); p.setColor(0xFFFFFFFF); p.setFilterBitmap(true); c.drawBitmap(carImg, null, r, p); }
+        guide("Matched by eye, and a little dimmer than in daylight. The battery and the glow keep their colors, as they show what the car is doing.", 108 + room * 391 / 760 + 44);
     }
 
     private void listSmart(final SharedPreferences sp, final Context ctx, Snapshot s) {

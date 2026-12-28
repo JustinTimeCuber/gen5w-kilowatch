@@ -42,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color; then 0.2.3: the Energy page (`notes/energy-page.md`, branch `energy-page`). Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color, the Energy page (one release: Nick, 2026-12-28; `notes/energy-page.md`), the charge port on an Ioniq 6. Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -173,6 +173,10 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   charges in our logs: 84 and 87 % reached the battery; Ioniq5_CAN's 95 % is the converter alone). DC, and "away" faster than 12 kW: nothing added.
   Sessions from before 0.1.2 keep their cost.
 - Battery level as a whole percent: `core/Level` (Jacob, 2026-12-27: 64 % here, 63 in the car). The car sends half percents and its screens and ccNC drop the half; never `Math.round` a level (the phone page and the server too). Logs, the status JSON and Home Assistant keep the half.
+- Car color (0.2.2; Nick, 2026-12-27; Settings > Changing settings > Car color, `carColor`, in backups): `core/CarPaint` puts one of ten colours on the grey picture where its mask
+  (`app/assets/paint*.png`, from `tools/car_masks.py`: run it for a new car picture) says there's paint, once per change (`DashView.painted`). The Ioniq 5 and the EV6 have their makers' paints of
+  2022-2024 by name (Nick, 2026-12-28), an Ioniq 6 plain colours. No maker publishes screen values: matched by eye, in daylight; `paint` dims them (`DAY`) and takes the bright spots off a
+  matte one. Correct one when an owner says it's off. Ids never change. A new picture: grey, its paint clearly brighter than glass and trim. Preview `26-*`. Not yet on a car.
 - Energy added while charging (`core/Added`, `Session.shown`; Nick, 2026-12-26): the level's half percents are some 4 min apart at 7 kW, so between them the power (AC less the usual losses) is added up,
   kept within the level's figure and one step above it. Only shown (dash, phone page, server, Home Assistant): the log and cost use `kwh`. Test: `CoreTest.added`.
 - Energy page (`DashView.energy`, page 4, second on the rail; owner's call, 2026-12-24: its own page, not on the Charging page): the battery with a
@@ -192,11 +196,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   that whole kWh: exact at each step, right again after a restart. A total that doesn't fit the four (`fits`) isn't used for that drive. Older drives, and cars without it: `guess`, a share of
   the four (`LOST` 10.5 %, or the owner's own from 15 kWh of measured drives, `learn`), written empty and shown with "≈". Everything that adds up a drive must take all five; power now has four.
   One car, one drive so far. A pass over every calculated figure followed (0.2.1): `ELECTRIC_DTE` reads 0 for a moment as the car goes on or off (no reading above 5 %); a temperature is rounded once, in the unit shown (`Format.temp`); every drive goes to the server once more (`cloudLosses`). -40 outside is no reading (the same car gave nothing else); it would have warmed and defrosted every morning. Test: `CoreTest.batteryTotal`.
-- Energy page's layout (0.2.3; Nick, 2026-12-28; `notes/energy-page.md`): this drive's mi/kWh is the big number, units are in the table's headings, a part with nothing now and all
+- Energy page's layout (0.2.2; Nick, 2026-12-28; `notes/energy-page.md`): this drive's mi/kWh is the big number, units are in the table's headings, a part with nothing now and all
   drive is grey. The chart: blue over its line, green under it, no gradient along it. A tap anywhere on it goes from the last 10 minutes to this drive (kW over its time) to its mi/kWh
   (over its distance, dotted: the usual), kept in `energyView`; beside each part's name its own last 10 minutes on its own scale (`trends`; back on 2026-12-28, Nick missed them); the last two from `core/Ride`, in memory. Range is the car's own; ours only as a warning (`Ride.atRate`: under 90 % of the
   car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`.
-- Energy page's motion (`core/Glide`, 0.2.3; Nick, 2026-12-28): a new reading's ribbons, battery colour and chart (scale and newest point) glide there in 0.7 s,
+- Energy page's motion (`core/Glide`, 0.2.2; Nick, 2026-12-28): a new reading's ribbons, battery colour and chart (scale and newest point) glide there in 0.7 s,
   never past it, done before the next reading. The ribbons' thickness glides with its sign (`flows`), not the kW: that would swell the other three on the way through
   nothing. Numbers and words are never animated (he tried it: distracting). Their paths are made per frame only while something moves. At once when the page
   was away for 3 s, and in the preview's still pictures (`animations`). Preview `16i*`. Not yet on a car: see that it doesn't stutter.
