@@ -4733,6 +4733,7 @@ final class DashView extends View {
         r.set(420, 60, 1500, 660); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(420, 60, 1500, 660);
         text("Support Kilowatch", 468, 128, 36, TEXT, light, Paint.Align.LEFT);
+        text("Made by Nicholas Torkos (zpoon)", 1452, 128, 26, DIM, regular, Paint.Align.RIGHT);
         text("It's free and stays free. If it's useful to you, you can chip in here. Thank you!", 468, 170, 26, DIM, regular, Paint.Align.LEFT);
         if (koFi == null) {
             koFi = Qr.encode("https://ko-fi.com/zpoon".getBytes(), -1);
