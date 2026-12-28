@@ -242,7 +242,7 @@ public final class Preview {
             }
             tap(v, 1500, 640); say("a tap on the chart goes on to the drive", DashView.energyView == 1); shot(v, out, "16j-energy-this-drive"); themed(v, out, "energy-drive");
             tap(v, 400, 640); shot(v, out, "16k-energy-efficiency"); themed(v, out, "energy-efficiency");
-            Monitor.latest.miles = false; shot(v, out, "16k-energy-efficiency-km"); Monitor.latest.miles = true;
+            { Snapshot mi = Monitor.latest; Monitor.latest = energy(18, 75, 0, 125, now); Monitor.latest.driveWh = mi.driveWh; Monitor.latest.miles = false; shot(v, out, "16k-energy-efficiency-km"); Monitor.latest = mi; }
             Monitor.ride.atRate = 252; shot(v, out, "16l-energy-range"); themed(v, out, "energy-range"); Monitor.ride.atRate = Float.NaN;
             tap(v, 400, 640); say("and back to the last ten minutes", DashView.energyView == 0);
             com.nemesis.kilowatch.core.Ride was = Monitor.ride; Monitor.ride = new com.nemesis.kilowatch.core.Ride(); DashView.energyView = 1; shot(v, out, "16m-energy-drive-starting"); DashView.energyView = 0; Monitor.ride = plain;
