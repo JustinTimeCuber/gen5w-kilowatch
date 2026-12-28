@@ -110,10 +110,12 @@ class SelfHosted(unittest.TestCase):
         st, r = api(base, "/api/car/status", {"state": "ac", "battery": 63.0, "power_kw": 6.6, "charging": True,
                                              "control": True, "stopped": False, "vin": "SHOULD-NOT-BE-KEPT",
                                              "precondition": "on", "full_charge": "monthly", "full_charge_back": "AC 80%",
-                                             "month_kwh": 120.4, "month_cost": 9.5, "month_free_kwh": 40.0}, tok)
+                                             "month_kwh": 120.4, "month_cost": 9.5, "month_free_kwh": 40.0,
+                                             "minutes_left": 550}, tok)
         self.assertEqual((st, r["commands"]), (200, []))
         self.assertNotIn("vin", k.q1("SELECT status FROM cars")["status"], "only known status keys are kept")
         page = b.get("/")
+        self.assertIn("9 hr 10 min", page, "time left in hours and minutes, as in the car")
         self.assertIn("63%", page)
         self.assertIn("Warming the battery", page)
         self.assertIn("then back to AC 80%", page)

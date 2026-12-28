@@ -291,6 +291,12 @@ def fmt(v, d=0, unit=""):
     return "—" if v is None else ("%." + str(d) + "f%s") % (float(v), unit)
 
 
+def duration(minutes):
+    """as on the car's screen (Format.duration): 45 min, 9 hr 10 min"""
+    m = int(minutes)
+    return "%d min" % m if m < 60 else "%d hr %02d min" % (m // 60, m % 60)
+
+
 def level(v):
     """a battery level as the car shows it: the half percent dropped, not rounded up"""
     return None if v is None else int(float(v) + 0.01)
@@ -301,7 +307,7 @@ def car_card(car, csrf):
     rows = []
     if s.get("charging"):
         rows += [("Power", fmt(s.get("power_kw"), 1, " kW (estimated)" if s.get("power_estimated") else " kW")),
-                 ("Time to limit", "—" if s.get("minutes_left") is None else "%d min" % s["minutes_left"])]
+                 ("Time to limit", "—" if s.get("minutes_left") is None else duration(s["minutes_left"]))]
     if s.get("session_kwh") is not None:
         rows.append(("Added this session", fmt(s["session_kwh"], 1, " kWh")))
     rows += [("Range", fmt(s.get("range"), 0, " " + s.get("range_unit", ""))),
