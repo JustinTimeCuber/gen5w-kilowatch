@@ -1644,6 +1644,23 @@ final class DashView extends View {
         }
     }
 
+    private final RadialGradient[] halos = new RadialGradient[2];
+
+    /** a soft light behind a dark car, or shade behind a light one on a light theme (Nick, 2026-12-28); none for the colours that stand out by themselves */
+    private void halo(float l, float t, float w) {
+        boolean light = com.nemesis.kilowatch.core.Skin.light();
+        com.nemesis.kilowatch.core.CarPaint.Paint[] list = paints();
+        float need = com.nemesis.kilowatch.core.CarPaint.need(list[com.nemesis.kilowatch.core.CarPaint.index(list, prefs().getString("carColor", null))], light);
+        if (need <= 0 || words != null) return;
+        int k = light ? 1 : 0, color = light ? 0x24323E : 0xA9BECD;
+        if (halos[k] == null) halos[k] = new RadialGradient(0, 0, 100, new int[] { tint(color, 0x74), tint(color, 0x68), tint(color, 0x28), tint(color, 0) }, new float[] { 0, 0.55f, 0.78f, 1 }, Shader.TileMode.CLAMP);
+        float h = w * 391 / 760;
+        c.save(); c.translate(l + w * 0.479f, t + h * 0.443f); c.scale(w * 0.0061f, h * 0.0067f);   // the body's middle in the pictures
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFF000000); p.setAlpha(Math.round(255 * need)); p.setShader(halos[k]);
+        c.drawCircle(0, 0, 100, p);
+        p.setShader(null); p.setAlpha(255); c.restore();
+    }
+
     /** the picture with its paint in the owner's colour; done once, when it's opened or the colour changes */
     private Bitmap painted(Bitmap car, String mask, int color) throws java.io.IOException {
         java.io.InputStream in = getContext().getAssets().open(mask);
@@ -1670,6 +1687,7 @@ final class DashView extends View {
         float[][] rings = { { 400, 66, 0x30 }, { 320, 52, 0x55 }, { 230, 36, 0x75 } };
         for (float[] g : rings) { p.setColor(tint(A, (int) g[2])); r.set(992 - g[0], 560 - g[1], 992 + g[0], 560 + g[1]); c.drawOval(r, p); }
         p.setStyle(Paint.Style.FILL);
+        halo(CAR_L, CAR_T, 760);
         // the car: the maintainer's licensed renders (carFile, app/assets/NOTICE.md), front to the left, darkened
         carImage();
         if (carImg != null) {
@@ -1938,6 +1956,7 @@ final class DashView extends View {
         if (flow.step(now)) moved = flowing = true;
         boolean charging = s.state == Snapshot.State.AC || s.state == Snapshot.State.DC, v2l = s.state == Snapshot.State.V2L;
         c.save(); c.translate(cx - 122 * k, cy - 205 * k); c.scale(k, k);
+        halo(122, 205, 520);
         if (carImg != null) { r.set(122, 205, 642, 472.5f); p.setColor(0xFFFFFFFF); p.setFilterBitmap(true); c.drawBitmap(carImg, null, r, p); }
         cells(s, 241, PACK_T, 266.5f, 58.8f, 4.1f, charging || v2l ? unthemed(accent(s)) : mix(unthemed(CYAN), GREEN, flow.get(8)), now, charging, v2l);
         c.restore();
@@ -4212,6 +4231,7 @@ final class DashView extends View {
         endList();
         carImage();
         float room = Math.min(1876 + E - GL, 620);
+        halo(GL, 108, room);
         if (carImg != null) { r.set(GL, 108, GL + room, 108 + room * 391 / 760); p.setColor(0xFFFFFFFF); p.setFilterBitmap(true); c.drawBitmap(carImg, null, r, p); }
         guide("Matched by eye, and a little dimmer than in daylight. The battery and the glow keep their colors, as they show what the car is doing.", 108 + room * 391 / 760 + 44);
     }

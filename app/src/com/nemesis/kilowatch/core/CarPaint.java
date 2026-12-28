@@ -92,6 +92,12 @@ public final class CarPaint {
         }
     }
 
+    /** how much a car in this paint needs something behind it to stand out, 0-1: a dark one on a dark page, a light one on a light theme */
+    public static float need(Paint paint, boolean lightPage) {
+        float l = (0.299f * (paint.color >> 16 & 255) + 0.587f * (paint.color >> 8 & 255) + 0.114f * (paint.color & 255)) * DAY;
+        return Math.max(0, Math.min(1, lightPage ? (l - 140) / 50 : (62 - l) / 44));
+    }
+
     private static int mix(float from, float to, float a) { return Math.max(0, Math.min(255, Math.round(from + (to - from) * a))); }
 
     /** how bright the bonnet is: the middle of its pixels (the same place in every picture) */

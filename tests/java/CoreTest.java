@@ -169,6 +169,8 @@ public class CoreTest {
                 && car[w * h - 2] == g && car[w * h - 1] == 0xFF123456, "car colour: paint only, light and shade kept " + base + " " + Integer.toHexString(car[1]));
             check((light[1] >> 8 & 255) / (float) (light[w + 1] >> 8 & 255) > 1.15f && (matte[1] >> 8 & 255) / (float) (matte[w + 1] >> 8 & 255) < 1.2f && Math.abs((matte[w + 1] >> 8 & 255) - 0x77 * 0.85f) <= 3,
                 "car colour: a matte one has no bright spots " + Integer.toHexString(matte[1]) + " " + Integer.toHexString(matte[w + 1]));
+            check(CarPaint.need(five[6], false) == 1 && CarPaint.need(six[6], false) == 1 && CarPaint.need(six[7], false) > 0.3f && CarPaint.need(five[0], false) == 0 && CarPaint.need(five[7], false) < 0.1f && CarPaint.need(five[1], false) == 0
+                && CarPaint.need(five[1], true) == 1 && CarPaint.need(five[6], true) == 0 && CarPaint.need(five[2], true) == 0, "car colour: light behind the dark ones, shade behind the white ones on a light page");
             java.util.Set<String> ids = new java.util.HashSet<String>(); int n = 0;
             for (CarPaint.Paint[] l : new CarPaint.Paint[][] { five, six, other }) for (int i = 1; i < l.length; i++) { ids.add(l[i].id); n++; }
             check(ids.size() == n && n == 27 && CarPaint.index(other, "red") == 9 && CarPaint.index(five, null) == 0 && CarPaint.index(five, "runway-red") == 0 && CarPaint.index(six, "runway-red") == 9

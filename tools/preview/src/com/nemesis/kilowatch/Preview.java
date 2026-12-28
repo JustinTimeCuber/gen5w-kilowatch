@@ -877,6 +877,12 @@ public final class Preview {
         DashView.carShown = null; v.carImg = null; v.carTried = false;
         int was = v.page, sec = v.section; v.page = 3; v.section = 0; v.menuSub = 1; shot(v, dir, "26-colors");
         sp.edit().remove("carColor").apply(); v.menuSub = 0; shot(v, dir, "26-row"); v.page = was; v.section = sec;
+        for (String[] x : new String[][] { { "nebula", "abyss-black" }, { "starfield", "abyss-black" }, { "day", "atlas-white" }, { "day", "abyss-black" } }) {   // hardest to see: black on the night sky, white on a light theme
+            CcncLook.Theme t = CcncLook.builtIn(x[0], 0); if (t.wall != null) t.picture = sky(x[0].equals("starfield")); CcncLook.use(t); v.restyle();
+            sp.edit().putString("carColor", x[1]).apply(); shot(v, dir, "26-" + x[0] + "-" + x[1] + "-" + name);
+        }
+        CcncLook.use(null); v.restyle();
+        sp.edit().remove("carColor").apply();
     }
 
     /** every settings list, scrolled to its end */
