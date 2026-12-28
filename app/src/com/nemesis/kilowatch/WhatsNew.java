@@ -16,6 +16,7 @@ final class WhatsNew {
         "Fixed: the steering wheel's star key was forgotten after a restart.",
         "Fixed: holding a star key reset it.",
         "New: a long press of a star key can do something of its own.",
+        "New: a star key can open the Energy page.",
         "If your keys were reset, set them once more: Settings, Keys and pop-ups.",
     };
 

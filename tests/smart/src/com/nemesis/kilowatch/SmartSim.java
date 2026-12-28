@@ -278,6 +278,14 @@ public class SmartSim {
         StarKey.setWheel(c, StarKey.OPEN); StarKey.setWheel(c, StarKey.OFF);
         com.hkmc.mode.IModeManager.Stub.restart();
         check(StarKey.WHEEL_NONE.equals(p.get(wheel)), "star keys: off, the wheel's is None again");
+        boolean every = StarKey.WORDS.length == StarKey.NAMES.length;
+        for (int i = 1; i < StarKey.NAMES.length; i++) {
+            StarKey.setWheel(c, i); StarKey.setHeadUnit(c, i); com.hkmc.mode.IModeManager.Stub.restart();
+            StarKey.setHold(c, true, i);
+            every &= StarKey.wheel() == i && StarKey.headUnit() == i && StarKey.Held.todo(c, StarKey.WHEEL_NONE, 2, false) == i;
+        }
+        check(every && StarKey.of("com.nemesis.kilowatch.action.OPEN_ENERGY") == StarKey.ENERGY, "star keys: every choice, on both keys and held");
+        StarKey.setHold(c, true, StarKey.OFF); StarKey.setWheel(c, StarKey.OFF); StarKey.setHeadUnit(c, StarKey.PORT);   // as before
         com.hkmc.mode.IModeManager.Stub.asInterface(null).setKey(5, "com.hkmc.intent.action.MAP_SHORTCUT");
         StarKey.setWheel(c, StarKey.PORT); StarKey.setWheel(c, StarKey.PRECONDITION); StarKey.setWheel(c, StarKey.OFF);
         check("com.hkmc.intent.action.MAP_SHORTCUT".equals(p.get(wheel)), "star keys: off, back to the car's own choice");

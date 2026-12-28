@@ -41,11 +41,13 @@ public final class MainActivity extends Activity {
         keys(i);
     }
 
-    /** a held star key opens its page (StarKey.Held) */
+    /** the page asked for: a held star key opens the keys' (StarKey.Held), "Open Energy" the Energy page */
     private void keys(Intent i) {
-        if (i == null || !i.getBooleanExtra("keys", false)) return;
-        view.go(3);
-        view.section = 2;
+        boolean energy = i != null && i.getBooleanExtra("energy", false);
+        if (i == null || !energy && !i.getBooleanExtra("keys", false)) return;
+        if (energy && view.page == 4) return;
+        view.go(energy ? 4 : 3);
+        if (!energy) view.section = 2;
         view.invalidate();
     }
 

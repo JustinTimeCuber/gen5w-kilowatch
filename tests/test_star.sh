@@ -96,6 +96,17 @@ $SH "$ROOT/package/scripts/post.sh" >/dev/null
 echo "off 12" > "$T/data/files/star-wheel"; $SH "$SVC" >/dev/null
 [ "$(prop persist.sys.key.swrccustom)" = com.example.mine ] || fail "off after open: the car's own choice"
 echo "ok   star keys can open Kilowatch"
+ENERGY=com.nemesis.kilowatch.action.OPEN_ENERGY
+echo "energy 13" > "$T/data/files/star-wheel"; $SH "$SVC" >/dev/null
+[ "$(prop persist.sys.key.swrccustom)" = "$ENERGY" ] || fail "energy: the wheel key opens the Energy page"
+$SH "$ROOT/package/scripts/preun.sh"
+[ "$(prop persist.sys.key.swrccustom)" = com.mobis.intent.action.SWRC_CUSTOM_SHORTCUT ] || fail "energy key back to None"
+$SH "$ROOT/package/scripts/post.sh" >/dev/null
+[ "$(prop persist.sys.key.swrccustom)" = "$ENERGY" ] || fail "an update keeps the energy key"
+echo "off 14" > "$T/data/files/star-wheel"; $SH "$SVC" >/dev/null
+[ "$(prop persist.sys.key.swrccustom)" = com.example.mine ] || fail "off after energy: the car's own choice"
+for a in $(grep -o '"com.nemesis.kilowatch.action[^"]*"' "$ROOT/kilowatch/mod.json" | tr -d '"'); do grep -q "\"$a\"" "$ROOT/app/AndroidManifest.xml" || fail "$a isn't in the manifest"; done
+echo "ok   star keys can open the Energy page"
 # the car's own copies of the keys, one per driver profile: None after an uninstall, ours again after an update
 mkdir -p "$T/oem"; O=$T/oem
 echo "$STAR" > "$O/0_persist.sys.key.swrccustom"; echo "$PORT" > "$O/1_persist.sys.key.custom"

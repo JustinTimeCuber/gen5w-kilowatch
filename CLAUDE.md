@@ -340,7 +340,8 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   plugged in, opens otherwise, each with its own checks); what happened shows as the car's own toast. With HMG-API, `kilowatch/mod.json`
   `star_key` offers both in ButtonSettings (HMG-API's launcher receiver sends the broadcast).
   Without HMG-API (NEMESIS package), Settings > Keys and pop-ups gives each key Off / Precondition /
-  Charge port / Open Kilowatch: the head unit's ★ from the app (`StarKey.setHeadUnit`: the mode service's
+  Charge port / Open Kilowatch (the page it was on) / Open Energy (0.2.2; fixed choices rather than a page picker, Nick, 2026-12-27; `...action.OPEN_ENERGY`, a new action goes in the
+  manifest, mod.json and the three package scripts too): the head unit's ★ from the app (`StarKey.setHeadUnit`: the mode service's
   `setCustomKey`, no caller check, takes effect at once; the car's own previous action kept in
   `starPrev`); both keys through the mode service since 0.2.2: the wheel's is `setKey(5, action)`, as the car's own page and ccNC do. It saves a copy per driver
   profile (`/oem_data/mode/<n>_persist.sys.key.*`) and goes back to that at every start (`onSystemReady`), so the wheel's key, until then only a property set as root, was None after a restart; a press

@@ -55,6 +55,11 @@
         "id": "open",
         "title": "Kilowatch: Open",
         "broadcast": "com.nemesis.kilowatch.action.OPEN"
+      },
+      {
+        "id": "open_energy",
+        "title": "Kilowatch: Open Energy",
+        "broadcast": "com.nemesis.kilowatch.action.OPEN_ENERGY"
       }
     ]
   }

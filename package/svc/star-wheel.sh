@@ -29,6 +29,7 @@ FORGET=$DATA/files/forget-drives
 STAR=com.nemesis.kilowatch.action.PRECONDITION
 PORT=com.nemesis.kilowatch.action.CHARGE_PORT
 OPEN=com.nemesis.kilowatch.action.OPEN
+ENERGY=com.nemesis.kilowatch.action.OPEN_ENERGY
 WHEEL_NONE=com.mobis.intent.action.SWRC_CUSTOM_SHORTCUT
 POLL=${KWT_STAR_POLL:-2}
 PASSES=${KWT_STAR_PASSES:-0}
@@ -36,7 +37,7 @@ mkdir -p "$STATE" 2>/dev/null
 
 log() { echo "$(date 2>/dev/null) $*"; }
 
-ours() { [ "$1" = "$STAR" ] || [ "$1" = "$PORT" ] || [ "$1" = "$OPEN" ]; }
+ours() { [ "$1" = "$STAR" ] || [ "$1" = "$PORT" ] || [ "$1" = "$OPEN" ] || [ "$1" = "$ENERGY" ]; }
 
 set_to() {
     [ "$cur" = "$1" ] && return 0
@@ -52,6 +53,7 @@ apply() {
         on) set_to "$STAR" Precondition ;;
         port) set_to "$PORT" "Open charge port" ;;
         open) set_to "$OPEN" "Open Kilowatch" ;;
+        energy) set_to "$ENERGY" "Open Energy" ;;
         off)
             ours "$cur" || return 0
             to=$(cat "$PREV" 2>/dev/null)

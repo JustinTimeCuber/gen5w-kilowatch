@@ -47,6 +47,7 @@
         <action android:name="com.nemesis.kilowatch.action.PRECONDITION" />
         <action android:name="com.nemesis.kilowatch.action.CHARGE_PORT" />
         <action android:name="com.nemesis.kilowatch.action.OPEN" />
+        <action android:name="com.nemesis.kilowatch.action.OPEN_ENERGY" />
         <!-- for other apps' routines, with the same checks (docs/integration.md) -->
         <action android:name="com.nemesis.kilowatch.action.FULL_CHARGE" />
         <action android:name="com.nemesis.kilowatch.action.SKIP_TONIGHT" />

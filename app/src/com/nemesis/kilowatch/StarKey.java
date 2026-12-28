@@ -8,7 +8,7 @@ import com.nemesis.kilowatch.core.Snapshot;
 
 /**
  * The ★ key (head unit or steering wheel). Through HMG-API, kilowatch/mod.json offers
- * "Kilowatch: Precondition", "Kilowatch: Charge port" and "Kilowatch: Open" in the car's button settings;
+ * "Kilowatch: Precondition", "Kilowatch: Charge port", "Kilowatch: Open" and "Kilowatch: Open Energy" in the car's button settings;
  * with the NEMESIS package, Settings > Keys and pop-ups points a key at one of them. A press sends
  * the chosen action here.
  *   Precondition works like the button on the Charging page: starts the car's battery warming,
@@ -16,28 +16,30 @@ import com.nemesis.kilowatch.core.Snapshot;
  *   conditioning on, cold enough).
  *   Charge port works like the button under the car: opens the port, or closes it while the car
  *   reports it open and nothing is plugged in; only in Park, changes allowed (ChargePort.toggle).
- *   Open Kilowatch brings its screen up.
+ *   Open Kilowatch brings its screen up, on the page it was on; Open Energy goes to the Energy page.
  * What happened shows as the car's own toast, since Kilowatch's screen is usually not open.
  */
 public final class StarKey extends BroadcastReceiver {
     static final String ACTION = "com.nemesis.kilowatch.action.PRECONDITION";
     static final String ACTION_PORT = "com.nemesis.kilowatch.action.CHARGE_PORT";
     static final String ACTION_OPEN = "com.nemesis.kilowatch.action.OPEN";
+    static final String ACTION_ENERGY = "com.nemesis.kilowatch.action.OPEN_ENERGY";
     /** for other apps' routines (ccNC Automation; docs/integration.md), not for the keys: what the buttons "100% once" and
      *  "Skip tonight" do, with the same checks. Extra "on" (boolean): PRECONDITION and FULL_CHARGE start or cancel, and CHARGE_PORT opens or closes, instead of toggling */
     static final String ACTION_FULL = "com.nemesis.kilowatch.action.FULL_CHARGE";
     static final String ACTION_SKIP = "com.nemesis.kilowatch.action.SKIP_TONIGHT";
 
-    /** what a key can do: 0 the car's own setting, 1 Precondition, 2 Charge port (open, or close while open), 3 Open Kilowatch */
-    static final int OFF = 0, PRECONDITION = 1, PORT = 2, OPEN = 3;
-    static final String[] NAMES = { "Off", "Precondition", "Charge port", "Open Kilowatch" };
+    /** what a key can do: 0 the car's own setting, 1 Precondition, 2 Charge port (open, or close while open), 3 Open Kilowatch, 4 Open Energy.
+     *  The numbers are saved (headHold, wheelHold): never change or reuse one */
+    static final int OFF = 0, PRECONDITION = 1, PORT = 2, OPEN = 3, ENERGY = 4;
+    static final String[] NAMES = { "Off", "Precondition", "Charge port", "Open Kilowatch", "Open Energy" };
     /** the request words the star-wheel service reads (package/svc/star-wheel.sh) */
-    static final String[] WORDS = { "off", "on", "port", "open" };
+    static final String[] WORDS = { "off", "on", "port", "open", "energy" };
 
-    static String action(int what) { return what == PORT ? ACTION_PORT : what == OPEN ? ACTION_OPEN : ACTION; }
+    static String action(int what) { return what == PORT ? ACTION_PORT : what == OPEN ? ACTION_OPEN : what == ENERGY ? ACTION_ENERGY : ACTION; }
 
     static int of(String action) {
-        return ACTION.equals(action) ? PRECONDITION : ACTION_PORT.equals(action) ? PORT : ACTION_OPEN.equals(action) ? OPEN : OFF;
+        return ACTION.equals(action) ? PRECONDITION : ACTION_PORT.equals(action) ? PORT : ACTION_OPEN.equals(action) ? OPEN : ACTION_ENERGY.equals(action) ? ENERGY : OFF;
     }
 
     /** how it went, for an app that waits for it (an ordered broadcast): the same numbers ccNC's own apps answer each other with */
@@ -74,6 +76,7 @@ public final class StarKey extends BroadcastReceiver {
     /** does what was asked, off the UI thread; null for an action that isn't ours. An empty sentence: nothing worth saying */
     static Answer answer(Context c, String action, boolean asked, boolean on) throws Exception {
         if (ACTION_OPEN.equals(action)) { open(c, false); return new Answer(true, ""); }
+        if (ACTION_ENERGY.equals(action)) { c.startActivity(screen(c).putExtra("energy", true)); return new Answer(true, ""); }
         if (ACTION_FULL.equals(action)) return full(c, asked, on);
         if (ACTION_SKIP.equals(action)) return skip(c);
         if (ACTION_PORT.equals(action)) return port(c, asked, on);
@@ -143,9 +146,12 @@ public final class StarKey extends BroadcastReceiver {
 
     /** Kilowatch's screen, as its launcher tile opens it. onPlug: opened by itself, so it doesn't keep the screen on */
     static void open(Context c, boolean onPlug) {
-        c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(c, "com.nemesis.kilowatch.MainActivity")
-            .putExtra("onPlug", onPlug)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        c.startActivity(screen(c).putExtra("onPlug", onPlug));
+    }
+
+    private static Intent screen(Context c) {
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(c, "com.nemesis.kilowatch.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
     // ---- the ★ keys themselves, without HMG-API (the NEMESIS package)

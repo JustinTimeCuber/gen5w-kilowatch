@@ -4108,7 +4108,7 @@ final class DashView extends View {
         if (menuSub > 0) {
             StarKey.Pending go = wheel ? StarKey.wheelPending : StarKey.headPending;
             int now = go != null ? go.what : wheel ? StarKey.wheel() : StarKey.headUnit(), held = StarKey.hold(ctx, wheel);
-            String[] does = { "The car's own button settings decide", "Starts or cancels battery warming", "Opens it, or closes it while it's open, in Park", "Brings up this screen" };
+            String[] does = { "The car's own button settings decide", "Starts or cancels battery warming", "Opens it, or closes it while it's open, in Park", "Brings up this screen", "Goes to the Energy page" };
             if (!(wheel && hmg)) {
                 heading("Short press");
                 for (int i = 0; i < does.length; i++) {
