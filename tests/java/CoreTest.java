@@ -165,19 +165,15 @@ public class CoreTest {
             int[] matte = car.clone(), light = car.clone(); for (int i = 1; i < w; i++) light[i] = 0xFFA0A0A0; matte = light.clone();
             CarPaint.paint(car, mask, other[9], base);
             CarPaint.paint(light, mask, five[2], base); CarPaint.paint(matte, mask, five[3], base);
-            check(Math.abs(base - 0x5A) <= 1 && Math.abs((car[1] >> 16 & 255) - 0x9C) <= 3 && Math.abs((car[1] & 255) - 0x30) <= 3 && car[0] >>> 24 == 0x80 && (car[0] >> 16 & 255) < (car[1] >> 16 & 255) * 0.6f
+            check(Math.abs(base - 0x5A) <= 1 && Math.abs((car[1] >> 16 & 255) - 0x96) <= 3 && Math.abs((car[1] & 255) - 0x22) <= 3 && car[0] >>> 24 == 0x80 && (car[0] >> 16 & 255) < (car[1] >> 16 & 255) * 0.6f
                 && car[w * h - 2] == g && car[w * h - 1] == 0xFF123456, "car colour: paint only, light and shade kept " + base + " " + Integer.toHexString(car[1]));
             check((light[1] >> 8 & 255) / (float) (light[w + 1] >> 8 & 255) > 1.15f && (matte[1] >> 8 & 255) / (float) (matte[w + 1] >> 8 & 255) < 1.2f && Math.abs((matte[w + 1] >> 8 & 255) - 0x77 * 0.85f) <= 3,
                 "car colour: a matte one has no bright spots " + Integer.toHexString(matte[1]) + " " + Integer.toHexString(matte[w + 1]));
-            check(needs(five[6], false) == 1 && needs(six[6], false) == 1 && needs(six[7], false) > 0.3f && needs(five[0], false) == 0 && needs(five[7], false) < 0.1f && needs(five[1], false) == 0
-                && needs(five[1], true) == 1 && needs(five[6], true) == 0 && needs(five[2], true) == 0, "car colour: the dark ones need an edge, and the white ones on a light page");
-            int[] box = new int[40 * 40]; for (int y = 5; y < 35; y++) for (int x = 5; x < 35; x++) box[y * 40 + x] = 0xFF101010;
-            int[] teal = box.clone(); CarPaint.edge(teal, 40, five[7], false); CarPaint.edge(box, 40, five[6], false);
-            int e0 = box[20 * 40 + 5] & 255, e1 = box[20 * 40 + 6] & 255, e2 = box[20 * 40 + 10] & 255;
-            check(e0 > 0x40 && e0 > e1 && e1 >= 0x10 && e2 == 0x10 && box[20 * 40 + 4] == 0 && (teal[20 * 40 + 5] & 255) < 0x18, "car colour: a thin edge of light, inside a dark car's outline only " + Integer.toHexString(e0) + " " + Integer.toHexString(e1) + " " + Integer.toHexString(e2));
+            check(CarPaint.need(five[6], false) == 1 && CarPaint.need(six[6], false) == 1 && CarPaint.need(six[7], false) > 0.3f && CarPaint.need(five[0], false) == 0 && CarPaint.need(five[7], false) < 0.1f && CarPaint.need(five[1], false) == 0
+                && CarPaint.need(five[1], true) == 1 && CarPaint.need(five[6], true) == 0 && CarPaint.need(five[2], true) == 0, "car colour: the dark ones need a lighter page behind them, and the white ones on a light page a darker one");
             java.util.Set<String> ids = new java.util.HashSet<String>(); int n = 0;
             for (CarPaint.Paint[] l : new CarPaint.Paint[][] { five, six, other }) for (int i = 1; i < l.length; i++) { ids.add(l[i].id); n++; }
-            check(ids.size() == n && n == 27 && CarPaint.index(other, "red") == 9 && CarPaint.index(five, null) == 0 && CarPaint.index(five, "runway-red") == 0 && CarPaint.index(six, "runway-red") == 9
+            check(ids.size() == n - 1 && n == 27 && five[4] == other[3] && CarPaint.index(other, "ultimate-red") == 9 && CarPaint.index(five, null) == 0 && CarPaint.index(five, "runway-red") == 0 && CarPaint.index(six, "runway-red") == 9
                 && Backup.keeps("settings", "carColor"), "car colour: each car its own; one of another car's is the picture as it comes, and it's in a backup");
         }
         check(Level.whole(s.soc) == 63 && Level.whole(63f) == 63 && Level.whole(64f) == 64 && Level.whole(99.5f) == 99 && Level.whole(100f) == 100
@@ -985,10 +981,6 @@ public class CoreTest {
         check(big.kw().length == 60 && Math.abs(big.kw()[30] - 0.025 * 720 * 0.9) < 0.5 && Math.abs(big.per100()[20] - 0.025 / 0.13 * 100) < 1, "ride: eleven hours, still right: " + big.kw()[30] + ", " + big.per100()[20]);
         Snapshot off = riding(t + 50000000L, 2000, 300, 50); off.carOn = false; big.update(off, 38);
         check(Float.isNaN(big.atRate), "ride: nothing said with the car off");
-    }
-
-    static float needs(CarPaint.Paint p, boolean light) {
-        try { java.lang.reflect.Method m = CarPaint.class.getDeclaredMethod("need", CarPaint.Paint.class, boolean.class); m.setAccessible(true); return (Float) m.invoke(null, p, light); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     static void glide() {

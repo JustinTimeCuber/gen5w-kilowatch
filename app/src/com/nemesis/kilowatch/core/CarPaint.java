@@ -3,8 +3,8 @@ package com.nemesis.kilowatch.core;
 /**
  * The car picture in the owner's colour (Nick, 2026-12-27; the makers' own colours 2026-12-28). The pictures are grey; a mask
  * (tools/car_masks.py) says where the paint is, and there the grey's light and shade go onto the colour. Glass, cabin, wheels and
- * lights stay as they are. The Ioniq 5's and the EV6's lists are the paints of 2022 to 2024, by the names on their price lists. Nobody
- * publishes a screen value for them: these are matched by eye, as the paint looks in even daylight. Any other car gets plain colours.
+ * lights stay as they are. The lists are the makers' own paints by name: Ioniq 5 and EV6 of 2022 to 2024, Ioniq 6 of 2023 to 2025. Nobody
+ * publishes a screen value for them: these are matched by eye, as the paint looks in even daylight.
  */
 public final class CarPaint {
     private CarPaint() { }
@@ -25,11 +25,13 @@ public final class CarPaint {
     /** the picture as it comes */
     private static final Paint GRAY = new Paint("gray", "Gray", 0x6D6E70, SHINY);
 
+    private static final Paint GRAVITY_GOLD = new Paint("gravity-gold", "Gravity Gold", 0xAA9F8C, MATTE);
+
     private static final Paint[] IONIQ5 = { GRAY,
         new Paint("atlas-white", "Atlas White", 0xECEEEE, SHINY),
         new Paint("cyber-gray", "Cyber Gray", 0x97999B, SHINY),
         new Paint("shooting-star", "Shooting Star", 0x74777A, MATTE),
-        new Paint("gravity-gold", "Gravity Gold", 0xAA9F8C, MATTE),
+        GRAVITY_GOLD,
         new Paint("phantom-black", "Phantom Black", 0x171A20, SHINY),
         new Paint("abyss-black", "Abyss Black", 0x0F1012, SHINY),
         new Paint("digital-teal", "Digital Teal", 0x1F5666, SHINY),
@@ -47,20 +49,22 @@ public final class CarPaint {
         new Paint("yacht-blue", "Yacht Blue", 0x1F6391, SHINY),
         new Paint("runway-red", "Runway Red", 0xA31F28, SHINY) };
 
-    private static final Paint[] OTHER = { GRAY,
-        new Paint("white", "White", 0xE8EBED, SHINY),
-        new Paint("silver", "Silver", 0xA2AAB0, SHINY),
-        new Paint("black", "Black", 0x15181C, SHINY),
-        new Paint("navy", "Navy", 0x28446E, SHINY),
-        new Paint("blue", "Blue", 0x346AAC, SHINY),
-        new Paint("teal", "Teal", 0x245C5C, SHINY),
-        new Paint("green", "Green", 0x4A6C55, SHINY),
-        new Paint("gold", "Gold", 0xA78D60, SHINY),
-        new Paint("red", "Red", 0xB73339, SHINY) };
+    // 2023 to 2025: the American cars' seven, and the two most sold elsewhere. Owners: Digital Green looks black but in the sun, Transmission Blue is
+    // close to Nardo Gray, Biophilic Blue is taken for black
+    private static final Paint[] IONIQ6 = { GRAY,
+        new Paint("serenity-white", "Serenity White", 0xEDEEEC, SHINY),
+        new Paint("curated-silver", "Curated Silver", 0xB3B6B7, SHINY),
+        GRAVITY_GOLD,
+        new Paint("transmission-blue", "Transmission Blue", 0x757E85, SHINY),
+        new Paint("nocturne-gray", "Nocturne Gray", 0x4B4E52, SHINY),
+        new Paint("onyx-black", "Onyx Black", 0x101114, SHINY),   // Abyss Black in other countries
+        new Paint("digital-green", "Digital Green", 0x162D28, SHINY),
+        new Paint("biophilic-blue", "Biophilic Blue", 0x172639, SHINY),
+        new Paint("ultimate-red", "Ultimate Red", 0xAE1F25, SHINY) };
 
     /** the choices for a picture (DashView.carFile) */
     public static Paint[] list(String carFile) {
-        return carFile.endsWith("ev6.png") ? EV6 : carFile.endsWith("ioniq6.png") ? OTHER : IONIQ5;
+        return carFile.endsWith("ev6.png") ? EV6 : carFile.endsWith("ioniq6.png") ? IONIQ6 : IONIQ5;
     }
 
     /** which one an id is; anything not in the list is the picture as it comes */
@@ -93,35 +97,9 @@ public final class CarPaint {
     }
 
     /** how hard a car in this paint is to tell from the page, 0-1: a dark one on a dark page, a light one on a light theme */
-    static float need(Paint paint, boolean lightPage) {
+    public static float need(Paint paint, boolean lightPage) {
         float l = (0.299f * (paint.color >> 16 & 255) + 0.587f * (paint.color >> 8 & 255) + 0.114f * (paint.color & 255)) * DAY;
         return Math.max(0, Math.min(1, lightPage ? (l - 140) / 50 : (62 - l) / 44));
-    }
-
-    private static final int REACH = 4;   // how far in from the outline, in the picture's pixels
-
-    /**
-     * A thin line of light just inside the car's outline, as far as the paint needs one (dark, on a light theme): fading inwards, so it reads as light
-     * on the bodywork (Nick, 2026-12-28; a glow behind the car looked like an effect). In place, after paint.
-     */
-    public static void edge(int[] car, int w, Paint paint, boolean lightPage) {
-        float need = need(paint, lightPage);
-        if (need <= 0) return;
-        int h = car.length / w, n = 2 * REACH + 1;
-        int[] in = new int[car.length], row = new int[car.length];   // how much of what is around is the car: less near its outline. Its soft edge counts in part, or the line comes out dotted; its shadow not
-        for (int i = 0; i < car.length; i++) in[i] = Math.max(0, Math.min(64, ((car[i] >>> 24) - 90) / 2));
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int c = 0; for (int d = Math.max(0, x - REACH); d <= Math.min(w - 1, x + REACH); d++) c += in[y * w + d]; row[y * w + x] = c; }
-        float lr = lightPage ? 0x3A : 0xA6, lg = lightPage ? 0x46 : 0xB4, lb = lightPage ? 0x50 : 0xBF;
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            int i = y * w + x, p = car[i];
-            if (p >>> 24 == 0) continue;
-            int c = 0;
-            for (int d = Math.max(0, y - REACH); d <= Math.min(h - 1, y + REACH); d++) c += row[d * w + x];
-            if (in[i] == 0) continue;
-            float out = Math.min(1, (1 - c / (float) (64 * n * n)) * 2.1f), a = 0.62f * need * in[i] / 64f * (float) Math.pow(out, 1.7);
-            if (a <= 0.01f) continue;
-            car[i] = p & 0xFF000000 | mix(p >> 16 & 255, lr, a) << 16 | mix(p >> 8 & 255, lg, a) << 8 | mix(p & 255, lb, a);
-        }
     }
 
     private static int mix(float from, float to, float a) { return Math.max(0, Math.min(255, Math.round(from + (to - from) * a))); }
