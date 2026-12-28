@@ -176,7 +176,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - Car color (0.2.2; Nick, 2026-12-27; Settings > Changing settings > Car color, `carColor`, in backups): `core/CarPaint` puts one of ten colours on the grey picture where its mask
   (`app/assets/paint*.png`, from `tools/car_masks.py`: run it for a new car picture) says there's paint, once per change (`DashView.painted`). The Ioniq 5 and the EV6 have their makers' paints of
   2022-2024 by name (Nick, 2026-12-28), an Ioniq 6 plain colours. No maker publishes screen values: matched by eye, in daylight; `paint` dims them (`DAY`) and takes the bright spots off a
-  matte one. Correct one when an owner says it's off. Ids never change. A new picture: grey, its paint clearly brighter than glass and trim. Preview `26-*`. Not yet on a car.
+  matte one. Correct one when an owner says it's off (Digital Teal is Nick's own car: bluer, 2026-12-28). Ids never change. A new picture: grey, its paint clearly brighter than glass and trim. Preview `26-*`. Not yet on a car.
 - Energy added while charging (`core/Added`, `Session.shown`; Nick, 2026-12-26): the level's half percents are some 4 min apart at 7 kW, so between them the power (AC less the usual losses) is added up,
   kept within the level's figure and one step above it. Only shown (dash, phone page, server, Home Assistant): the log and cost use `kwh`. Test: `CoreTest.added`.
 - Energy page (`DashView.energy`, page 4, second on the rail; owner's call, 2026-12-24: its own page, not on the Charging page): the battery with a

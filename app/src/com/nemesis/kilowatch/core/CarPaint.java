@@ -32,7 +32,7 @@ public final class CarPaint {
         new Paint("gravity-gold", "Gravity Gold", 0xAA9F8C, MATTE),
         new Paint("phantom-black", "Phantom Black", 0x171A20, SHINY),
         new Paint("abyss-black", "Abyss Black", 0x0F1012, SHINY),
-        new Paint("digital-teal", "Digital Teal", 0x245C5C, SHINY),
+        new Paint("digital-teal", "Digital Teal", 0x1F5666, SHINY),
         new Paint("lucid-blue", "Lucid Blue", 0x3A5876, SHINY),
         new Paint("mystic-olive", "Mystic Olive", 0x50543F, SHINY) };
 

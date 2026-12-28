@@ -28,7 +28,6 @@
 
 **Energy**
 - Live power to the drivetrain, climate, electronics and battery care
-- How much range climate is costing you
 - Drive log: each drive's energy, cost and efficiency against your usual, with green for better and amber or red for worse
 - Energy recovered by slowing down, for each drive and live
 - Driving style: whether your speed, starts and braking helped or hurt a drive's efficiency
