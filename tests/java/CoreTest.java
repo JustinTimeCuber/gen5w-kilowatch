@@ -664,6 +664,45 @@ public class CoreTest {
         PackSize.own = Float.NaN; PackSize.health = 0;
     }
 
+    /** a drive as the car reports it: the level in half percents, the total in whole kWh cut off; every 5 s. Each percent holds more near the top */
+    private static float level(float kwhOut, float size, float from) {
+        float soc = from;
+        for (float e = 0; e < kwhOut; e += 0.01f) soc -= 0.01f / (size / 100 * (soc > 80 ? 1.12f : 1));
+        return soc;
+    }
+    static long drivePack(PackMeasure m, long t, float size, float from, float to, float kw, int breakAt) {
+        for (int i = 0; ; i++, t += 5000) {
+            float e = kw * i * 5 / 3600f, soc = level(e, size, from);
+            if (i == breakAt) t += 120000;
+            Snapshot s = Decoder.decode(driving().set("DISPLAY_SOC", Math.round(soc * 2)).set("XEV_BATPWRSUM_KWH", (int) e * 10).set("XEV_MIN_BATT_TEMP", 15), t);
+            if (soc <= to) { m.update(Decoder.decode(driving().set("DISPLAY_SOC", Math.round(soc * 2)).set("EV_RDY", 0).set("XEV_BATPWRSUM_KWH", 0), t)); return t; }
+            m.update(s);
+        }
+    }
+
+    static void packMeasure() {
+        Mem st = new Mem();
+        PackMeasure m = new PackMeasure(st);
+        long t = drivePack(m, 1000000, 74, 99, 82, 40, -1);
+        check(m.driven() == 0 && Float.isNaN(m.kwh()), "pack by drives: above 80% doesn't count");
+        t = drivePack(m, t + 60000, 74, 95, 62, 40, -1);
+        check(m.driven() > 15 && m.driven() <= 18 && Float.isNaN(m.kwh()), "pack by drives: from 95%, only from 80 on, and no figure yet: " + m.driven());
+        t = drivePack(m, t + 60000, 74, 62, 12, 60, -1);
+        check(m.driven() > 50 && Math.abs(m.kwh() - 74) < 1.5f, "pack by drives: 74 kWh, down to 12% but counted to 20: " + m.kwh() + " from " + m.driven() + "%");
+        String kept = st.read(PackMeasure.LOG);
+        check(kept.split("\n").length == 2 && kept.split("\n")[0].split(",").length == 5 && new PackMeasure(st).kwh() == m.kwh(), "pack by drives: kept over a restart, with no time in it: " + kept.split("\n")[0]);
+        float before = m.driven();
+        t = drivePack(m, t + 60000, 74, 50, 47, 20, -1);
+        check(m.driven() == before, "pack by drives: too short a stretch isn't kept");
+        for (int i = 0; i < 12; i++) t = drivePack(m, t + 60000, 66, 78, 45, 50, 100 + i * 37);
+        check(Math.abs(m.kwh() - 66) < 1.5f && m.driven() < PackMeasure.WINDOW + 40, "pack by drives: with pauses in the readings, and it follows a worn battery: " + m.kwh());
+        PackMeasure odd = new PackMeasure(new Mem());
+        for (int i = 0; i < 400; i++) odd.update(Decoder.decode(driving().set("DISPLAY_SOC", 150 - i / 8).set("XEV_BATPWRSUM_KWH", i % 50 == 49 ? 0 : i / 20 * 10), i * 5000L));
+        check(Float.isNaN(odd.kwh()) || Math.abs(odd.kwh() - 80) < 8, "pack by drives: a total that drops to 0 now and then doesn't spoil it: " + odd.kwh());
+        Mem bad = new Mem(); bad.write(PackMeasure.LOG, "70.0,30.0,30,10,98\n70.0,3");
+        check(new PackMeasure(bad).kwh() == 75, "pack by drives: a line cut off is left out");
+    }
+
     static void climateTemp() {
         check("72°F".equals(ChargePlan.temp(16, true)) && "22°C".equals(ChargePlan.temp(16, false)), "climate temp: 16 is 72 °F, 22 °C");
         check("58°F".equals(ChargePlan.temp(2, true)) && "15.5°C".equals(ChargePlan.temp(3, false)) && "32°C".equals(ChargePlan.temp(36, false)),
@@ -1981,6 +2020,7 @@ public class CoreTest {
         check(Math.abs(s.rangeAtTargetKm - 460) < 0.01, "real log: range at the limit 460 km");
         check(Math.abs(s.capacityKwh - 77.4f) < 0.01, "real log: capacity 38700 -> 77.4 kWh");
         packSize();
+        packMeasure();
         check(s.v2lStopSoc == 20, "real log: V2L stop 40 -> 20 %");
         check(Float.isNaN(s.powerKw) && s.minutesLeft == -1 && s.carOn, "real log, driving: no power, no time left, car on");
         s = Decoder.decode(driving().set("STD_CHA", 1).set("VCMS_CHGALARM_STA", 2).set("EV_RDY", 0), 0);

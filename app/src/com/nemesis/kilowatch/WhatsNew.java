@@ -17,6 +17,7 @@ final class WhatsNew {
         "It also puts back a limit that was lowered to stop a charge.",
         "With HMG-API, both star keys are set in the car's button settings.",
         "A star key you set in Kilowatch before keeps working.",
+        "Battery size by your drives, to compare: Settings > Rates and battery.",
         "Ioniq 6: the charge port can be closed too, since 0.2.2.",
     };
 

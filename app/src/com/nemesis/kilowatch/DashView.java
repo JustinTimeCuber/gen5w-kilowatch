@@ -4354,11 +4354,15 @@ final class DashView extends View {
         final boolean mine = PackSize.valid(own);
         final float whenNew = s == null || Float.isNaN(s.capacityNewKwh) ? Decoder.DEFAULT_CAPACITY_KWH : s.capacityNewKwh, size = mine ? own : PackSize.usable(whenNew);
         opens("Usable size", String.format(java.util.Locale.US, "%.1f kWh", size) + (mine ? ", set by you" : ", from the car"), new Runnable() { public void run() { askSize(size); } });
+        com.nemesis.kilowatch.core.PackMeasure pm = Monitor.pack;
+        float got = pm == null ? Float.NaN : pm.kwh();
+        item("By your drives", !Float.isNaN(got) ? "About " + Math.round(got) + " kWh" : "Learning: " + (pm == null ? 0 : (int) pm.driven()) + " of " + (int) com.nemesis.kilowatch.core.PackMeasure.NEEDED + "% driven", DIM, false, true, null);
         item("When new", String.format(java.util.Locale.US, "%.1f kWh", whenNew), DIM, false, true, null);
         item("Battery health", PackSize.health > 0 ? PackSize.health + "%" : "This car hasn't given it", DIM, false, true, null);
         endList();
         float y = guide("AC charges are priced on what came from the wall. A place can have its own rate, and free or cheap hours (Plan, Edit, then the place).", 108);
-        guide(mine ? "Clear your size to use the car's." : "If an OBD app shows less than this at 100%, set that size here.", y + 24);
+        y = guide(mine ? "Clear your size to use the car's." : "If an OBD app shows less than this at 100%, set that size here.", y + 24);
+        guide("\u201cBy your drives\u201d is measured between 80% and 20%. It's only for comparing: nothing uses it yet.", y + 24);
     }
 
     private void listRemote(SharedPreferences sp, Context ctx) {

@@ -167,6 +167,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   service's `getXEV_Bms_GDS_SOH`, whole %, only while on, the last kept in `packHealth`; 0 on a 2022 EV6, Battery
   Watchdog #31), else new. Logged sessions keep their kWh; Smart charging's learned speed is worked out from the
   level's rise at the size now, so a new size doesn't make it start late.
+- Battery size by the owner's drives (`core/PackMeasure`, 0.2.3; Nick, 2026-12-28, after an owner's 76 kWh here and 69.5 in Car Scanner): the car's own energy total over the level's drop, from one step of the total
+  (whole kWh) to a later one, only between 80 and 20 % (each percent holds more near the top: owners' logs gave 84-86 kWh from 98 and 90 % down to 77 and 80, 73-76 from 77 to 50, 70 +-3.5 from 44 to 34 on a car at 95 % health), stretches of
+  4 % or more, a figure from 30 % driven, looking back over 150 %. Settings > Rates and battery, "By your drives": only shown, nothing uses it. `pack.csv` (exported): from and to %, kWh, battery temperature, health; no time or place, keep it so.
+  These logs fit the size when new x health; Car Scanner's "Remaining Energy" at 100 % (the battery's own estimate, about 73 kWh on new 77.4 kWh packs by owners' posts) comes out lower, not known why. Compare more owners' `pack.csv` with their Remaining Energy
+  before using either. Test: `CoreTest.packMeasure`.
 - Charging losses (`core/Wall`, 2026-12-23): AC sessions cost what came from the wall (`Session.wallKwh`, CSV column 17), `kwh`
   stays what the battery gained. Measured by adding up the car's AC power (`OBC_ACPWRDIS`) between two steps of the level at least
   5 points apart, with no reading missing for over a minute; kept per session as kWh for a full battery (`wallFull`, column 18, so a changed pack

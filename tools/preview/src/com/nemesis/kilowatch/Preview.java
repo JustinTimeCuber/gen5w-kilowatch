@@ -452,6 +452,7 @@ public final class Preview {
         lists(v, out, "8z-list-"); v.page = 3;
         com.nemesis.kilowatch.core.PackSize.health = 93; v.section = 3; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "8d1-battery-health");
         ctx.getSharedPreferences("settings", 0).edit().putFloat("packOwn", 65f).apply(); shot(v, out, "8d2-battery-own-size");
+        { Monitor.FileStore ps = new Monitor.FileStore(ctx.getFilesDir()); ps.write("pack.csv", "80.0,51.0,22,18,98\n66.5,48.0,14,9,98\n"); Monitor.pack = new com.nemesis.kilowatch.core.PackMeasure(ps); shot(v, out, "8d3-battery-by-drives"); Monitor.pack = null; ps.delete("pack.csv"); }
         ctx.getSharedPreferences("settings", 0).edit().remove("packOwn").apply(); com.nemesis.kilowatch.core.PackSize.health = 0;
         String[] rem = { "phone", "home-assistant", "server" };
         v.section = 4;
