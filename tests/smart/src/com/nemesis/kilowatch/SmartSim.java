@@ -653,6 +653,11 @@ public class SmartSim {
         check(SmartCharge.buffer(c) == 30 && SmartCharge.extra(c) == 20 && SmartCharge.floor(c) == 30, "old tight choices: 30 min, +20 %, 30 %");
         sp.edit().putInt("smartBuffer", 60).apply();
         check(SmartCharge.buffer(c) == 60, "an old 60 min margin stays");
+        // an overnight charge is under the evening it began (an owner's: Dec 26 10:59 PM to Dec 27 4:03 AM was shown as Dec 27)
+        java.util.Calendar cal = java.util.Calendar.getInstance(); cal.set(2026, java.util.Calendar.DECEMBER, 26, 22, 59, 0);
+        long began = cal.getTimeInMillis();
+        check(Format.span(began, began + 304 * 60000L).equals("Dec 26 \u00b7 10:59 PM \u2013 4:03 AM") && Format.span(began, began + 60 * 3600000L).equals("Dec 26 \u2013 Dec 29"),
+            "dates: " + Format.span(began, began + 304 * 60000L) + ", " + Format.span(began, began + 60 * 3600000L));
         // the arrival line on the Charging page: short only when the car took everything
         check(Monitor.took(Arrays.asList("Charge limits set: AC 80%, DC 80%", "Charging current set: 100%", "Off-peak hours set", "Battery conditioning on", "Departures set")),
             "arrival: the car took it all");

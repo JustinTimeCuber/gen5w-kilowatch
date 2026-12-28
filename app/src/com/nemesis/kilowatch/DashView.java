@@ -3434,7 +3434,7 @@ final class DashView extends View {
         for (int i = h.size() - 1 - chargesFrom, n = 0; i >= 0 && n < LIST_ROWS; i--, n++, y += 68) {
             final Sessions.Session x = h.get(i);
             int A = "dc".equals(x.kind) ? AMBER : CYAN;
-            text(Format.day(x.end), 700, y, 26, TEXT, regular, Paint.Align.LEFT);
+            text(Format.day(x.start), 700, y, 26, TEXT, regular, Paint.Align.LEFT);
             text(kind(x), 800, y, 26, A, regular, Paint.Align.LEFT);
             text(fitW(x.where.isEmpty() ? x.place : x.where, 190 + E / 4, 26), 926, y, 26, DIM, regular, Paint.Align.LEFT);
             // the part of the battery it filled
@@ -3662,7 +3662,7 @@ final class DashView extends View {
         float[] same = Trips.usual(Trips.of(routes(), d), d), us = usualFor(d);
         int pc = against(us, d);
         card(128, 24, 640, 696);
-        label(Format.day(d.start) + " \u00b7 " + Format.clock(d.start) + " \u2013 " + Format.clock(d.end), 160, 66);
+        label(Format.span(d.start, d.end), 160, 66);
         text(fitW(route(d).isEmpty() ? "Drive" : route(d), 448, 30), 160, 104, 30, TEXT, regular, Paint.Align.LEFT);
         String[] e = halves(Format.efficiency(s, d.km(), d.kwh()));
         hero(e[0], e[1], 160, 200);
@@ -3876,7 +3876,7 @@ final class DashView extends View {
         Snapshot ls = Monitor.latest;
         float hours = (x.end - x.start) / 3600000f;
         card(128, 24, 640, 696);
-        label(Format.day(x.end) + " \u00b7 " + Format.clock(x.start) + " \u2013 " + Format.clock(x.end), 160, 66);
+        label(Format.span(x.start, x.end), 160, 66);
         String at = x.where.isEmpty() ? x.place : x.where;
         text(fitW(kind(x) + (at.isEmpty() ? "" : " \u00b7 " + at), 448, 30), 160, 104, 30, A, regular, Paint.Align.LEFT);
         hero((x.estimated ? "\u2248" : "") + Format.num(x.kwh, 1), "kWh", 160, 200);
@@ -4896,7 +4896,7 @@ final class DashView extends View {
         r.set(560, 120, 1360, 600); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(560, 120, 1360, 600);
         text("While the car was off", 600, 184, 34, TEXT, light, Paint.Align.LEFT);
-        text(Format.day(a.start) + " " + Format.clock(a.start) + " – " + Format.clock(a.end), 600, 220, 26, DIM, regular, Paint.Align.LEFT);
+        text(Format.span(a.start, a.end), 600, 220, 26, DIM, regular, Paint.Align.LEFT);
         text(Format.pct(a.soc0) + "% → " + Format.pct(a.soc1) + "%", 600, 310, 56, CYAN, light, Paint.Align.LEFT);
         text("about " + Format.num(a.kwh, 1) + " kWh · about " + Format.money(a.cost), 600, 366, 30, TEXT, regular, Paint.Align.LEFT);
         if (s != null) text("Range now " + Format.dist(s, s.rangeKm) + " " + Format.unit(s), 600, 406, 26, DIM, regular, Paint.Align.LEFT);
