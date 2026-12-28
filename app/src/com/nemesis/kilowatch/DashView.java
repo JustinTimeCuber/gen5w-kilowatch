@@ -4470,7 +4470,7 @@ final class DashView extends View {
         check("Hardware drawing", hw ? "Switch it off only if something on screen looks wrong" : "Off: drawn in software, slower", hw, new Runnable() { public void run() { switchHardware(); } });
         for (String l : readings(s)) note(l, DIM);
         endList();
-        guide("Open source, by zpoon. Report problems at github.com/zpoon/ gen5w-kilowatch", 108);
+        guide("Open source, by Nicholas Torkos (zpoon). Report problems at github.com/zpoon/ gen5w-kilowatch", 108);
     }
 
     // ---- the list under a finger: dragged along, going on a little when let go
