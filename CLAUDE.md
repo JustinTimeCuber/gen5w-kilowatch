@@ -405,6 +405,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   "unknown", and miles read as km) and connects again when its settings change.
 - Keep the checks quick (Nick, 2026-12-26: a build had grown to 8 min): the Smart charging test shortens the car's read-back wait (`CarWriter.readBack`, 4 s on the car) and `settle()` waits for our threads, not a fixed time;
   frames nobody looks at are worked out, not painted (`Preview.draw`, `Canvas.dry`); pictures are saved beside the drawing, so never draw on an image after `save`.
+- A build keeps some 40 screens for 14 days (Nick, 2026-12-28: it was 1,000 pictures, 308 MB): the main ones (`Preview.SAVE`) and any that failed a check; all are still drawn and checked. A new page's main picture goes on that list; `KW_SAVE=all`, or a run outside GitHub, saves every one. An AUDIT line fails the build since then; GitHub's machine needs Roboto for that (it had none, and 101 checks failed there unseen).
 - `tools/preview/run.sh`: draws every screen off-car to PNGs (Java2D stand-ins for
   android.graphics in `tools/preview/stubs`); look at them after any UI change.
   README images: `KW_HW=1 KW_ANIM=1 tools/preview/run.sh`, then copy into `docs/mockups/`
