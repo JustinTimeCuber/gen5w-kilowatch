@@ -481,3 +481,12 @@ Reviewed and built on the owner's OK (`CarPower`, `CarWriter.utility`, same shee
   two taps within 5 s; never from a routine, the star key, a place, the phone page, the server or Home Assistant.
 - Preconditioning isn't offered in it (`Precondition.blocked`), and READY going out ends one that's running, as before.
 - TO CHECK on a car: how `EV_RDY` reads in it, as the drive log and the Charging page's words go by it.
+
+## getRealSchedInfo: when the car expects to charge (read only, 2026-12-28)
+
+Found by Rsslone (#81) on an EV6, checked here against the Ioniq 5 US 260903's code (`HEVManager$RealSchedChgIndex`, the values
+`HEVService` stores, and the EV app's `RealSchedData`): start day 0, hour 1, minute **5**; end day 3, hour 4, minute **2**. Real
+minutes, not steps of ten; day 7, hour 31 and minute 63 mean none. `HEVService` compares slots 2 and 5 the other way round before
+storing them: a slip there, it stores them right. Kilowatch only logs it. It's the charge the car expects, which can end before the
+hours set, so it doesn't show whether hours sent were taken: `getLastEconomicChargeTime` does. That EV6 gives the weekend's hours
+back as zeros (`Changes.offPeakSaid`), and once left hours sent just as AC charging began.

@@ -1847,6 +1847,15 @@ public class CoreTest {
 
     /** the schedule Smart charging and other apps share (core/Handover) */
     static void handover() {
+        ChargePlan sent = new ChargePlan(), got = new ChargePlan();
+        sent.weekday = new int[] { 260, 540 }; sent.weekend = new int[] { 260, 540 };
+        got.weekday = new int[] { 260, 540 }; got.weekend = new int[] { 0, 0 };
+        String same = Changes.offPeakSaid(sent, got);
+        sent.weekend = new int[] { 0, 420 };
+        String apart = Changes.offPeakSaid(sent, got);
+        got.weekday = new int[] { 0, 360 };
+        check(same.equals("Off-peak hours set") && apart.startsWith("Sent") && apart.contains("none for weekends") && Changes.offPeakSaid(sent, got).contains("the car shows weekdays 12:00 AM"),
+            "off-peak read back: one window for all days (#81), one the car didn't take: " + apart);
         int[] z = new int[12], zd = new int[28], e = { 23, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
         check(Handover.unread(z, zd, false, 1000) && Handover.unread(z, zd, false, 900000), "zeros with the car off: never a schedule");
         check(!Handover.unread(e, zd, false, 1000), "one schedule set: read");
@@ -1977,7 +1986,7 @@ public class CoreTest {
         check(s.state == Snapshot.State.AC, "real log, Level 2: AC");
         check(Math.abs(s.powerKw - 6.6f) < 0.01, "real log: OBC_ACPWRDIS 66 -> 6.6 kW");
         check(s.minutesLeft == 45 && !s.carOn, "real log: 45 min left, car not ready while charging");
-        check(s.alarmCode == 0 && s.stopCode == 0, "real log: VCMS_CHGALARM_STA 8 while charging is not a fault");
+        check(s.alarmCode == 0, "real log: VCMS_CHGALARM_STA 8 while charging is not a fault");
 
         s = Decoder.decode(ac(), 0);
         check(s.soc == 52f && s.targetAc == 80 && s.targetDc == 90, "limits in half steps");
@@ -1988,8 +1997,10 @@ public class CoreTest {
         check(s.state == Snapshot.State.DONE, "plugged, not charging, at the limit -> DONE");
         s = Decoder.decode(notCharging(ac()), 0);
         check(s.state == Snapshot.State.WAITING, "plugged, not charging, below the limit -> WAITING");
-        s = Decoder.decode(notCharging(ac()).set("VCMS_CHGSTOP_STA", 3), 0);
-        check(s.state == Snapshot.State.STOPPED, "stop code while below the limit -> STOPPED");
+        s = Decoder.decode(notCharging(ac()).set("VCMS_CHGSTOP_STA", 1), 0);
+        check(s.state == Snapshot.State.WAITING, "the car offering its Stop button isn't a stopped charge (#81)");
+        s = Decoder.decode(notCharging(ac()).set("ALRAM_QUCKCHAR_FAIL", 3), 0);
+        check(s.state == Snapshot.State.STOPPED && s.alarmCode == 3, "a failed fast charge below the limit -> STOPPED");
         s = Decoder.decode(driving().set("EV_RDY", 0).set("VCMS_V2L_EST_DISCHG_RMNTIME", 300).set("VCMS_CHGALARM_STA", 9), 0);
         check(s.state == Snapshot.State.V2L && s.v2lMinutesLeft == 300, "charging status 9 -> V2L, as the car's EV app logs it");
         s = Decoder.decode(driving().set("VCMS_V2L_EST_DISCHG_RMNTIME", 300).set("VCU_DTE_V2L_VAL", 420), 0);

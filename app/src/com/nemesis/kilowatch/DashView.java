@@ -1753,7 +1753,7 @@ final class DashView extends View {
                 return new String[] { "Scheduled", "Plugged in, waiting to start" };
             }
             case DONE: return new String[] { "Charge complete", "At your limit · unplug any time" };
-            case STOPPED: return new String[] { "Charging stopped", "Stopped before your limit (code " + Math.max(s.stopCode, s.alarmCode) + ")" };
+            case STOPPED: return new String[] { "Charging stopped", "Stopped before your limit (code " + s.alarmCode + ")" };
             case V2L: return new String[] { "V2L", "Powering devices" + (s.v2lStopSoc > 0 ? " · stops at " + s.v2lStopSoc + "%" : "") };
             case IDLE: if (s.utility) return new String[] { "Utility Mode", "Press the car's power button to end it" };
                 return new String[] { "Parked", "Car on · climate running" };
