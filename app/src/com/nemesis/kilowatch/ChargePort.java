@@ -140,6 +140,7 @@ final class ChargePort {
             if (before == null || before != DOOR_OPEN) return "The car doesn't report the door open: nothing sent.";
         }
         long since = changed;
+        asked = System.currentTimeMillis(); askedBy = c.getApplicationContext();
         try {
             Object bcm = ChargePort.bcm;
             if (bcm == null) {
@@ -158,12 +159,14 @@ final class ChargePort {
             try { Thread.sleep(200); } catch (InterruptedException e) { break; }
         }
         if (changed != since) {
+            askedBy = null;
             CarWriter.log(c, "charge port: door state " + before + " -> " + state + " (warning " + warn + ")");
             Integer now = state;
             if (now != null && now == (close ? DOOR_CLOSED : DOOR_OPEN)) return close ? "The charge port is closed." : "The charge port is open.";
             return "Sent. The car reports the door changed.";
         }
-        return close ? "Sent. The door should close now." : "Sent. The door should open now.";
+        // nothing heard yet: it can take longer than this, or the car didn't do it (an EV6 owner, 2026-12-28: "didn't do anything", and this said it should open)
+        return close ? "Sent. If the port didn't close, check that nothing is in its way." : "Sent. If the port didn't open, unlock the car's doors and try again.";
     }
 
     /** the charging-door status listener, registered once (again every 10 min if that failed) */
@@ -225,6 +228,20 @@ final class ChargePort {
         }
     }
 
+    private static volatile long asked;
+    private static volatile Context askedBy;   // a request whose answer hasn't been logged
+
+    /** the door moved after send() stopped waiting: for the log, so that a report shows whether the car did it. Not on the car's thread */
+    private static void late(final Integer was, final Integer now) {
+        final Context c = askedBy;
+        if (c == null) return;
+        final long after = System.currentTimeMillis() - asked;
+        if (after < 4200) return;   // send() is still waiting and logs it
+        askedBy = null;
+        if (after > 30000) return;
+        new Thread(new Runnable() { public void run() { CarWriter.log(c, "charge port: door state " + was + " -> " + now + ", " + after / 1000 + " s after"); } }, "kilowatch-port-log").start();
+    }
+
     /** one of the two sources said something. Its own lock, not the class's: the car's service waits for this, and park() holds that one while it waits for the car */
     static void heard(int source, int t, int s, int w) {
         synchronized (said) {
@@ -233,7 +250,7 @@ final class ChargePort {
             if (now == null) return;
             Integer old = state;
             type = now[0]; state = now[1]; warn = now[2];
-            if (old == null || !old.equals(now[1])) changed = System.currentTimeMillis();
+            if (old == null || !old.equals(now[1])) { changed = System.currentTimeMillis(); late(old, now[1]); }
         }
     }
 
