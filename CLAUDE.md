@@ -42,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.0 released 2026-12-27; the next is 0.2.1: energy from the battery total, car color. Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color. Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -178,7 +178,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - Energy page (`DashView.energy`, page 4, second on the rail; owner's call, 2026-12-24: its own page, not on the Charging page): the battery with a
   ribbon to each of the four, as thick as its share (regen runs back in green), this drive's totals with mi/kWh next to the usual (`Sessions.recent`, last 300 mi), a trend line per reading on its own scale, and the last 10 minutes net, with average and peak (quarter-minute averages by the clock, `Power.points`, so a short burst reads lower; counted back from now at first, which redrew the past every few seconds, seen on a car 2026-12-24). Look after a reference the owner sent (2026-12-24): darker glass cards (`glass`), a teal-to-lime line (`GLOW`), a fine grid, a gauge with a marker
   (`core/Power`, in memory). Colours (`USE`) checked for colour blindness with their names beside. Paths are made once per reading, not per frame.
-  This drive's totals are the car's own (`Snapshot.driveWh`): they restart with each drive; the distance is only known when Kilowatch saw the drive start. The readings:
+  This drive's totals are the car's own (`Snapshot.driveWh`): they restart with each drive; the distance is only known when Kilowatch saw the drive start. Otherwise the page says so (`Drives.joined`, 0.2.2; an owner's photo, 2026-12-27). The readings:
   drivetrain, climate, electronics and battery care, as the car's own Electricity use screen (`HKMC_TAppEV3`, the method that fills
   `ElectricPowerData`): `MCU_MG1/MG2PWRAVNKWVAL` signed 10-bit kW (minus regen), `DATC_CLMTPWRCNSMPTN_W` and `DATC_BATTERYCOMPPWRCON_W` 20 W steps,
   `PWR_OTHER_ECU` 10 W, `XEV_BATHEATPWRMONCON_W` 100 W. Only for data generation 2 on (`HEV_CANDB_GEN` = `getCanDBGenerationInfo`); older cars use other
@@ -340,10 +340,14 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   plugged in, opens otherwise, each with its own checks); what happened shows as the car's own toast. With HMG-API, `kilowatch/mod.json`
   `star_key` offers both in ButtonSettings (HMG-API's launcher receiver sends the broadcast).
   Without HMG-API (NEMESIS package), Settings > Keys and pop-ups gives each key Off / Precondition /
-  Charge port / Open Kilowatch: the head unit's ★ from the app (`StarKey.setHeadUnit`: the mode service's
+  Charge port / Open Kilowatch (the page it was on) / Open Energy (0.2.2; fixed choices rather than a page picker, Nick, 2026-12-27; `...action.OPEN_ENERGY`, a new action goes in the
+  manifest, mod.json and the three package scripts too): the head unit's ★ from the app (`StarKey.setHeadUnit`: the mode service's
   `setCustomKey`, no caller check, takes effect at once; the car's own previous action kept in
-  `starPrev`); the wheel's ★ only as root (`persist.sys.key.swrccustom`, no setter in the
-  service): `StarKey.setWheel` writes `files/star-wheel` ("on|port|open|off <time>"), and the
+  `starPrev`); both keys through the mode service since 0.2.2: the wheel's is `setKey(5, action)`, as the car's own page and ccNC do. It saves a copy per driver
+  profile (`/oem_data/mode/<n>_persist.sys.key.*`) and goes back to that at every start (`onSystemReady`), so the wheel's key, until then only a property set as root, was None after a restart; a press
+  then opened the car's button settings, and that page sets both keys to None when it doesn't know their action (an Ioniq 6 owner in Canada, 2026-12-27). A held key sends None whatever it's set to, which opened
+  the page too: `StarKey.Held` takes it (ordered, priority 900) and opens our keys page, or does what was chosen for a long press (`headHold`/`wheelHold`, ours alone, so it works whatever a press does and with HMG-API; `EXTRA_RUNNING_STATE` 2 is a hold, 1 a press; Nick, 2026-12-27). `StarKey.keep` saves keys set the old way, at each start of the service; preun.sh/post.sh also change the saved
+  copies (`star.files`). Not yet on a car. Fallback without `setKey`: `StarKey.setWheelAsRoot` writes `files/star-wheel` ("on|port|open|off <time>"), and the
   package's root service `package/svc/star-wheel.sh` applies each new request once (the car's
   own previous action in `star-wheel.prev`, last request in `star-wheel.seen`, state folder), so a
   key changed later in the car's settings stays. preun.sh puts a key that points at either

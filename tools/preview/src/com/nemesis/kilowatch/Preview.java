@@ -239,6 +239,12 @@ public final class Preview {
                 if (i == 480 || i == 483 || i == 486 || i == 492) { { com.nemesis.kilowatch.core.Power was = Monitor.power; Monitor.power = keepPower; shot(v, out, "16e-energy-parked-" + (i - 480)); Monitor.power = was; } }
             }
         }
+        {   // Kilowatch came in during the drive: no distance, and why; with nothing logged yet, and with a usual to go by
+            com.nemesis.kilowatch.core.Drives keepD = Monitor.drives, d = new com.nemesis.kilowatch.core.Drives(new Monitor.FileStore(new java.io.File(ctx.getFilesDir(), "none")));
+            Monitor.latest = energy(0, 62, 0, 125, now); d.update(Monitor.latest, "", 0.142f);
+            if (!d.joined()) System.out.println("FAIL joined");
+            Monitor.drives = d; shot(v, out, "16h-energy-joined"); v.height = 637; shot(v, out, "tb-energy-joined"); v.height = 720; themed(v, out, "energy-joined"); Monitor.drives = keepD;
+        }
         Monitor.latest = energy(-34, 62, 0, 125, now); shot(v, out, "16b-energy-regen");
         Monitor.latest = energy(0, 62, 38, 125, now); shot(v, out, "16c-energy-parked");
         { long k = android.os.SystemClock.now; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "16f-energy-charging"); android.os.SystemClock.now += 800; shot(v, out, "16g-energy-charging-later"); android.os.SystemClock.now = k; }
@@ -436,6 +442,10 @@ public final class Preview {
         StarKey.wheelSaidAt = System.currentTimeMillis();
         shot(v, out, "8c3-star-keys-wheel-no-answer");
         StarKey.wheelSaid = null;
+        ctx.getSharedPreferences("settings", 0).edit().putInt("headHold", StarKey.PORT).putInt("wheelHold", StarKey.PRECONDITION).apply();
+        shot(v, out, "8c4-star-keys-held");
+        v.menuSub = 2; shot(v, out, "8c5-star-key-press-and-hold"); v.menuSub = 0;
+        ctx.getSharedPreferences("settings", 0).edit().remove("headHold").remove("wheelHold").apply();
         // Smart charging after three weeks at Home: leaves 7:40 on weekdays, 9:30 at weekends; tonight's plan
         {
             Monitor.FileStore fs = new Monitor.FileStore(ctx.getFilesDir());
