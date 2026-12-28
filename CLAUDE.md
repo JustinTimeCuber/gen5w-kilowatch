@@ -192,6 +192,10 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   that whole kWh: exact at each step, right again after a restart. A total that doesn't fit the four (`fits`) isn't used for that drive. Older drives, and cars without it: `guess`, a share of
   the four (`LOST` 10.5 %, or the owner's own from 15 kWh of measured drives, `learn`), written empty and shown with "≈". Everything that adds up a drive must take all five; power now has four.
   One car, one drive so far. A pass over every calculated figure followed (0.2.1): `ELECTRIC_DTE` reads 0 for a moment as the car goes on or off (no reading above 5 %); a temperature is rounded once, in the unit shown (`Format.temp`); every drive goes to the server once more (`cloudLosses`). -40 outside is no reading (the same car gave nothing else); it would have warmed and defrosted every morning. Test: `CoreTest.batteryTotal`.
+- Energy page's layout (0.2.3; Nick, 2026-12-28; `notes/energy-page.md`): this drive's mi/kWh is the big number, units are in the table's headings, a part with nothing now and all
+  drive is grey. The chart: blue over its line, green under it, no gradient along it. A tap anywhere on it goes from the last 10 minutes to this drive (kW over its time) to its mi/kWh
+  (over its distance, dotted: the usual), kept in `energyView`; the last two from `core/Ride`, in memory. Range is the car's own; ours only as a warning (`Ride.atRate`: under 90 % of the
+  car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`.
 - Energy page's motion (`core/Glide`, 0.2.3; Nick, 2026-12-28): a new reading's ribbons, battery colour and chart (scale and newest point) glide there in 0.7 s,
   never past it, done before the next reading. The ribbons' thickness glides with its sign (`flows`), not the kW: that would swell the other three on the way through
   nothing. Numbers and words are never animated (he tried it: distracting). Their paths are made per frame only while something moves. At once when the page

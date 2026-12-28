@@ -50,6 +50,7 @@ public final class Monitor extends Service {
     static volatile String notice;          // what an automatic send did, for the Charging page
     static volatile long noticeTime;
     static com.nemesis.kilowatch.core.Power power = new com.nemesis.kilowatch.core.Power();   // for the Energy page
+    static com.nemesis.kilowatch.core.Ride ride = new com.nemesis.kilowatch.core.Ride();      // and the drive under way there
     static volatile com.nemesis.kilowatch.core.Drives drives;
     private Geofence fence;
     static Sessions sessions;
@@ -195,6 +196,7 @@ public final class Monitor extends Service {
             drives.keep = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("driveLog", true);
             drives.update(s, place, com.nemesis.kilowatch.core.Drives.rate(sessions.history(),
                 Float.isNaN(s.capacityKwh) ? Decoder.DEFAULT_CAPACITY_KWH : s.capacityKwh));
+            ride.update(s, com.nemesis.kilowatch.core.Energy.kwh(s.soc, Float.isNaN(s.capacityKwh) ? Decoder.DEFAULT_CAPACITY_KWH : s.capacityKwh));   // the losses are in now
         }
         SmartCharge.step(this, s);   // after the place's own settings
         try { ShareProvider.changed(this); } catch (RuntimeException ignored) { }   // an extra: never at the readings' cost

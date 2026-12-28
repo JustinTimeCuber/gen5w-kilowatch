@@ -13,7 +13,9 @@ final class WhatsNew {
 
     static final String ID = "0.2.3";
     static final String[] LINES = {
-        "The Energy page glides from one reading to the next instead of jumping.",
+        "The Energy page has a new layout, and glides from one reading to the next instead of jumping.",
+        "Its chart: blue is energy out, green is energy back. Tap it for this drive, and for mi/kWh along the way.",
+        "The range there turns amber when you're using clearly more than the car expects.",
     };
 
     /** true once after an update that brought new LINES */

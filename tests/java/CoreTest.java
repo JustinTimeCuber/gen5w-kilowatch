@@ -925,6 +925,44 @@ public class CoreTest {
         check(time, "ready by: the limit is reached by then"); check(moves, "ready by: later is more, earlier is less, up to 100 %");
     }
 
+    static Snapshot riding(long t, double km, double kwh, float soc) {
+        Snapshot s = new Snapshot();
+        s.time = t; s.carOn = true; s.odoKm = (float) (1000 + Math.floor(km * 10) / 10); s.soc = soc; s.miles = true;
+        float w = (float) (kwh * 1000);
+        s.driveWh = new float[] { w * 0.7f, w * 0.12f, w * 0.08f, 0, w * 0.1f };
+        s.rangeKm = soc * 4;
+        return s;
+    }
+
+    static void ride() {
+        Ride r = new Ride();
+        check(r.kw() == null && r.per100() == null, "ride: nothing before the first reading");
+        // 40 km at 80 km/h: 16 kWh/100 km for the first half, 24 for the second; the car says 4 km a percent all along
+        long t = at(1, 8, 0); double km = 0, kwh = 0; boolean early = false; float soc = 80, last = Float.NaN; double lowAt = 0; int flips = 0;
+        for (int i = 0; i <= 360; i++) {
+            Snapshot s = riding(t + i * 5000L, km, kwh, soc);
+            r.update(s, soc / 100 * 77.4f);
+            if (km < 24 && !Float.isNaN(r.atRate)) early = true;
+            if (Float.isNaN(last) != Float.isNaN(r.atRate)) { flips++; lowAt = km; }
+            last = r.atRate;
+            double d = 80 / 720.0; km += d; kwh += d * (km < 20 ? 0.16 : 0.24); soc = (float) (80 - kwh / 0.774);
+        }
+        float[] e = r.per100(), k = r.kw();
+        check(Math.abs(e[1] - 16) < 1.7 && Math.abs(e[e.length - 2] - 24) < 2.5, "ride: efficiency over the way: " + e[1] + ", " + e[e.length - 2]);
+        check(k.length == 60 && Math.abs(k[5] - 80 * 0.16 * 0.9) < 1 && Math.abs(k[55] - 80 * 0.24 * 0.9) < 1, "ride: power over the time, without the losses: " + k[5] + ", " + k[55]);
+        check(!early && flips == 1 && lowAt > 24 && Math.abs(last - soc / 100 * 77.4f / 0.24f) < 25 && last < 0.9f * soc * 4, "ride: the range at this rate, once it's clearly less, and it stays: from km " + lowAt + ", " + last + " of " + soc * 4);
+        Ride fine = new Ride(); km = kwh = 0; soc = 80; boolean said = false;
+        for (int i = 0; i <= 400; i++) { fine.update(riding(t + i * 5000L, km, kwh, soc), soc / 100 * 77.4f); said |= !Float.isNaN(fine.atRate); km += 1 / 9.0; kwh += 0.15 / 9; soc = (float) (80 - kwh / 0.774); }
+        check(!said, "ride: using less than the car expects: nothing said");
+        r.update(riding(t + 9000000L, 60, 0.01, 50), 38);
+        check(r.kw() == null && r.per100() == null && Float.isNaN(r.atRate), "ride: the car switched on again starts a new one");
+        Ride big = new Ride();
+        for (int i = 0; i < 8000; i++) big.update(riding(t + i * 5000L, i * 0.13, i * 0.025, 50), 38);
+        check(big.kw().length == 60 && Math.abs(big.kw()[30] - 0.025 * 720 * 0.9) < 0.5 && Math.abs(big.per100()[20] - 0.025 / 0.13 * 100) < 1, "ride: eleven hours, still right: " + big.kw()[30] + ", " + big.per100()[20]);
+        Snapshot off = riding(t + 50000000L, 2000, 300, 50); off.carOn = false; big.update(off, 38);
+        check(Float.isNaN(big.atRate), "ride: nothing said with the car off");
+    }
+
     static void glide() {
         Glide g = new Glide(2);
         g.set(new float[] { 5, -3 }, 0, false);
@@ -1989,6 +2027,7 @@ public class CoreTest {
         drives(); batteryTotal();
         style();
         glide();
+        ride();
         java.util.List<String> set = java.util.Arrays.asList(Signals.SETTERS);
         check(set.contains("setVCMSCurrent") && !set.contains("setOBCCurrent"), "current: the command the car's EV app uses on these cars");
         added();

@@ -1,18 +1,18 @@
 # Energy page: plan for 0.2.3
 
-Agreed with Nick, 2026-12-28, from mockups. Not built yet. Starts once 0.2.2 has been tried on a car.
+Agreed with Nick, 2026-12-28, from mockups. Steps 1 and 2 are built (not yet on a car); 3 and 4 are next.
 
 ## Build order
 
 1. Smooth motion (improves the page people already have).
-2. Range at this rate, the graph's three views, the design changes.
+2. The graph's three views, the range warning, the design changes.
 3. ccNC Energy widget.
 4. Tap a row for its sheet.
 
 ## Layout (both looks)
 
-- **Right side:** the big number is "Range at this rate", with the same title size and number weight as "Using now". Under it: Car's estimate,
-  This drive (miles and kWh), Efficiency, Recovered. "Climate used" moves to the Climate sheet; "In the battery" goes (it's on the Charging page).
+- **Right side:** the big number is this drive's mi/kWh, titled "This drive" like "Using now". Under it: against the usual, driven (miles and kWh),
+  Recovered, Range. "Climate used" moves to the Climate sheet; "In the battery" goes (it's on the Charging page).
 - **Table:** units in the headings ("Now, kW", "Drive, kWh"), larger numbers, "Now" bolder than the drive. A part at zero is grey, the whole row.
 - **Graph:** blue above the line (energy out), green below it (energy back). No gradient along its length.
 - **Graph views:** a tap anywhere on it goes from the last 10 minutes to this drive to mi/kWh over distance (dotted line: the usual). Three small dots
@@ -20,12 +20,12 @@ Agreed with Nick, 2026-12-28, from mockups. Not built yet. Starts once 0.2.2 has
 - Kilowatch's own look: the graph uses the empty strip under it.
 - Unchanged: the car, the ribbons, the rows' height, Losses with nothing under "Now".
 
-## Range at this rate
+## Range
 
-- What's in the battery (level x pack size now) times the efficiency of the last 15 miles or so. Not under the drive's first 5 miles: until then the
-  usual efficiency, titled "Range at your usual rate", so the layout never changes.
-- The car's own: `ELECTRIC_DTE` (0 for a moment as the car goes on or off: no reading).
-- Everything counts, losses too.
+The car's own figure, as a plain row. Ours only as a warning (Nick, 2026-12-28; first meant as the big number). Two long drives in owners' logs: the car
+said 105 mi where the use came to 121, and 175 where it came to 159. So it's within 10 to 13 %, and steadier than ours from the level's half percents (90 to
+112 mi on the first). Only the second kind can leave someone short. So the row turns amber, "158 mi · 140 at this rate", when what's in the battery at the
+rate of the last 24 km (`core/Ride`, the car's energy totals with the losses) is under 90 % of the car's, until it's over 94 % again; never before 24 km.
 
 ## Motion
 
@@ -46,7 +46,7 @@ Agreed with Nick, 2026-12-28, from mockups. Not built yet. Starts once 0.2.2 has
 
 ## ccNC widget
 
-Exists already (kW, efficiency, climate). Add range at this rate. With the car off: the last drive, in place of "Shows while the car is on".
+Exists already (kW, efficiency, climate). With the car off: the last drive, in place of "Shows while the car is on".
 
 ## Left out
 

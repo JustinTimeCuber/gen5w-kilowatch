@@ -227,9 +227,26 @@ public final class Preview {
             Monitor.latest.batteryWh = i * 34 / 1000 * 1000;   // the car's own total, in whole kWh
             Monitor.drives.update(Monitor.latest, i < 5 ? "Home" : "", 0.142f);
             Monitor.power.add(Monitor.latest);
+            Monitor.ride.update(Monitor.latest, 48.8f);
         }
         shot(v, out, "16-energy"); themed(v, out, "energy"); cars(v, out, "energy"); v.height = 637; shot(v, out, "tb-energy"); v.height = 720;
         { boolean hw0 = android.graphics.Canvas.hardware; android.graphics.Canvas.hardware = true; shot(v, out, "16-energy-hw"); android.graphics.Canvas.hardware = hw0; }
+        {   // a tap on the chart: this drive, then its efficiency, and back; and the range when it won't be reached
+            com.nemesis.kilowatch.core.Ride plain = Monitor.ride; Monitor.ride = new com.nemesis.kilowatch.core.Ride();
+            double wh = 0, gone = 0;   // town, a hill down, the highway, town again: 13 mi in 32 minutes
+            for (int i = 0; i <= 384; i++) {
+                double q = i / 384.0, kmh = q < 0.25 ? 28 : q < 0.32 ? 45 : q < 0.7 ? 62 : 24, kw = 1.9 + (q < 0.25 ? 6 : q < 0.32 ? -9 : q < 0.7 ? 10 + 5 * Math.sin(q * 60) : 2.6) + (kmh < 40 ? 4 * Math.sin(i * 0.23) : 0) + (i < 40 ? 2.5 : 0);
+                Snapshot one = energy(18, 62, 0, 125, now - (384 - i) * 5000L);
+                one.odoKm = (float) (Math.floor((12000 + gone) * 10) / 10); one.driveWh = new float[] { (float) wh * 0.75f, (float) (wh * 0.05 + i), i * 0.4f, 0, (float) wh * 0.1f };
+                Monitor.ride.update(one, 48.8f); gone += kmh / 720; wh += kw / 0.72;
+            }
+            tap(v, 1500, 640); say("a tap on the chart goes on to the drive", DashView.energyView == 1); shot(v, out, "16j-energy-this-drive"); themed(v, out, "energy-drive");
+            tap(v, 400, 640); shot(v, out, "16k-energy-efficiency"); themed(v, out, "energy-efficiency");
+            Monitor.latest.miles = false; shot(v, out, "16k-energy-efficiency-km"); Monitor.latest.miles = true;
+            Monitor.ride.atRate = 252; shot(v, out, "16l-energy-range"); themed(v, out, "energy-range"); Monitor.ride.atRate = Float.NaN;
+            tap(v, 400, 640); say("and back to the last ten minutes", DashView.energyView == 0);
+            com.nemesis.kilowatch.core.Ride was = Monitor.ride; Monitor.ride = new com.nemesis.kilowatch.core.Ride(); DashView.energyView = 1; shot(v, out, "16m-energy-drive-starting"); DashView.energyView = 0; Monitor.ride = plain;
+        }
         {   // creeping about in a car park, then parked: frames 0, 3, 6 and 12 s apart must show the same past (a car's video, 2026-12-24)
             com.nemesis.kilowatch.core.Power keepPower = new com.nemesis.kilowatch.core.Power();
             java.util.Random rnd = new java.util.Random(5);
