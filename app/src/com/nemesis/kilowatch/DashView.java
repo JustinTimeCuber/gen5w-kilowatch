@@ -1841,6 +1841,10 @@ final class DashView extends View {
     final com.nemesis.kilowatch.core.Glide axis = new com.nemesis.kilowatch.core.Glide(3);
     // the last ten minutes, made once per reading, and per frame while it glides: the chart's line and fill
     private float[] chartX, chartKw;
+    // and beside each name its own last ten minutes, on its own scale (gone in the clean-up of 2026-12-26, missed and back: Nick, 2026-12-28)
+    private final Path[] trend = new Path[4];
+    private final float[] trendY = new float[4], trendLo = new float[4], trendHi = new float[4];
+    private boolean trendSet;
     private int chartPeak;
     private Path curve = new Path(), under = new Path();
     private Shader overShade, underShade;
@@ -1894,9 +1898,11 @@ final class DashView extends View {
         flowing = false;
         long now = SystemClock.uptimeMillis();
         boolean back = w != null && s.usingW() < 0, fresh = !animations || now - flowAt > 3000;   // the page just opened: as it is, at once
-        boolean read = chartOf != s || chartView != energyView;
+        boolean anew = chartOf != s, read = anew || chartView != energyView;
         if (read) { history(s, now, fresh || chartView != energyView); chartOf = s; chartView = energyView; }
         if (axis.step(now)) { read = true; flowing = true; }   // still gliding: the next frame soon, whatever else stands still
+        float a = x1 + (roomy ? 452 : 436), b = x1 + (roomy ? 634 : 598), tl = x1 + (roomy ? 268 : 252), tr = a - 82;
+        if (anew || chartE != key) trends(s, tl, tr, fresh);
         if (read || chartE != key) { chartPaths(l, R - 8, top, bottom); chartE = key; }
 
         // left: what it uses now, over the car
@@ -1919,7 +1925,7 @@ final class DashView extends View {
 
         // the middle: the four, now and this drive
         if (moved || flowE != key) { ribbons(cx + (PACK_R - 4 - 122) * k, x1 + 28, 28, cy + ((PACK_T + PACK_B) / 2 - 205) * k); flowE = key; }
-        float dt = Math.min(100, now - flowAt) / 1000f, x = x1 + 28, a = x1 + (roomy ? 420 : 390), b = x1 + (roomy ? 600 : 560);
+        float dt = Math.min(100, now - flowAt) / 1000f, x = x1 + 28;
         flowAt = now;
         text("Now, kW", a, 88, 28, DIM, regular, Paint.Align.RIGHT);
         text("Drive, kWh", b, 88, 28, DIM, regular, Paint.Align.RIGHT);
@@ -1934,6 +1940,12 @@ final class DashView extends View {
             p.setColor(tint(color, Math.round(0x14 + 0x18 * there))); c.drawCircle(x, y, 28, p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(tint(color, Math.round(0x66 + 0x99 * there))); c.drawCircle(x, y, 28, p);
             useIcon(i, x, y, mix(GREY, TEXT, there));
+            if (trend[i] != null) {
+                p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+                p.setStrokeWidth(7); p.setColor(tint(USE[i], 0x22)); c.drawPath(trend[i], p);
+                p.setStrokeWidth(2.4f); p.setColor(tint(USE[i], on ? 0xFF : 0x99)); c.drawPath(trend[i], p);
+                p.setStyle(Paint.Style.FILL); end(tr, trendY[i], 4, in ? GREEN : USE[i]);
+            }
             boolean idle = !on && (wh == null || Math.abs(wh[i]) < 5);   // nothing now and nothing all drive: the row stands back
             text(i == 0 && in ? "Regen" : com.nemesis.kilowatch.core.Power.NAMES[i], x + 56, y + 10, 28, idle ? DIM : TEXT, regular, Paint.Align.LEFT);
             // the motors come in whole kW, the rest finer
@@ -2278,6 +2290,27 @@ final class DashView extends View {
         chartPeak = peak;
         peakKw = peak < 0 ? 0 : chartKw[peak];
         axis.set(to, now, fresh || !had);
+    }
+
+    /** the four small lines; none for a part that did nothing in the ten minutes. Under half a kW up and down stays nearly flat */
+    private void trends(Snapshot s, float l, float end, boolean fresh) {
+        List<float[]> q = Monitor.power.points(s.time);
+        int n = q.size();
+        for (int o = 0; o < 4; o++) {
+            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+            for (float[] a : q) { lo = Math.min(lo, a[o + 1]); hi = Math.max(hi, a[o + 1]); }
+            trend[o] = null;
+            if (n < 2 || hi < 0.01f && lo > -0.01f) continue;
+            boolean set = trendSet && !fresh;   // the scale follows down slowly, so a peak leaving on the left doesn't make the line jump
+            trendLo[o] = !set || lo < trendLo[o] ? lo : trendLo[o] + (lo - trendLo[o]) * 0.1f;
+            trendHi[o] = !set || hi > trendHi[o] ? hi : trendHi[o] + (hi - trendHi[o]) * 0.1f;
+            float room = Math.max(0.5f, trendHi[o] - trendLo[o]), mid = (trendLo[o] + trendHi[o]) / 2, y = rowY(o);
+            float[] xs = new float[n], ys = new float[n];
+            for (int i = 0; i < n; i++) { xs[i] = end - (end - l) * Math.min(1, q.get(i)[0] / com.nemesis.kilowatch.core.Power.WINDOW_MS); ys[i] = y - (q.get(i)[o + 1] - mid) / room * 36; }
+            trend[o] = smooth(new Path(), xs, ys);
+            trendY[o] = ys[n - 1];
+        }
+        trendSet = n > 1;
     }
 
     /** kWh for 100 km in the car's own unit for the chart: as it is, or mi/kWh; rolling downhill has no end, so 8 mi/kWh at most */
