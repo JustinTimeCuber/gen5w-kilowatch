@@ -106,3 +106,11 @@ turns it on again, and it's logged so it can be sent in.
 - Is 30 % the right floor for everyone, or should it follow how far home is from a charger?
 - Two drivers in one car: one pattern, or one for each of the car's profiles?
 - How to ask owners for history to replay without their places (`Redact` hides the names; the times still say a lot).
+- **Utility rates loaded per place** (Nick, 2026-12-27). Possible for US homes, as a starting point the owner checks, never as the price itself.
+  - Source: OpenEI's Utility Rate Database (URDB): free with a key, by utility or by place, with time-of-use hours. Not covered: most other countries.
+  - The hours are the useful part. The prices can be old, and may leave out part of the bill (supply or delivery; one user of the data found his filed rate was
+    about half of what he paid). A wrong price breaks rule 2, so: hours from the plan, price typed from the bill, "check this against your bill" before it's used.
+  - By utility and plan name, picked by the owner. The car's position never leaves it.
+  - Not from the head unit: its old HTTPS may not reach the site, and the key can't ship in the app. A page on the phone or our own list of plans in the repo, then into the car.
+  - `TimeOfUse` first needs seasons (summer and winter hours and prices) and holidays; tiers (price by the month's use) stay out.
+  - Plans that change by the hour (day-ahead prices) are another feature. Public chargers: what the owner paid there last time.
