@@ -396,6 +396,10 @@ First car (#36, 2026-12-21): `requestChargeLockDoor(false)` from the button and 
 - **Its state.** The same code reads the door's state (`onCDMChanged`'s open/close state) as 2 LOCK (closed),
   1 UNLOCK (open), anything else unknown, and takes the command as done when the state reaches the target and
   the warning (`CDM_HS_WarnMsg`) is 1. An owner's car showed exactly that on open (#36): 2 -> 1, warning 1.
+- **Two sources for the state (2026-12-28).** An owner's Ioniq 6 opened but never closed: the first source read 255 (never filled) in all 1,677 readings
+  of an owner's log that fits an Ioniq 6, so the door never read open and close wasn't offered. The service has a second one, `onSBCMChanged(type, state, warning)` (0x26,
+  `RES_CDM_OpnClsState_SBCM`), and the telematics app puts either into the same "charge port" value. Kilowatch now does too (`Decoder.door`). The Ioniq 6 closes its door by motor
+  (its manual: the Close button). TO CHECK on one: that the second is filled there (`BCM_SBCM_STATE`), and that close works.
 - **The car's own checks.** The remote command only checks the car's power state. The door module has its
   own safety (the warning message).
 - **Kilowatch's checks.** On the owner's tap only, with "Let Kilowatch change charge settings" on, in Park

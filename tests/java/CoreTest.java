@@ -532,6 +532,8 @@ public class CoreTest {
 
     static void portDoor() {
         check(Decoder.decode(ac().set("BCM_CDM_STATE", 1), 1000).portDoor == 1, "charge port door: 1 open");
+        check(Decoder.door(2, null) == 0 && Decoder.door(1, 255) == 0 && Decoder.door(2, 1) == 0 && Decoder.door(255, 255) == 0, "charge port door: the first source while it says something");
+        check(Decoder.door(255, 1) == 1 && Decoder.door(255, 2) == 1 && Decoder.door(0, 2) == 1 && Decoder.door(null, 1) == 1, "charge port door: an Ioniq 6's, from the second");
         check(Decoder.decode(ac().set("BCM_CDM_STATE", 2), 1000).portDoor == 2, "charge port door: 2 closed");
         check(Decoder.decode(ac().set("BCM_CDM_STATE", 0), 1000).portDoor == 0 && Decoder.decode(ac(), 1000).portDoor == 0,
             "charge port door: anything else, or not read, unknown");

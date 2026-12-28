@@ -17,6 +17,12 @@ public final class Decoder {
 
     public static final float DEFAULT_CAPACITY_KWH = 77.4f; // 2023 Ioniq 5 long range, usable
 
+    /** which of the car's two sources for the charge port door counts: 0 the first, 1 the second, only when just that one says open or closed (1 or 2) */
+    public static int door(Integer first, Integer second) {
+        boolean a = first != null && (first == 1 || first == 2), b = second != null && (second == 1 || second == 2);
+        return !a && (b || first == null) ? 1 : 0;
+    }
+
     public static Snapshot decode(CarSource car, long now) {
         Snapshot s = new Snapshot();
         s.time = now;
