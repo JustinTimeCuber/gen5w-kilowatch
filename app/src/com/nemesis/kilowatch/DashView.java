@@ -2007,7 +2007,7 @@ final class DashView extends View {
 
         // right: this drive, a number over a short list
         float total = wh == null ? Float.NaN : com.nemesis.kilowatch.core.Power.total(wh), km = Monitor.drives == null ? Float.NaN : Monitor.drives.km();
-        boolean far = wh != null && !Float.isNaN(km), known = far && km >= 1.6f && total > 100;   // under a mile its efficiency says nothing yet
+        boolean far = wh != null && !Float.isNaN(km), known = far && km >= com.nemesis.kilowatch.core.Ride.ENOUGH_KM && total > 100;   // until then what it used
         String[] big = known ? halves(Format.efficiency(s, km, total / 1000f)) : new String[] { wh == null ? "" : (total < -50 ? "\u2212" : "") + Format.num(Math.abs(total) / 1000f, 1), "kWh" };
         text("This drive", R, 112, 42, TEXT, medium, Paint.Align.RIGHT);
         float uw = wh == null ? 0 : text(big[1], R, 226, big[1].length() > 6 ? 28 : 42, DIM, regular, Paint.Align.RIGHT);   // kWh/100 km would run into the table

@@ -976,6 +976,9 @@ public class CoreTest {
         check(!said, "ride: using less than the car expects: nothing said");
         r.update(riding(t + 9000000L, 60, 0.01, 50), 38);
         check(r.kw() == null && r.per100() == null && Float.isNaN(r.atRate), "ride: the car switched on again starts a new one");
+        Ride few = new Ride(); few.update(riding(t, 0, 0, 80), 60); few.update(riding(t + 100000L, 3.1, 0.6, 79), 60);
+        boolean none = few.per100() == null; few.update(riding(t + 200000L, 3.3, 0.64, 79), 60);
+        check(none && few.per100() != null && few.per100().length == 2, "ride: efficiency only from 2 miles");
         Ride big = new Ride();
         for (int i = 0; i < 8000; i++) big.update(riding(t + i * 5000L, i * 0.13, i * 0.025, 50), 38);
         check(big.kw().length == 60 && Math.abs(big.kw()[30] - 0.025 * 720 * 0.9) < 0.5 && Math.abs(big.per100()[20] - 0.025 / 0.13 * 100) < 1, "ride: eleven hours, still right: " + big.kw()[30] + ", " + big.per100()[20]);

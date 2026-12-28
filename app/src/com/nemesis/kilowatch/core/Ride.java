@@ -10,6 +10,8 @@ import java.util.List;
  */
 public final class Ride {
     static final int MOST = 480;
+    /** a drive's own efficiency is shown from here, 2 mi: before, it says more about the first hill than the drive (Nick, 2026-12-28; it was 1) */
+    public static final float ENOUGH_KM = 2 * 1.609344f;
     static final float BACK_KM = 24;       // the rate is that of the last 15 mi
     private static final float LOW = 0.9f, FINE = 0.94f;
 
@@ -78,8 +80,8 @@ public final class Ride {
     /** kWh for 100 km over the way so far, in at most 40 equal stretches of a mile or more (the odometer has tenths); below 0 downhill; null under 2 mi */
     public synchronized float[] per100() {
         double all = p.isEmpty() ? 0 : p.get(p.size() - 1)[1];
+        if (all < ENOUGH_KM) return null;
         int n = (int) Math.min(40, all / 1.609);
-        if (n < 2) return null;
         float[] o = new float[n];
         double was = p.get(0)[3], w = all / n;
         for (int i = 0; i < n; i++) { double is = i == n - 1 ? p.get(p.size() - 1)[3] : at(1, w * (i + 1), 3); o[i] = (float) ((is - was) / 1000 / w * 100); was = is; }

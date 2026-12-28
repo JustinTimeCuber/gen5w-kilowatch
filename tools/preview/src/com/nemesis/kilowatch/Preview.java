@@ -256,6 +256,19 @@ public final class Preview {
                 if (i == 480 || i == 483 || i == 486 || i == 492) { { com.nemesis.kilowatch.core.Power was = Monitor.power; Monitor.power = keepPower; shot(v, out, "16e-energy-parked-" + (i - 480)); Monitor.power = was; } }
             }
         }
+        {   // the first two miles: what it used, no mi/kWh yet
+            com.nemesis.kilowatch.core.Drives keepD = Monitor.drives, d = Monitor.drives = new com.nemesis.kilowatch.core.Drives(new Monitor.FileStore(new java.io.File(ctx.getFilesDir(), "first")));
+            float at1 = 0, from = Float.NaN;
+            for (int i = 0; i <= 40; i++) {
+                Monitor.latest = energy(18, 62, 0, i, now + i * 5000L); d.update(Monitor.latest, "", 0.142f);
+                android.graphics.Audit.start(); v.onDraw(new Canvas(new BufferedImage(v.width, v.height, BufferedImage.TYPE_INT_ARGB)));
+                boolean eff = android.graphics.Audit.where("mi/kWh") != null;
+                if (!eff) at1 = d.km() / 1.609344f; else if (Float.isNaN(from)) from = d.km() / 1.609344f;
+                if (!eff && at1 > 1.7f) shot(v, out, "16n-energy-first-miles");
+            }
+            say("mi/kWh from 2 miles: none at " + at1 + ", there at " + from, at1 < 2 && at1 > 1.7f && from >= 2 && from < 2.3f);
+            Monitor.drives = keepD;
+        }
         {   // Kilowatch came in during the drive: no distance, and why; with nothing logged yet, and with a usual to go by
             com.nemesis.kilowatch.core.Drives keepD = Monitor.drives, d = new com.nemesis.kilowatch.core.Drives(new Monitor.FileStore(new java.io.File(ctx.getFilesDir(), "none")));
             Monitor.latest = energy(0, 62, 0, 125, now); d.update(Monitor.latest, "", 0.142f);
