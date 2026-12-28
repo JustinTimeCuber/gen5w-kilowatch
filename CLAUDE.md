@@ -42,7 +42,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6, left out of What's new until an Ioniq 6 owner confirms it closes); the next is 0.2.3: the HMG-API review's follow-ups (`notes/hmg-api-review.md`). Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3: the HMG-API review's follow-ups (`notes/hmg-api-review.md`). Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
