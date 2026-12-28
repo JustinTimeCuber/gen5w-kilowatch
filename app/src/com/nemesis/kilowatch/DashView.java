@@ -1888,7 +1888,7 @@ final class DashView extends View {
     private float[] chartX, chartKw;
     // and beside each name its own last ten minutes, on its own scale (gone in the clean-up of 2026-12-26, missed and back: Nick, 2026-12-28)
     private final Path[] trend = new Path[4];
-    private final float[] trendY = new float[4], trendLo = new float[4], trendHi = new float[4];
+    private final float[] trendLo = new float[4], trendHi = new float[4];
     private boolean trendSet;
     private int chartPeak;
     private Path curve = new Path(), under = new Path();
@@ -1916,12 +1916,12 @@ final class DashView extends View {
             // they move on from where they are: taken from the clock at the speed of the moment, every
             // new reading made them jump. The speed itself eases, through standstill when it turns round
             float len = along[i].getLength(), kw = w == null ? 0 : Math.abs(w[i]) / 1000f;
-            float speed = Math.min(1.5f, 0.1f + 0.32f * (float) Math.sqrt(kw)) * (w != null && w[i] < 0 ? -1 : 1);   // times along it a second
+            float speed = Math.min(0.75f, 0.05f + 0.16f * (float) Math.sqrt(kw)) * (w != null && w[i] < 0 ? -1 : 1);   // times along it a second
             dotSpeed[i] += (speed - dotSpeed[i]) * Math.min(1, dt * 4);
             dotAt[i] = ((dotAt[i] + dotSpeed[i] * dt) % 1 + 1) % 1;
             int color = ribbonBack[i] ? GREEN : USE[i];
-            for (int k = 0; k < 5; k++) {
-                float f = (dotAt[i] + k / 5f) % 1f;
+            for (int k = 0; k < 2; k++) {   // two, at half the speed: five were too busy (Nick, 2026-12-28)
+                float f = (dotAt[i] + k / 2f) % 1f;
                 along[i].getPosTan(f * len, dot, null);
                 int a = (int) (255 * there * Math.min(1, Math.min(f, 1 - f) * 7));
                 p.setColor(tint(color, a / 3)); c.drawCircle(dot[0], dot[1], 7, p);
@@ -1990,7 +1990,7 @@ final class DashView extends View {
                 p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
                 p.setStrokeWidth(7); p.setColor(tint(USE[i], 0x22)); c.drawPath(trend[i], p);
                 p.setStrokeWidth(2.4f); p.setColor(tint(USE[i], on ? 0xFF : 0x99)); c.drawPath(trend[i], p);
-                p.setStyle(Paint.Style.FILL); end(tr, trendY[i], 4, in ? GREEN : USE[i]);
+                p.setStyle(Paint.Style.FILL);
             }
             boolean idle = !on && (wh == null || Math.abs(wh[i]) < 5);   // nothing now and nothing all drive: the row stands back
             text(i == 0 && in ? "Regen" : com.nemesis.kilowatch.core.Power.NAMES[i], x + 56, y + 10, 28, idle ? DIM : TEXT, regular, Paint.Align.LEFT);
@@ -2354,7 +2354,6 @@ final class DashView extends View {
             float[] xs = new float[n], ys = new float[n];
             for (int i = 0; i < n; i++) { xs[i] = end - (end - l) * Math.min(1, q.get(i)[0] / com.nemesis.kilowatch.core.Power.WINDOW_MS); ys[i] = y - (q.get(i)[o + 1] - mid) / room * 36; }
             trend[o] = smooth(new Path(), xs, ys);
-            trendY[o] = ys[n - 1];
         }
         trendSet = n > 1;
     }

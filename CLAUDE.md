@@ -295,7 +295,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - The Charging page's Last session card (when not charging) opens that session's page (`page` 2,
   `session`); its Back returns to the Charging page (`sessionFromCharging`). Preview `14b`.
 - Tester feedback on the Energy page (2026-12-25): its battery is the Charging page's (`cells`, five pairs of 20 % with the last one part filled, one method for both, so also the wave, the next cell coming up and the warming); the lights keep their own place and
-  easing speed (`dotAt`, `dotSpeed`), as taking them from the clock made them jump at each reading; drawn every 30 ms. The rail's bolt goes to the Charging page (`go(0)`), and still counts its seven taps. Preview: `smooth` checks the lights,
+  easing speed (`dotAt`, `dotSpeed`), as taking them from the clock made them jump at each reading; two on a ribbon and at half the speed since 0.2.2, and no dot at the end of the small trend lines (Nick, 2026-12-28: five were too busy); drawn every 30 ms. The rail's bolt goes to the Charging page (`go(0)`), and still counts its seven taps. Preview: `smooth` checks the lights,
   the glow and the rail frame by frame.
 - Background: the accent glow (`glow`, a layer over the same vignette, eased in and out with the screens, `background`) only on the Charging page (behind the car); other pages the same
   vignette without it, so it doesn't show through their cards. A new screen fades in under the
