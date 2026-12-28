@@ -400,6 +400,9 @@ First car (#36, 2026-12-21): `requestChargeLockDoor(false)` from the button and 
   of an owner's log that fits an Ioniq 6, so the door never read open and close wasn't offered. The service has a second one, `onSBCMChanged(type, state, warning)` (0x26,
   `RES_CDM_OpnClsState_SBCM`), and the telematics app puts either into the same "charge port" value. Kilowatch now does too (`Decoder.door`). The Ioniq 6 closes its door by motor
   (its manual: the Close button). TO CHECK on one: that the second is filled there (`BCM_SBCM_STATE`), and that close works.
+- **An EV6 (2026-12-28).** HMG-API's test on a US EV6 (260507, 2026-10-31) had the same call open and close the door. An EV6 owner's report: open did nothing, at a charger.
+  Not known why: which firmware, how it was pressed, whether the doors were locked. Hyundai's and Kia's manuals for other cars say the door doesn't open while the doors are locked; the
+  EV6's doesn't say. So with no change reported the message now asks to unlock and try again, and a change later than the 4 s it waits is logged ("... s after").
 - **The car's own checks.** The remote command only checks the car's power state. The door module has its
   own safety (the warning message).
 - **Kilowatch's checks.** On the owner's tap only, with "Let Kilowatch change charge settings" on, in Park
