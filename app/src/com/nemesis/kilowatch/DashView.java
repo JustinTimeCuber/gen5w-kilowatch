@@ -751,6 +751,10 @@ final class DashView extends View {
         Sessions.Session a = Monitor.awaySession;
         if (a != null) { away(a, s); wayBack = new Runnable() { public void run() { Monitor.awaySession = null; } }; }
         else if (page == 0 && popupTitle == null && newsWanted()) news();
+        else if (costOf == null && !editing && presetIdx < 0 && !tonightOpen && !powerOpen && !supportOpen && Backups.found == null && popupTitle == null && race == null && parkedNow())
+            costOf = ChargeCost.open(getContext());
+        if (costOf != null && !parkedNow() && ChargeCost.ask(getContext()).asking == costOf.start) costOf = null;   // driving off: asked again at the next stop
+        if (costOf != null && a == null) paidSheet(costOf);
         unshift(E / 2);
         pressed(t);   // tap targets are kept in the view's own coordinates
         canvas.restore();
@@ -1012,6 +1016,7 @@ final class DashView extends View {
     /** a tab from its start, with nothing open on it */
     void go(int tab) {
         page = tab;
+        costOf = null; forgetChargers = false;
         editing = false; placeSheet = 0; costEdit = false; remotePage = menuSub = 0; session = null; drive = null; trip = null; drivesFrom = chargesFrom = 0; presetIdx = -1; tonightOpen = false; powerOpen = false; planEdit = false; sessionFromCharging = false;
     }
 
@@ -2407,6 +2412,7 @@ final class DashView extends View {
     private long popupUntil, popupAt;
     private int placeIdx;
     private int deleteArmed = -1;   // a place's Delete tapped once
+    private boolean forgetChargers;   // tapped once
     int placeSheet;                 // the place's off-peak (1) or departures (2) sheet is open (places editor)
     int touIdx;                     // the time window shown there
     boolean costEdit;               // the place's cost sheet is open (places editor)
@@ -3919,6 +3925,8 @@ final class DashView extends View {
             session = null;
             if (sessionFromCharging) { page = 0; sessionFromCharging = false; }
         } });
+        final Sessions.Session its = x;
+        button("Change cost", 384, 622, 608, 686, false, true, new Runnable() { public void run() { costOf = its; } });
 
         card(664, 24, 1896 + E, 696);
         if (sm.size() < 2) {
@@ -4349,6 +4357,12 @@ final class DashView extends View {
     private void listRates(SharedPreferences sp, Snapshot s) {
         opens("AC (home)", String.format(java.util.Locale.US, "$%.2f per kWh", sp.getFloat("homeRate", 0.17f)), new Runnable() { public void run() { askRate(false); } });
         opens("DC (public)", String.format(java.util.Locale.US, "$%.2f per kWh", sp.getFloat("publicRate", 0.48f)), new Runnable() { public void run() { askRate(true); } });
+        check("Ask what a charge costs", "Away from your places, once for each charge", ChargeCost.on(getContext()), flip(ChargeCost.ON, true));
+        final int many = ChargeCost.known(getContext()).size();
+        if (many > 0) opens("Remembered chargers", forgetChargers ? "Tap again to forget " + (many == 1 ? "it" : "all " + many) : many + ". Tap to forget them", new Runnable() { public void run() {
+            if (forgetChargers) ChargeCost.forget(getContext());
+            forgetChargers = !forgetChargers;
+        } });
         heading("Battery size");
         final float own = sp.getFloat("packOwn", Float.NaN);
         final boolean mine = PackSize.valid(own);
@@ -4907,6 +4921,56 @@ final class DashView extends View {
         wrap("Worked out from the battery level change, as the head unit was suspended while it charged.", 600, 456, 720, 24, GREY);
         button("History", 984, 512, 1160, 576, false, true, new Runnable() { public void run() { Monitor.awaySession = null; page = 2; session = null; drive = null; trip = null; showDrives = false; } });
         button("OK", 1176, 512, 1320, 576, true, true, new Runnable() { public void run() { Monitor.awaySession = null; } });
+    }
+
+    /** the charge whose cost is asked for, or changed from its page; null: none (package-visible for the preview) */
+    Sessions.Session costOf;
+
+    /** what a charge costs: asked at a charger away from the owner's places (ChargeCost), or opened from the charge's page */
+    private void paidSheet(final Sessions.Session x) {
+        final Context ctx = getContext();
+        final boolean asked = ChargeCost.ask(ctx).asking == x.start, now = Monitor.sessions != null && Monitor.sessions.current() == x, keep = ChargeCost.remembers(ctx, x);
+        final Runnable close = new Runnable() { public void run() { ChargeCost.done(ctx, x); costOf = null; } };
+        wayBack = close;
+        dim(0xB8040A0E);
+        hit(-E / 2, 0, lw - E / 2, H, null);
+        float t = 130, b = 590;
+        r.set(480, t, 1440, b); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(480, t, 1440, b);
+        text(now ? "What does it cost here?" : "What did this charge cost?", 520, t + 66, 34, TEXT, light, Paint.Align.LEFT);
+        text((x.fast() ? "DC fast charging" : "AC charging") + (x.kwh >= 0.1f ? " \u00b7 " + Format.num(x.kwh, 1) + " kWh" + (now ? " so far" : "") : ""), 520, t + 106, 26, DIM, regular, Paint.Align.LEFT);
+        if (!now) text(Format.span(x.start, x.end), 1400, t + 66, 26, DIM, regular, Paint.Align.RIGHT);
+        float y = t + 142, w = 280, q = 20;
+        button("Free", 520, y, 520 + w, y + 92, Float.isNaN(x.total) && x.rate == 0, true, new Runnable() { public void run() { ChargeCost.perKwh(ctx, x, 0); priced(x, close); } });
+        button(Float.isNaN(x.total) && x.rate > 0 ? rateText(x.rate) : "Per kWh\u2026", 520 + w + q, y, 520 + 2 * w + q, y + 92, Float.isNaN(x.total) && x.rate > 0, true, new Runnable() { public void run() {
+            ask("Price, $ per kWh (0.48, or 48 for 48 cents)", num(x.rate > 0 ? x.rate : prefs().getFloat(x.fast() ? "publicRate" : "homeRate", x.fast() ? 0.48f : 0.17f)),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, new Answer() { public void got(String v) {
+                    float f = TimeOfUse.typedRate(v);
+                    if (!Float.isNaN(f)) { ChargeCost.perKwh(ctx, x, f); priced(x, close); }
+                } });
+        } });
+        button(!Float.isNaN(x.total) ? Format.money(x.total) + " total" : "Total paid\u2026", 520 + 2 * (w + q), y, 520 + 3 * w + 2 * q, y + 92, !Float.isNaN(x.total), true, new Runnable() { public void run() {
+            // never an empty box: the head unit's number keys only had a decimal point with one already there (#54)
+            ask("Paid for this charge, in dollars", String.format(java.util.Locale.US, "%.2f", x.cost), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, new Answer() { public void got(String v) {
+                float f = ChargeCost.typedTotal(v);
+                if (!Float.isNaN(f)) { ChargeCost.total(ctx, x, f); priced(x, close); }
+            } });
+        } });
+        wrap(keep ? "A price per kWh is filled in by itself next time you charge here. It and this charger's position stay on this head unit. A total is for this charge only."
+            : now ? "For this charge only: there's no position to remember the charger by." : "For this charge only.", 520, y + 142, 860, 26, DIM);
+        if (asked) button("Don't ask again", 520, b - 92, 780, b - 28, false, true, new Runnable() { public void run() {
+            ChargeCost.never(ctx, x); costOf = null;
+            show("No more questions about cost", java.util.Arrays.asList("Settings > Rates and battery turns it back on."), 6000);
+        } });
+        button(asked ? "Not now" : "Cancel", 1230, b - 92, 1400, b - 28, false, true, close);
+    }
+
+    /** the price is in: the charge's page and the last session show it from here on */
+    private void priced(Sessions.Session x, Runnable close) {
+        close.run();
+        if (session != null && session.start == x.start && Monitor.sessions != null) session = Monitor.sessions.find(x.start);
+        if (Monitor.awaySession != null && Monitor.awaySession.start == x.start) Monitor.awaySession = null;
+        pricedN = -1;
     }
 
     /** the What's new card: once after an update (WhatsNew), or from Settings > Help */

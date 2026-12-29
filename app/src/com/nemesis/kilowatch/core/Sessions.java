@@ -31,6 +31,7 @@ public final class Sessions {
         public float wallKwh = Float.NaN;  // AC: energy from the wall, charging losses included; the cost is for this. NaN: DC, or before 0.1.2
         public float wallFull = Float.NaN; // AC: kWh from the wall for 0 to 100 % at this session's measured rate (Wall); NaN: not measured
         public float freeKwh;          // of touKwh, in hours that are free
+        public float total = Float.NaN; // paid for the whole charge, as the owner typed it; NaN: worked out from the rate
         public boolean touMixed;       // touKwh went in at more than one rate; touRate is then the average
         public float shown;            // while open: kwh with the power added up since the level's last step (Added), for the screen; never logged
         float touCost;                 // while open: what touKwh cost, before the losses
@@ -41,7 +42,7 @@ public final class Sessions {
         boolean resumed;               // carried on after a restart: the range at plug-in isn't known any more
 
         public String csv() {
-            return String.format(Locale.US, "%d,%d,%s,%.1f,%.1f,%.2f,%.2f,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
+            return String.format(Locale.US, "%d,%d,%s,%.1f,%.1f,%.2f,%.2f,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
                 start, end, kind, soc0, soc1, kwh, cost, Float.isNaN(peakKw) ? "" : String.format(Locale.US, "%.1f", peakKw),
                 estimated ? 1 : 0, place.replace(',', ' '), where.replace(',', ' '),
                 Float.isNaN(rate) ? "" : String.format(Locale.US, "%.3f", rate),
@@ -52,8 +53,15 @@ public final class Sessions {
                 Float.isNaN(wallKwh) ? "" : String.format(Locale.US, "%.2f", wallKwh),
                 Float.isNaN(wallFull) ? "" : String.format(Locale.US, "%.1f", wallFull),
                 freeKwh > 0 ? String.format(Locale.US, "%.2f", freeKwh) : "",
-                touMixed ? "1" : "");
+                touMixed ? "1" : "",
+                Float.isNaN(total) ? "" : String.format(Locale.US, "%.2f", total));
         }
+
+        /** the owner said what it cost */
+        public boolean priced() { return !Float.isNaN(rate) || !Float.isNaN(total); }
+
+        /** fast charging, also one that ran while the head unit was off, by how quickly the energy went in */
+        public boolean fast() { return "dc".equals(kind) || ("away".equals(kind) && kwh > Wall.AC_MAX_KW * (end - start) / 3600000f); }
 
         /** the file with this session's samples (time, battery %, kW), one every 30 s */
         public String samplesFile() {
@@ -82,6 +90,7 @@ public final class Sessions {
                     if (p.length > 17 && !p[17].isEmpty()) s.wallFull = Float.parseFloat(p[17]);
                     if (p.length > 18 && !p[18].isEmpty()) s.freeKwh = Float.parseFloat(p[18]);
                     s.touMixed = p.length > 19 && "1".equals(p[19]);
+                    if (p.length > 20 && !p[20].isEmpty()) s.total = Float.parseFloat(p[20]);
                 } catch (NumberFormatException e) { s.wallKwh = s.wallFull = Float.NaN; }
                 return s;
             } catch (NumberFormatException e) {
@@ -571,11 +580,39 @@ public final class Sessions {
     private void losses(Session s, float cap) {
         float h = (s.end - s.start) / 3600000f;
         boolean dc = "dc".equals(s.kind) || ("away".equals(s.kind) && s.kwh > Wall.AC_MAX_KW * h);   // too fast for AC
-        if (dc || !(cap > 0)) { s.wallKwh = Float.NaN; s.cost = s.battCost; return; }
+        if (dc || !(cap > 0)) { s.wallKwh = Float.NaN; s.cost = paid(s, s.battCost); return; }
         if (!(s.wallFull >= 0.95f * cap && s.wallFull <= Wall.MAX * cap)) s.wallFull = Float.NaN;   // less than the battery gained: a bad reading
         float f = lossFactor(s, cap);
         s.wallKwh = s.kwh * f;
-        s.cost = s.battCost * f;
+        s.cost = paid(s, s.battCost * f);
+    }
+
+    private static float paid(Session s, float cost) { return Float.isNaN(s.total) ? cost : s.total; }
+
+    /** a charge by its start: the one running, or from the log; null: not there */
+    public Session find(long start) {
+        if (open != null && open.start == start) return open;
+        for (Session s : history()) if (s.start == start) return s;
+        return null;
+    }
+
+    /**
+     * What the owner says a charge cost: a price per kWh, or the total (the other NaN). It takes the place of the place's price and
+     * hours. A charge that's running goes on at that price; one from the log is written over in it. Returns it, null: not there.
+     */
+    public Session price(long start, float rate, float total) {
+        Session s = find(start);
+        if (s == null) return null;
+        s.rate = rate; s.total = total;
+        s.tou = null; s.touRate = Float.NaN; s.touKwh = s.freeKwh = s.touCost = 0; s.touMixed = false;
+        s.battCost = s.kwh * rateFor(s);
+        s.cost = paid(s, s.wallKwh > 0 && s.kwh > 0 ? s.battCost * s.wallKwh / s.kwh : s.battCost);
+        if (s == open) { store.write(OPEN, s.csv()); return s; }
+        StringBuilder b = new StringBuilder();
+        String all = store.read(LOG);
+        for (String l : all.split("\n")) if (!l.isEmpty()) b.append(l.startsWith(start + ",") ? s.csv() : l).append('\n');
+        store.write(LOG, b.toString());
+        return s;
     }
 
     /** AC: kWh from the wall for each kWh the battery gains */

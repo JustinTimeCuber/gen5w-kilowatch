@@ -608,6 +608,16 @@ public final class Preview {
         v.page = 3; v.section = 2; tap(v, 52, 54); say("the bolt goes home", v.page == 0 && !v.pixelMode);
         for (int i = 0; i < 3; i++) android.os.SystemClock.now += 1000;
         // the bolt, seven times
+        {   // what a charge costs: from its page, and asked at a charger
+            Sessions.Session x = ss.history().get(0); int pg27 = v.page;
+            v.page = 2; v.session = x; v.costOf = x; shot(v, out, "27-cost-change");
+            Sessions.Session dc = new Sessions.Session(); dc.start = x.start; dc.end = x.end; dc.kind = "dc"; dc.kwh = 32.4f; dc.cost = 15.55f; dc.rate = 0.48f;
+            v.page = 0; v.session = null; ChargeCost.reload(); ChargeCost.ask(v.getContext()).asking = dc.start; ChargeCost.ask(v.getContext()).at = dc.start; ChargeCost.ask(v.getContext()).lat = 1; ChargeCost.ask(v.getContext()).lon = 1;
+            Snapshot l = Monitor.latest; Monitor.latest = null; v.costOf = dc; Monitor.latest = l; dc.rate = Float.NaN;
+            if (l != null) l.time = System.currentTimeMillis();
+            shot(v, out, "27-cost-ask"); say("the question is on the screen in Park", v.costOf == dc);
+            ChargeCost.reload(); v.costOf = null; v.page = pg27;
+        }
         v.page = 0; v.editing = false; v.session = null; v.drive = null; v.tonightOpen = false; Monitor.awaySession = null;
         Monitor.latest = Decoder.decode(ac(), now);
         for (int i = 0; i < 6; i++) tap(v, 52, 54);
@@ -1027,7 +1037,7 @@ public final class Preview {
     private static final java.util.Set<String> SAVE = !"main".equals(System.getProperty("kw.save")) ? null : new java.util.HashSet<String>(java.util.Arrays.asList(
         "0-with-top-bar", "1-charging", "1d-smart-charging-waiting", "1e-tonight-plan", "2-plan", "3-sent-popup", "4-places", "5-places-editing", "6-history", "7-session",
         "8a-settings-changes", "8b3-smart-charging-tonight", "8c-settings-keys-and-pop-ups", "8d-settings-rates", "8e-settings-remote-access", "8f-settings-backup", "8g-settings-help",
-        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
+        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "27-cost-ask", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
         "look-nebula-1-charging", "look-nebula-2-plan", "look-nebula-6-history", "look-nebula-8a-settings-changes", "look-nebula-16-energy",
         "look-day-1-charging", "look-day-2-plan", "look-day-6-history", "look-day-8a-settings-changes", "look-day-16-energy"));
 }

@@ -35,6 +35,8 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   only known status keys. Off until the owner links a car.
 - Location (owner's call 2026-12-07): read for geofenced places only (`core/Geofence`,
   `Monitor`); kept in memory, never logged, exported or sent (the cloud gets the place name).
+  Since 2026-12-29 (Nick's OK) also a charger away from the places, only once its owner types a price there (`ChargeCost`, setting `chargers`): on the head unit only,
+  never in a log, export, backup or on the server; Settings > Rates and battery forgets them.
   Arriving at a saved spot sends that place's settings automatically (owner's choice), only
   with "allow changes" on. Waking the head unit by SMS is allowed in principle by the owner;
   not built (needs the car's number and a test that an SMS wakes it).
@@ -453,6 +455,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   (2026-12-08: the geofence had a fix on plug-in). That plug-in sent the untouched default
   "Anywhere else" (80/80) at home over the owner's 100 %: it now needs another place with a
   spot and a fix clearly outside every spot.
+- Cost of a charge (2026-12-29, Nick; after 0.2.3; not yet on a car): `core/CostAsk` asks once per charge, in Park, only when a position says the car is clearly away from every spot and Home has one;
+  `core/Chargers` remembers a price per kWh (AC and DC apart, 150 m) and fills it in next time, a total is for that charge only (`Session.total`, CSV 21). `Sessions.price` prices a running or a logged charge
+  (a charge's page, Change cost) and has the server take it again. "Don't ask again" is `costAsk`. Tests: `CoreTest.chargeCost`, `SmartSim.cost`; preview `27-*`.
 - Odometer (`ODOMETER`): tenths of a km whatever the car shows (2026-12-18: the car's EV app
   converts its distances to miles only for display, `utils.j.b(F, 2)` × 0.6214; an owner's
   report had it nearly double, as it had been read in the shown unit). Sessions logged before

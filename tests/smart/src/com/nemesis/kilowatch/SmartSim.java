@@ -199,6 +199,57 @@ public class SmartSim {
         SmartCharge.plugWait = 0; HevSource.ignore = 0;
     }
 
+    /** a charger away from the owner's places: asked, remembered there and nowhere else, filled in next time (ChargeCost) */
+    static void cost(Context c, SharedPreferences sp) throws Exception {
+        java.io.File dir = new java.io.File(c.getFilesDir(), "cost"); dir.mkdirs();
+        Sessions was = Monitor.sessions; String at = Monitor.place; long t = System.currentTimeMillis();
+        Monitor.sessions = new Sessions(new Monitor.FileStore(dir)); Monitor.place = ""; ChargeCost.reload();
+        ChargePlan home = new ChargePlan(), other = new ChargePlan(); home.name = "Home"; home.lat = 40; home.lon = -74;
+        ChargePlan[] places = { home, other };
+        for (int go = 0; go < 2; go++) {
+            long t0 = t + go * 10 * H; int from = 60;
+            HevSource.f.put("CHG_STS", 0); HevSource.f.put("DISPLAY_SOC", from); for (int i = 3; i > 0; i--) Monitor.sessions.update(Decoder.decode(new HevSource(), t0 - i * 25000));   // a new level is believed at the second reading
+            for (int i = 0; i < 6; i++) {
+                HevSource.f.put("DISPLAY_SOC", from + i * 4); HevSource.f.put("STD_CHA", 0); HevSource.f.put("FAST_CHARGING", 1); HevSource.f.put("CHG_STS", 1);
+                Snapshot s = Decoder.decode(new HevSource(), t0 + i * 60000);
+                Monitor.sessions.update(s);
+                if (go == 0 && i == 0) { home.lat = Double.NaN; other.lat = 41; other.lon = -74; ChargeCost.step(c, s, null, true, 40.1, -74.1, 10, new ChargePlan[] { home, other }); home.lat = 40; other.lat = other.lon = Double.NaN;
+                    check(ChargeCost.ask(c).asking == 0, "cost: Home has no spot: it could be there"); }
+                ChargeCost.step(c, s, null, i > 1, 40.1, -74.1, 10, places);
+                if (go == 0 && i == 1) check(ChargeCost.open(c) == null, "cost: no position, no question");
+                if (i != 2) continue;
+                Sessions.Session x = Monitor.sessions.current();
+                if (go == 0) {
+                    check(ChargeCost.open(c) == x && x.fast() && ChargeCost.remembers(c, x) && !sp.contains("chargers"), "cost: asked, and no position stored yet");
+                    ChargeCost.perKwh(c, x, 0.5f);
+                    check(ChargeCost.open(c) == null && x.rate == 0.5f && sp.getString("chargers", "").startsWith("40.10000,-74.10000,,0.500,"), "cost: answered: priced and remembered");
+                } else check(ChargeCost.open(c) == null && x.rate == 0.5f, "cost: there again: filled in, not asked");
+            }
+            Monitor.sessions.close();
+        }
+        // a total isn't remembered, and "Don't ask again" holds
+        ChargeCost.forget(c); check(!sp.contains("chargers"), "cost: forgotten");
+        for (int go = 0; go < 2; go++) {
+            long t0 = t + (30 + go * 10) * H;
+            HevSource.f.put("CHG_STS", 0); HevSource.f.put("DISPLAY_SOC", 60); for (int i = 3; i > 0; i--) Monitor.sessions.update(Decoder.decode(new HevSource(), t0 - i * 25000));
+            HevSource.f.put("CHG_STS", 1);
+            for (int i = 0; i < 4; i++) {
+                HevSource.f.put("DISPLAY_SOC", 60 + i * 4);
+                Snapshot s = Decoder.decode(new HevSource(), t0 + i * 60000); Monitor.sessions.update(s); ChargeCost.step(c, s, null, true, 40.1, -74.1, 10, places);
+                if (i != 1) continue;
+                if (go == 0) { ChargeCost.total(c, ChargeCost.open(c), 9.99f); check(!sp.contains("chargers") && ChargeCost.open(c) == null, "cost: a total is for that charge only"); }
+                else { ChargeCost.never(c, ChargeCost.open(c)); }
+            }
+            Monitor.sessions.close();
+        }
+        List<Sessions.Session> h = Monitor.sessions.history();
+        check(Math.abs(h.get(2).cost - 9.99f) < 0.001 && Float.isNaN(h.get(3).rate) && !ChargeCost.on(c), "cost: in the log as answered: " + h.get(2).cost);
+        check(!Backup.keeps("settings", "chargers") && !Backup.keeps("settings", "costState"), "cost: positions of chargers never go into a backup");
+        HevSource.f.remove("FAST_CHARGING"); HevSource.f.put("CHG_STS", 0);
+        sp.edit().remove("costAsk").remove("costState").apply(); ChargeCost.reload();
+        Monitor.sessions = was; Monitor.place = at;
+    }
+
     /** stopping a charge and starting it again (CarWriter, ChargeSwitch) */
     static void stopStart(final Context c, SharedPreferences sp) throws Exception {
         Map<String, Integer> f = HevSource.f;
@@ -799,6 +850,7 @@ public class SmartSim {
             && !Monitor.took(Arrays.asList("The EV service isn't answering: nothing sent.")), "arrival: anything else is spelled out");
         elsewhere(c, sp, t + 3 * D, econ0, dep0);
         plugIn(c, sp, t + 40 * D, dep0);
+        cost(c, sp);
         asked(c, sp);
         StarKey.Mod.is = StarKey.Mod.NO;
         starMod(c);

@@ -2035,7 +2035,59 @@ public class CoreTest {
         TimeZone.setDefault(tz);
     }
 
+    /** what a charge costs away from the owner's places: when it's asked, what's remembered, and a price given later */
+    static void chargeCost() {
+        Chargers c = new Chargers();
+        check(Float.isNaN(c.rate(40, -74, true)), "chargers: none known");
+        c.set(40, -74, true, 0.48f, 1); c.set(40.0005, -74, false, 0.2f, 2);   // 55 m on: the same site
+        check(c.size() == 1 && c.rate(40.0003, -74.0003, true) == 0.48f && c.rate(40, -74, false) == 0.2f, "chargers: one site, AC and DC apart");
+        check(Float.isNaN(c.rate(40.003, -74, true)), "chargers: 330 m on isn't it");
+        c.set(41, -74, true, 0, 3);
+        Chargers d = Chargers.decode(c.encode() + "rubbish\n1,2\n");
+        check(d.size() == 2 && d.rate(41, -74, true) == 0 && Float.isNaN(d.rate(41, -74, false)) && Math.abs(d.rate(40, -74, true) - 0.48f) < 1e-6, "chargers: kept, free too, rubbish left out");
+        c.set(Double.NaN, 1, true, 0.3f, 4); c.set(42, 1, true, Float.NaN, 4); check(c.size() == 2, "chargers: nothing without a position or a price");
+        for (int i = 0; i < 300; i++) c.set(10 + i * 0.1, 5, true, 0.3f, 10 + i);
+        check(c.size() == 200 && Float.isNaN(c.rate(40, -74, true)) && c.rate(39.9, 5, true) == 0.3f, "chargers: the one used longest ago goes first");
+
+        Sessions.Session x = new Sessions.Session(); x.start = 1000; x.end = 5000; x.kind = "dc"; x.kwh = 10;
+        CostAsk a = new CostAsk(); Chargers none = new Chargers();
+        check(a.step(null, true, 1, 1, none, true, 1) == 0 && a.step(x, false, 0, 0, none, true, 2000) == 0 && a.done == 0, "ask: not while the position doesn't say");
+        check(a.step(x, true, 1, 1, none, true, 3000) == CostAsk.ASK && a.asking == 1000 && a.here(1000), "ask: then once");
+        check(a.step(x, true, 1, 1, none, true, 4000) == 0 && a.asking == 1000, "ask: not again");
+        CostAsk r = CostAsk.decode(a.encode());
+        check(r.asking == 1000 && r.step(x, true, 1, 1, none, true, 4000) == 0 && r.here(1000), "ask: after a restart still open, not asked twice, and the position comes back");
+        check(CostAsk.decode("").asking == 0 && CostAsk.decode("x,1").done == 0, "ask: rubbish");
+        r.step(null, false, 0, 0, none, true, 1000 + CostAsk.KEEP_MS + 1); check(r.asking == 0, "ask: dropped after three days");
+        x.where = "Home"; a.step(x, false, 0, 0, none, true, 5000); check(a.asking == 0, "ask: it's one of the owner's places after all");
+        x.where = ""; a = new CostAsk(); check(a.step(x, true, 1, 1, none, false, 3000) == 0 && a.asking == 0, "ask: switched off");
+        none.set(1, 1, true, 0.4f, 1); a = new CostAsk();
+        check(a.step(x, true, 1, 1, none, true, 3000) == CostAsk.KNOWN && a.rate == 0.4f && a.asking == 0, "ask: known here: filled in, not asked");
+        x.kind = "ac"; a = new CostAsk(); check(a.step(x, true, 1, 1, none, true, 3000) == CostAsk.ASK, "ask: only its DC price is known: asked for AC");
+        x.rate = 0.1f; a = new CostAsk(); check(a.step(x, true, 1, 1, none, true, 3000) == 0, "ask: it has a price already");
+        x.kind = "away"; x.kwh = 30; x.start = 0; x.end = 3600000; check(x.fast(), "30 kWh in an hour while off: fast"); x.kwh = 7; check(!x.fast(), "7 isn't");
+
+        Mem m = new Mem(); Sessions s = new Sessions(m); s.homeRate = 0.17f; long t = at(0, 16, 0);
+        for (int i = 0; i <= 12; i++) s.update(Decoder.decode(charging(48 + i), t + i * 60000L));
+        Sessions.Session o = s.current(); long id = o.start;
+        check(s.price(id, 0.5f, Float.NaN) == o && Math.abs(o.cost - o.wallKwh * 0.5f) < 0.02, "price: from the start of a charge that's running");
+        for (int i = 13; i <= 24; i++) s.update(Decoder.decode(charging(48 + i), t + i * 60000L));
+        check(Math.abs(o.cost - o.wallKwh * 0.5f) < 0.03, "price: and goes on at it");
+        Sessions again = new Sessions(m); again.recover();
+        again.update(Decoder.decode(charging(74), t + 26 * 60000L));
+        check(Math.abs(again.current().cost - again.current().wallKwh * 0.5f) < 0.04, "price: after a restart too");
+        s.price(id, Float.NaN, 12.34f);
+        for (int i = 25; i <= 30; i++) s.update(Decoder.decode(charging(48 + i), t + i * 60000L));
+        s.close();
+        Sessions.Session l = s.history().get(0);
+        check(Math.abs(l.cost - 12.34f) < 0.001 && Math.abs(l.total - 12.34f) < 0.001 && Float.isNaN(l.rate), "price: a total stays the cost while it charges on, and in the log");
+        m.append(Sessions.LOG, "damaged line"); String two = l.csv().replace(id + ",", (id + 99) + ","); m.append(Sessions.LOG, two);
+        check(s.price(id, 0, Float.NaN).cost == 0 && s.history().size() == 2 && s.history().get(0).cost == 0 && s.history().get(0).rate == 0
+            && m.read(Sessions.LOG).contains("damaged line") && m.read(Sessions.LOG).contains(two), "price: one from the log changed, the others as they were");
+        check(s.price(5, 1, Float.NaN) == null, "price: a charge that isn't there");
+    }
+
     public static void main(String[] a) {
+        chargeCost();
         handover();
         skin();
         shared();
