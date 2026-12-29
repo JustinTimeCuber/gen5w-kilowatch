@@ -119,6 +119,14 @@ public final class Preview {
             }
             { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); SmartCharge.showTonight(com.nemesis.kilowatch.core.Tonight.build("Home", now - 3600000L, 38, 80, 65, 77.4f, 10.3f, now + 9 * 3600000L, null, null, java.util.TimeZone.getDefault())); shot(v, out, "11j-charging-with-a-plan"); SmartCharge.showTonight(null); android.os.SystemClock.now = k; }
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 637; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            {   // what this charge costs, asked at the charger: the running charge itself, as on a car, so the sheet and the page agree
+                Sessions.Session x = Monitor.sessions.current(); long was = Monitor.latest.time;
+                Monitor.latest.time = System.currentTimeMillis(); ChargeCost.reload();
+                com.nemesis.kilowatch.core.CostAsk q = ChargeCost.ask(v.getContext()); q.asking = q.at = x.start; q.lat = q.lon = 1;
+                shot(v, out, "27-cost-ask"); say("the question is there for the charge that's running, a fast one", v.costOf == x && x.fast() && Monitor.latest.state == Snapshot.State.DC);
+                tapOn(v, "Free"); say("answered: priced, and gone", x.rate == 0 && x.cost == 0 && v.costOf == null);
+                ChargeCost.forget(v.getContext()); ChargeCost.reload(); v.costOf = null; Monitor.latest.time = was; Monitor.sessions.price(x.start, Float.NaN, Float.NaN);
+            }
             {   // the limit dragged: 80 % is at 148 + 17.2 x 80
                 android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); boolean may = sp.getBoolean("allowChanges", true); sp.edit().putBoolean("allowChanges", true).apply();
                 float at80 = 1524, z = 17.2f; Snapshot q = Monitor.latest;
@@ -608,14 +616,9 @@ public final class Preview {
         v.page = 3; v.section = 2; tap(v, 52, 54); say("the bolt goes home", v.page == 0 && !v.pixelMode);
         for (int i = 0; i < 3; i++) android.os.SystemClock.now += 1000;
         // the bolt, seven times
-        {   // what a charge costs: from its page, and asked at a charger
+        {   // what a charge costs, changed from its page
             Sessions.Session x = ss.history().get(0); int pg27 = v.page;
             v.page = 2; v.session = x; v.costOf = x; shot(v, out, "27-cost-change");
-            Sessions.Session dc = new Sessions.Session(); dc.start = x.start; dc.end = x.end; dc.kind = "dc"; dc.kwh = 32.4f; dc.cost = 15.55f; dc.rate = 0.48f;
-            v.page = 0; v.session = null; ChargeCost.reload(); ChargeCost.ask(v.getContext()).asking = dc.start; ChargeCost.ask(v.getContext()).at = dc.start; ChargeCost.ask(v.getContext()).lat = 1; ChargeCost.ask(v.getContext()).lon = 1;
-            Snapshot l = Monitor.latest; Monitor.latest = null; v.costOf = dc; Monitor.latest = l; dc.rate = Float.NaN;
-            if (l != null) l.time = System.currentTimeMillis();
-            shot(v, out, "27-cost-ask"); say("the question is on the screen in Park", v.costOf == dc);
             ChargeCost.reload(); v.costOf = null; v.page = pg27;
         }
         v.page = 0; v.editing = false; v.session = null; v.drive = null; v.tonightOpen = false; Monitor.awaySession = null;

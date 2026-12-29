@@ -4937,8 +4937,9 @@ final class DashView extends View {
         float t = 130, b = 590;
         r.set(480, t, 1440, b); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(480, t, 1440, b);
+        final float got = now ? Math.max(x.kwh, x.shown) : x.kwh;   // as the Charging page says it
         text(now ? "What does it cost here?" : "What did this charge cost?", 520, t + 66, 34, TEXT, light, Paint.Align.LEFT);
-        text((x.fast() ? "DC fast charging" : "AC charging") + (x.kwh >= 0.1f ? " \u00b7 " + Format.num(x.kwh, 1) + " kWh" + (now ? " so far" : "") : ""), 520, t + 106, 26, DIM, regular, Paint.Align.LEFT);
+        text((x.fast() ? "DC fast charging" : "AC charging") + (got >= 0.1f ? " \u00b7 " + Format.num(got, 1) + " kWh" + (now ? " so far" : "") : ""), 520, t + 106, 26, DIM, regular, Paint.Align.LEFT);
         if (!now) text(Format.span(x.start, x.end), 1400, t + 66, 26, DIM, regular, Paint.Align.RIGHT);
         float y = t + 142, w = 280, q = 20;
         button("Free", 520, y, 520 + w, y + 92, Float.isNaN(x.total) && x.rate == 0, true, new Runnable() { public void run() { ChargeCost.perKwh(ctx, x, 0); priced(x, close); } });
