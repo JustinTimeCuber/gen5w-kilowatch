@@ -124,7 +124,8 @@ public final class Preview {
                 Monitor.latest.time = System.currentTimeMillis(); ChargeCost.reload();
                 com.nemesis.kilowatch.core.CostAsk q = ChargeCost.ask(v.getContext()); q.asking = q.at = x.start; q.lat = q.lon = 1;
                 shot(v, out, "27-cost-ask"); say("the question is there for the charge that's running, a fast one", v.costOf == x && x.fast() && Monitor.latest.state == Snapshot.State.DC);
-                tapOn(v, "Free"); say("answered: priced, and gone", x.rate == 0 && x.cost == 0 && v.costOf == null);
+                tapOn(v, "Total paid"); shot(v, out, "27-cost-total"); tapOn(v, "Free"); shot(v, out, "27-cost-free"); say("choosing changes nothing yet", Float.isNaN(x.rate) && v.costOf == x);
+                tapOn(v, "Save"); say("saved: priced, and gone", x.rate == 0 && x.cost == 0 && v.costOf == null);
                 ChargeCost.forget(v.getContext()); ChargeCost.reload(); v.costOf = null; Monitor.latest.time = was; Monitor.sessions.price(x.start, Float.NaN, Float.NaN);
             }
             {   // the limit dragged: 80 % is at 148 + 17.2 x 80

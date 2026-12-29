@@ -227,6 +227,9 @@ public class SmartSim {
             }
             Monitor.sessions.close();
         }
+        float up = 0.48f; for (int i = 0; i < 30; i++) up = ChargeCost.step(up, 0.01f, 1, 0.01f, 1.99f); for (int i = 0; i < 77; i++) up = ChargeCost.step(up, 0.01f, -1, 0.01f, 1.99f);
+        check(up == 0.01f && ChargeCost.step(0.01f, 0.01f, -1, 0.01f, 1.99f) == 0.01f && ChargeCost.step(10.61f, 0.5f, 1, 0.5f, 999) == 11 && ChargeCost.step(10.61f, 0.5f, -1, 0.5f, 999) == 10.5f && ChargeCost.step(0.345f, 0.01f, 1, 0.01f, 1.99f) == 0.35f,
+            "cost: - and + go by whole steps, without drifting");
         // a total isn't remembered, and "Don't ask again" holds
         ChargeCost.forget(c); check(!sp.contains("chargers"), "cost: forgotten");
         for (int go = 0; go < 2; go++) {

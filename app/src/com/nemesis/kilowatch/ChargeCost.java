@@ -101,6 +101,13 @@ final class ChargeCost {
 
     private static void save(Context c) { prefs(c).edit().putString(STATE, ask.encode()).apply(); }
 
+    /** a price a step up or down: to the next whole step (10.61 goes to 11.00 or 10.50), never outside its bounds */
+    static float step(float v, float by, int way, float least, float most) {
+        double n = v / (double) by, near = Math.rint(n);
+        double to = Math.abs(n - near) < 0.01 ? near + way : way > 0 ? Math.ceil(n) : Math.floor(n);
+        return (float) (Math.round(Math.max(least, Math.min(most, to * by)) * 1000) / 1000.0);
+    }
+
     /** what was typed as a total: dollars, never cents; NaN when it isn't one */
     static float typedTotal(String v) {
         try {
