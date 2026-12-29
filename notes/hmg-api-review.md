@@ -25,8 +25,20 @@ Read in HMG-API 1.1.0's code and docs; nothing below was tried on a car.
   disturbed) only mods that ask are routed there: without it our server and Home Assistant don't work that way. The phone page wasn't worked out.
 - Asking turns nothing on by itself: no file, no restart. With the owner's switch off, HMG-API's plan says the mod "has no internet until it's
   on", which isn't so for an owner on the car's own Wi-Fi client.
-- Worth adding once an owner with Home Wi-Fi can try it. Kilowatch only reports while the head unit is awake, so for how long after
+- Added for 0.2.3 (2026-12-28), see the next section. An owner with Home Wi-Fi still has to try it. Kilowatch only reports while the head unit is awake, so for how long after
   switching off is the thing to look at.
+
+## HMG-API 2.0.0-beta.1 (2026-12-28, read and run off-car only)
+
+- 0.2.2 installs, plans and removes on its engine (its own `tools/mod-compat.sh`). 1.x mods stay supported.
+- The hotspot moves: beside the Wi-Fi client, on `tether` (or `wlan1`), at 192.168.77.1, 172.20.77.1, 10.247.77.1 or 192.168.0.1, on by default
+  on tcc803x units (its `docs/wifi-ap2.md`). The phone page only refused 192.168.0.1, so it would have answered there. Now `core/HomeNet`: only
+  the client's `wlan0` address, IPv4, and no phone from another of the unit's networks (it could reach the home address from the hotspot).
+  IPv6 on the old hotspot got past the old check too.
+- `"wifi": {"home": true}`: with Home Wi-Fi on, HMG-API takes the home network's default route out of the main table, so a mod that didn't ask
+  reaches the home network itself (Home Assistant) but not a server on the internet. With it off, asking changes no rule.
+- 2.0 doesn't install beside NEMESIS: owners moving wipe it first, Kilowatch's data included, so a USB backup before.
+- To check on a car: the phone page from home and from the hotspot, Home Assistant, a server, both star keys.
 
 ## The Ioniq 6's firewall (US 260507)
 

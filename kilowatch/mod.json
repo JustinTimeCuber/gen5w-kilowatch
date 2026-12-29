@@ -25,6 +25,9 @@
       "package": "com.nemesis.kilowatch"
     }
   ],
+  "wifi": {
+    "home": true
+  },
   "usb": [
     "Kilowatch"
   ],

@@ -19,7 +19,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `setChgStopSta`, DC power, route conditioning, ...) needs its own review first; the notes
   say what is known about each (from the car's own EV app, `HKMC_TAppEV3`). With HMG-API, commands go through `hmgapid vehicle-do`
   once HMG-API offers them.
-- Remote viewing shows the status behind a PIN, never on the CarPlay hotspot (192.168.0.1).
+- Remote viewing shows the status behind a PIN, never on the CarPlay hotspot, wherever it is (`core/HomeNet`, 0.2.3: HMG-API 2.0 moves it; only `wlan0`'s home address, IPv4).
   Its one action is stop/resume a charge (owner's call, 2026-12-07): POST `/api/stop` and
   `/api/resume`, logged in, with our `X-Kilowatch` header and same origin, only with its own
   switch (`remoteStop`) and "allow changes" both on (off by default). AC is stopped with the car's

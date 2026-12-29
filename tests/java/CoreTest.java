@@ -680,6 +680,37 @@ public class CoreTest {
         }
     }
 
+    private static byte[] ip(int a, int b, int c, int d) { return new byte[] { (byte) a, (byte) b, (byte) c, (byte) d }; }
+
+    /** the phone page: the home network only, wherever the CarPlay hotspot is */
+    static void homeNet() {
+        HomeNet.Net home = new HomeNet.Net("wlan0", ip(192, 168, 1, 50), 24), modem = new HomeNet.Net("rmnet0", ip(10, 20, 30, 40), 30),
+            adb = new HomeNet.Net("eth0", ip(192, 168, 0, 123), 24), stock = new HomeNet.Net("wlan0", ip(192, 168, 0, 1), 24);
+        java.util.List<HomeNet.Net> l = java.util.Arrays.asList(modem, adb, home);
+        check(HomeNet.allowed(home.ip, ip(192, 168, 1, 7), l), "phone page: a phone at home");
+        check(HomeNet.allowed(home.ip, ip(100, 80, 1, 2), l), "phone page: from beyond the home router (a VPN)");
+        check(!HomeNet.allowed(ip(10, 20, 30, 40), ip(10, 9, 9, 9), l), "phone page: not over the modem");
+        check(!HomeNet.allowed(adb.ip, ip(192, 168, 0, 5), l), "phone page: not over the car's internal network");
+        HomeNet.Net same = new HomeNet.Net("wlan0", ip(192, 168, 0, 44), 24);
+        check(HomeNet.allowed(same.ip, ip(192, 168, 0, 5), java.util.Arrays.asList(adb, same)), "phone page: a home network with the internal one's range");
+        l = java.util.Arrays.asList(modem, stock);
+        check(!HomeNet.allowed(stock.ip, ip(192, 168, 0, 20), l) && !HomeNet.home(stock), "phone page: not on the car's own hotspot");
+        for (String name : new String[] { "tether", "wlan1" }) for (byte[] at : new byte[][] { ip(192, 168, 77, 1), ip(172, 20, 77, 1), ip(10, (byte) 247, 77, 1), ip(192, 168, 0, 1) }) {
+            HomeNet.Net spot = new HomeNet.Net(name, at, 24);
+            byte[] phone = at.clone(); phone[3] = 15;
+            l = java.util.Arrays.asList(spot, home, modem);
+            check(!HomeNet.home(spot) && !HomeNet.allowed(at, phone, l), "phone page: not on HMG-API's hotspot, " + spot + " on " + name);
+            check(!HomeNet.allowed(home.ip, phone, l), "phone page: nor by our home address from there, " + spot);
+            check(HomeNet.allowed(home.ip, ip(192, 168, 1, 7), l), "phone page: still at home beside it, " + spot);
+        }
+        l = java.util.Arrays.asList(new HomeNet.Net("tether", ip(192, 168, 77, 1), -128), home);
+        check(!HomeNet.allowed(home.ip, ip(192, 168, 77, 15), l), "phone page: a prefix that makes no sense counts as /24");
+        l = java.util.Arrays.asList(new HomeNet.Net("wlan0", ip(10, 0, 5, 9), 20), modem);
+        check(HomeNet.allowed(ip(10, 0, 5, 9), ip(10, 0, 9, 1), l), "phone page: a home network that isn't a /24");
+        byte[] six = new byte[16]; six[0] = (byte) 0xfe; six[1] = (byte) 0x80;
+        check(!HomeNet.allowed(six, six, java.util.Arrays.asList(stock)) && !HomeNet.allowed(null, home.ip, java.util.Arrays.asList(home)), "phone page: not over IPv6, whose addresses don't say which network");
+    }
+
     static void packMeasure() {
         Mem st = new Mem();
         PackMeasure m = new PackMeasure(st);
@@ -2021,6 +2052,7 @@ public class CoreTest {
         check(Math.abs(s.capacityKwh - 77.4f) < 0.01, "real log: capacity 38700 -> 77.4 kWh");
         packSize();
         packMeasure();
+        homeNet();
         check(s.v2lStopSoc == 20, "real log: V2L stop 40 -> 20 %");
         check(Float.isNaN(s.powerKw) && s.minutesLeft == -1 && s.carOn, "real log, driving: no power, no time left, car on");
         s = Decoder.decode(driving().set("STD_CHA", 1).set("VCMS_CHGALARM_STA", 2).set("EV_RDY", 0), 0);
