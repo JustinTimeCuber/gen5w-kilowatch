@@ -4344,11 +4344,21 @@ final class DashView extends View {
         check("When a charge ends", "Finished, or stopped short while still plugged in", sp.getBoolean("chargeEndPopup", true), flip("chargeEndPopup", true));
         final int below = sp.getInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.DEFAULT_BELOW);
         boolean rem = sp.getBoolean("plugReminder", false), spot = SmartCharge.anySpot(ctx);
-        tick("Plug-in reminder", rem && !spot ? "Not working yet: save a place's spot first (Plan, Edit, then the place)" : "When you arrive at a place and don't plug in",
+        String missingSpot = "Not working yet: save a place's spot first (Plan, Edit, then the place)";
+        tick("Plug-in reminder", rem && !spot ? missingSpot : "When you arrive at a place and don't plug in",
             rem && !spot ? AMBER : DIM, rem, false, flip("plugReminder", false));
-        if (rem) spin("Only below", below + "%", new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below - 5))).apply(); } },
-            new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below + 5))).apply(); } });
-        check("Open Kilowatch when you plug in", "If the head unit's screen is on", sp.getBoolean("openOnPlug", false), flip("openOnPlug", false));
+        final Runnable less = new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below - 5))).apply(); } },
+            more = new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below + 5))).apply(); } };
+        if (rem) spin("Only below", below + "%", less, more);
+        boolean open = sp.getBoolean("openAtPlaces", false);
+        tick("Open at your places", open && !spot ? missingSpot : "When you arrive and shift into Park",
+            open && !spot ? AMBER : DIM, open, false, flip("openAtPlaces", false));
+        boolean low = sp.getBoolean("openWhenLow", false);
+        if (open) segments("When", new String[] { "Always", "Below " + below + "%" }, low ? 1 : 0, new Choice() {
+            public void pick(int k) { prefs().edit().putBoolean("openWhenLow", k == 1).apply(); }
+        });
+        if (open && low && !rem) spin("Only below", below + "%", less, more);   // the reminder's own level, set there while it's on
+        check("Open on plug-in", "If the head unit's screen is on", sp.getBoolean("openOnPlug", false), flip("openOnPlug", false));
         endList();
         guide(mod ? "With HMG-API, a short press is set in the car's own button settings, where Kilowatch is one of the choices."
             : "The star keys can precondition the battery, open the charge port or open Kilowatch. Opening the car's own button settings turns them off again.", 108);

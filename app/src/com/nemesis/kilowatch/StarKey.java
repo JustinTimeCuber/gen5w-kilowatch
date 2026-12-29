@@ -151,6 +151,11 @@ public final class StarKey extends BroadcastReceiver {
         c.startActivity(screen(c).putExtra("onPlug", onPlug));
     }
 
+    /** the Charging page, on shifting into Park at one of the owner's places */
+    static void openOnArrival(Context c) {
+        c.startActivity(screen(c).putExtra("onPlug", true).putExtra("arrival", true));
+    }
+
     private static Intent screen(Context c) {
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(c, "com.nemesis.kilowatch.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
