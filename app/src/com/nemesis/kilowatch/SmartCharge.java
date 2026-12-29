@@ -64,6 +64,14 @@ final class SmartCharge {
 
     private static volatile boolean busy;
     private static long pendingAt;          // an arrival's plan, due then
+    /**
+     * ms after a plug-in before anything goes to the car: an EV6 left off-peak hours unanswered four times, each sent in the
+     * second it was plugged in, and took every one sent 10 s or more after (its owner's log, 2026-12-29). Only the off-car tests shorten it
+     */
+    static long plugWait = 10000;
+    /** hours the car didn't take are sent again this long after, this many times in all */
+    static final long AGAIN_MS = 15000;
+    static final int SENDS = 3;
     private static String lastWhere = "";
     private static long restoreTried;
 
@@ -130,13 +138,18 @@ final class SmartCharge {
             store.append(Habits.LOG, new Habits.Event(s.time, s.plugged, where, s.soc).line());
             trim(store);
             unplugged = !s.plugged;
-            pluggedIn = s.plugged;
+            if (s.plugged) p.edit().putLong("smartPlugAt", s.time + plugWait).apply();   // kept: the head unit may go off before
             if (unplugged) {
+                p.edit().remove("smartPlugAt").apply();
                 missedCheck(c, p, s);
                 p.edit().remove("smartSkip").remove("smartReplan").apply();   // "smartHands" goes once the schedule is dealt with (clear)
             }
             // an unplug is seen on one sample only: keep it until everything is back
             if (unplugged && (pending(p) != 0 || busy)) p.edit().putBoolean("smartBack", true).apply();
+        }
+        if (s.plugged && !busy && p.contains("smartPlugAt") && s.time >= p.getLong("smartPlugAt", 0)) {
+            pluggedIn = true;
+            p.edit().remove("smartPlugAt").apply();
         }
 
         // putting the car's settings back: all of them on unplugging or leaving, or before changes are
@@ -162,6 +175,7 @@ final class SmartCharge {
 
         // someone else changed the schedule (the car's own screen, ccNC, Bluelink): it's theirs tonight
         if ((pend & SCHED) != 0 && !busy) handsOff(c, p, s);
+        if ((pend & SCHED) != 0 && !busy && notTaken(c, p, s)) pend = pending(p);
 
         // tonight's start no longer fits: the limit went up since it was planned (by hand, a preset,
         // "100% once"): the car's own schedule back, then the schedule planned again for the new limit
@@ -230,6 +244,41 @@ final class SmartCharge {
         status = "Off-peak hours were changed elsewhere, so Smart charging leaves them alone tonight";
         CarWriter.log(c, "smart charging: the off-peak schedule was changed elsewhere (" + prev(car) + "): left as it is");
         Monitor.notice(status);
+    }
+
+    /**
+     * The car can leave hours we sent unanswered: it goes on showing exactly what it had. Then they're sent again, SENDS times
+     * in all; after that the plan is dropped and said so, instead of showing a start the car knows nothing of. It's planned
+     * again at the next plug-in. True: dropped. Hours that are neither ours nor what it had are somebody else's: left alone.
+     */
+    private static boolean notTaken(final Context c, final SharedPreferences p, Snapshot s) {
+        if (p.getBoolean("smartSeen", false) || p.contains("smartHands") || !p.contains("smartSentAt")) return false;
+        final ChargePlan sent = parsePrev(p.getString("smartSched", ""));
+        final ChargePlan car = ChargePlan.fromCar(s);
+        if (sent == null || !car.hasOffPeak()) return false;
+        if (com.nemesis.kilowatch.core.Handover.ours(car, sent) || !prev(car).equals(p.getString("smartPrev", ""))) return false;
+        long at = p.getLong("smartSentAt", 0);
+        if (s.time >= at && s.time - at < AGAIN_MS) return false;
+        int n = p.getInt("smartSends", 1);
+        String now = (s.plugged ? "plugged in" : "not plugged in") + (s.charging ? ", charging" : "");
+        if (n >= SENDS) {
+            CarWriter.log(c, "smart charging: the car didn't take tonight's schedule, sent " + n + " times (" + now + "): dropped");
+            clear(p, SCHED);
+            p.edit().remove("smartTonight").apply();
+            tonight = null; tonightRead = true;
+            status = "The car didn't take tonight's schedule, so it charges by its own. Plug in again to retry";
+            Monitor.notice("Smart charging: the car didn't take tonight's schedule, so it charges by its own");
+            return true;
+        }
+        final Changes ch = Changes.between(car, sent);
+        if (ch.none()) return false;
+        p.edit().putInt("smartSends", n + 1).putLong("smartSentAt", s.time).apply();
+        CarWriter.log(c, "smart charging: the car still shows its own schedule (" + now + "): sending ours again");
+        busy = true;
+        new Thread(new Runnable() { public void run() {
+            try { CarWriter.send(c, new HevSource(), ch); } finally { busy = false; }
+        } }, "kilowatch-smart").start();
+        return false;
     }
 
     /** one of the owner's places (not "Anywhere else") */
@@ -397,7 +446,8 @@ final class SmartCharge {
                     SharedPreferences.Editor e = p.edit();
                     if (fPlan != null) {
                         if (!p.contains("smartPrev")) e.putString("smartPrev", prev(car));
-                        e.putString("smartSched", prev(want)).remove("smartSeen").remove("smartHands");
+                        e.putString("smartSched", prev(want)).remove("smartSeen").remove("smartHands")
+                            .putInt("smartSends", 1).putLong("smartSentAt", s.time);
                     }
                     if (fLowered > 0) {
                         if (!p.contains("smartLimitPrev")) e.putInt("smartLimitPrev", car.acLimit);
@@ -606,7 +656,7 @@ final class SmartCharge {
 
     private static void clear(SharedPreferences p, int parts) {
         SharedPreferences.Editor e = p.edit();
-        if ((parts & SCHED) != 0) { e.remove("smartPrev").remove("smartActive").remove("smartFor").remove("smartAt").remove("smartSched").remove("smartSeen").remove("smartHands"); active = null; handsSince = 0; }
+        if ((parts & SCHED) != 0) { e.remove("smartPrev").remove("smartActive").remove("smartFor").remove("smartAt").remove("smartSched").remove("smartSeen").remove("smartHands").remove("smartSends").remove("smartSentAt"); active = null; handsSince = 0; }
         if ((parts & LIMIT) != 0) e.remove("smartLimitPrev").remove("smartLimitSet");
         if ((parts & DEP) != 0) e.remove("smartDepPrev").remove("smartDepSlot").remove("smartDepSet");
         e.apply();

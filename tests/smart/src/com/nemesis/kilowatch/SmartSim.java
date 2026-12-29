@@ -133,6 +133,72 @@ public class SmartSim {
         HevSource.f.put("TARGET_SOC_QUICK", 160);
     }
 
+    /** the car leaves hours unanswered (an EV6, in the second it's plugged in; its owner's log, 2026-12-29) */
+    static void plugIn(Context c, SharedPreferences sp, long t, int[] dep0) throws Exception {
+        int[] mine = { 23, 0, 7, 0, 23, 0, 7, 0, 0, 0, 0, 0 }, never = { 31, 7, 31, 7, 31, 7, 31, 7, 0, 0, 0, 0 };
+        HevSource.f.put("TARGET_SOC_SLOW", 160); HevSource.f.put("TARGET_SOC_QUICK", 160);
+        HevSource.g.put("getLastDepartTimeNClimateSet", dep0.clone());
+        SmartCharge.plugWait = 10000;
+        for (int[] had : new int[][] { mine, never }) {
+            String car = had == mine ? "" : " (a car with no hours ever set)";
+            Monitor.place = ""; HevSource.g.put("getLastEconomicChargeTime", had.clone());
+            SmartCharge.step(c, snap(t - 60000, 45, false)); settle();
+            Monitor.place = "Home"; HevSource.sent.clear();
+            SmartCharge.step(c, snap(t, 45, false));
+            SmartCharge.step(c, snap(t + 5000, 45, true)); SmartCharge.step(c, snap(t + 10000, 45, true)); settle();
+            check(HevSource.sent.isEmpty() && sp.contains("smartPlugAt"), "plugged in: nothing goes out in the first seconds" + car);
+            SmartCharge.step(c, snap(t + 15000, 45, true)); settle();
+            check(HevSource.sent.size() == 1 && econ()[8] == 3 && !sp.contains("smartPlugAt"), "10 s later it does, once: " + HevSource.sent + car);
+            SmartCharge.step(c, snap(t + 45000, 45, true)); settle();
+            check(HevSource.sent.size() == 1 && sp.getBoolean("smartSeen", false), "taken: not sent again");
+            SmartCharge.step(c, snap(t + 13 * H, 80, false)); settle();
+            check(econ()[8] == 0 && SmartCharge.pending(sp) == 0, "put back at the unplug");
+
+            // left unanswered once: sent again
+            t += D; HevSource.g.put("getLastEconomicChargeTime", had.clone()); HevSource.sent.clear(); HevSource.ignore = 1;
+            SmartCharge.step(c, snap(t, 45, true)); SmartCharge.step(c, snap(t + 10000, 45, true)); settle();
+            check(HevSource.sent.toString().startsWith("[ignored") && econ()[8] == 0, "ignored: " + HevSource.sent + car);
+            SmartCharge.step(c, snap(t + 20000, 45, true)); settle();
+            check(HevSource.sent.size() == 1, "not at once");
+            SmartCharge.step(c, snap(t + 26000, 45, true)); settle(); SmartCharge.step(c, snap(t + 31000, 45, true)); settle();
+            check(HevSource.sent.size() == 2 && econ()[8] == 3 && sp.getBoolean("smartSeen", false) && SmartCharge.active != null, "sent again 15 s later, and taken" + car);
+            SmartCharge.step(c, snap(t + 13 * H, 80, false)); settle();
+
+            // never answered: three times, then the plan is dropped and said so
+            t += D; HevSource.g.put("getLastEconomicChargeTime", had.clone()); HevSource.sent.clear(); HevSource.ignore = 99;
+            SmartCharge.step(c, snap(t, 45, true));
+            for (int i = 2; i < 60; i++) { SmartCharge.step(c, snap(t + i * 5000, 45, true)); settle(); }
+            check(HevSource.sent.size() == 3 && SmartCharge.pending(sp) == 0 && SmartCharge.active == null && SmartCharge.tonight(c) == null
+                && SmartCharge.status.contains("didn't take"), "never taken: three times, then: " + SmartCharge.status + car);
+            HevSource.ignore = 0; HevSource.sent.clear();
+            SmartCharge.step(c, snap(t + H, 50, false)); settle(); SmartCharge.step(c, snap(t + H + 60000, 50, true)); SmartCharge.step(c, snap(t + H + 71000, 50, true)); settle();
+            check(HevSource.sent.size() == 1 && econ()[8] == 3, "planned again at the next plug-in");
+            SmartCharge.step(c, snap(t + 13 * H, 80, false)); settle();
+            t += D;
+        }
+
+        // set by someone else before ours was seen: not sent over it
+        HevSource.g.put("getLastEconomicChargeTime", mine.clone()); HevSource.sent.clear(); HevSource.ignore = 1;
+        SmartCharge.step(c, snap(t, 45, true)); SmartCharge.step(c, snap(t + 10000, 45, true)); settle();
+        econSet(1, 0, 5, 0, 0, 0, 0, 0, 2); HevSource.sent.clear();
+        for (int i = 3; i < 30; i++) { SmartCharge.step(c, snap(t + i * 5000, 45, true)); settle(); }
+        check(HevSource.sent.isEmpty() && econ()[0] == 1 && econ()[8] == 2, "hours set elsewhere meanwhile: left alone " + HevSource.sent);
+        SmartCharge.step(c, snap(t + 13 * H, 80, false)); settle();
+        HevSource.ignore = 0; SmartCharge.plugWait = 0; HevSource.g.put("getLastEconomicChargeTime", mine.clone());
+        SmartCharge.step(c, snap(t + 14 * H, 80, false)); settle();
+        sp.edit().remove("smartSkip").apply();
+
+        // sent on arriving, before the plug, and unanswered: sent again then too, and nothing more at the plug
+        t += D; Monitor.place = ""; SmartCharge.step(c, snap(t - 60000, 45, false)); settle();
+        SmartCharge.plugWait = 10000; HevSource.sent.clear(); HevSource.ignore = 1; Monitor.place = "Home";
+        for (int i = 0; i < 12; i++) { SmartCharge.step(c, snap(t + i * 5000, 45, false)); settle(); }
+        check(HevSource.sent.size() == 2 && econ()[8] == 3, "arriving: sent again before the plug");
+        for (int i = 12; i < 24; i++) { SmartCharge.step(c, snap(t + i * 5000, 45, true)); settle(); }
+        check(HevSource.sent.size() == 2, "and the plug-in finds it there");
+        SmartCharge.step(c, snap(t + 13 * H, 80, false)); settle();
+        SmartCharge.plugWait = 0; HevSource.ignore = 0;
+    }
+
     /** stopping a charge and starting it again (CarWriter, ChargeSwitch) */
     static void stopStart(final Context c, SharedPreferences sp) throws Exception {
         Map<String, Integer> f = HevSource.f;
@@ -480,6 +546,7 @@ public class SmartSim {
     public static void main(String[] a) throws Exception {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         CarWriter.readBack = TOOK;
+        SmartCharge.plugWait = 0;
         Context c = new Context();
         SharedPreferences sp = c.getSharedPreferences("settings", 0);
         // the car: limits 80/80, off-peak off (mode 0) with 23:00-7:00 set, departure 1 on (7:30 weekdays, climate), 2 off
@@ -731,6 +798,7 @@ public class SmartSim {
         check(!Monitor.took(Arrays.asList("Charge limits set: AC 80%, DC 80%", "Sent departures; the car shows Off / Off")) && !Monitor.took(new ArrayList<String>())
             && !Monitor.took(Arrays.asList("The EV service isn't answering: nothing sent.")), "arrival: anything else is spelled out");
         elsewhere(c, sp, t + 3 * D, econ0, dep0);
+        plugIn(c, sp, t + 40 * D, dep0);
         asked(c, sp);
         StarKey.Mod.is = StarKey.Mod.NO;
         starMod(c);
