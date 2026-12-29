@@ -4350,9 +4350,9 @@ final class DashView extends View {
         final Runnable less = new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below - 5))).apply(); } },
             more = new Runnable() { public void run() { prefs().edit().putInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.level(String.valueOf(below + 5))).apply(); } };
         if (rem) spin("Only below", below + "%", less, more);
-        boolean open = sp.getBoolean("openAtPlaces", false);
-        tick("Open at your places", open && !spot ? missingSpot : "When you arrive and shift into Park",
-            open && !spot ? AMBER : DIM, open, false, flip("openAtPlaces", false));
+        boolean open = sp.getBoolean("openAtHome", false), homeSpot = SmartCharge.homeSpot(ctx);
+        tick("Open at " + SmartCharge.home(ctx), open && !homeSpot ? "Not working yet: save its spot first (Plan, Edit, then the place)" : "When you arrive and shift into Park",
+            open && !homeSpot ? AMBER : DIM, open, false, flip("openAtHome", false));
         boolean low = sp.getBoolean("openWhenLow", false);
         if (open) segments("When", new String[] { "Always", "Below " + below + "%" }, low ? 1 : 0, new Choice() {
             public void pick(int k) { prefs().edit().putBoolean("openWhenLow", k == 1).apply(); }

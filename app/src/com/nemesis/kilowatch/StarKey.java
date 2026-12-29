@@ -151,7 +151,7 @@ public final class StarKey extends BroadcastReceiver {
         c.startActivity(screen(c).putExtra("onPlug", onPlug));
     }
 
-    /** the Charging page, on shifting into Park at one of the owner's places */
+    /** the Charging page, on shifting into Park at Home */
     static void openOnArrival(Context c) {
         c.startActivity(screen(c).putExtra("onPlug", true).putExtra("arrival", true));
     }

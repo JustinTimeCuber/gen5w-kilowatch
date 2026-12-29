@@ -211,14 +211,14 @@ public final class Monitor extends Service {
     }
 
     /**
-     * "Open at your places" and "Open on plug-in" (both off by default), with the head unit's screen on; once when
+     * "Open at Home" (the first place only) and "Open on plug-in" (both off by default), with the head unit's screen on; once when
      * both come on the same reading. A plug already in at a start doesn't count, and one not read is no plug-out.
      */
     private void autoOpen(SharedPreferences p, Snapshot last, Snapshot s, boolean parked) {
         if (fast) return;
         boolean pluggedIn = last != null && last.raw.get("STD_CHA") != null && !last.plugged && s.plugged
             && s.time >= last.time && s.time - last.time <= 60000;
-        boolean arrival = parked && p.getBoolean("openAtPlaces", false) && com.nemesis.kilowatch.core.PlugReminder.opens(p.getBoolean("openWhenLow", false), s.soc,
+        boolean arrival = parked && fence.at == 0 && p.getBoolean("openAtHome", false) && com.nemesis.kilowatch.core.PlugReminder.opens(p.getBoolean("openWhenLow", false), s.soc,
             p.getInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.DEFAULT_BELOW));
         if (!arrival && !(pluggedIn && p.getBoolean("openOnPlug", false))) return;
         try {

@@ -1196,11 +1196,11 @@ public class CoreTest {
             for (String k : never) b.set("settings", k, "secret");
             b.set("other", "homeRate", 1f); b.set("plans", "../x", "y");
             check(b.settings.get("settings").size() == 3 && b.settings.get("plans").size() == 2 && b.settings.size() == 2, "backup: only settings on the list, never a password, PIN or link: " + b.settings.get("settings").keySet());
-            b.set("settings", "openAtPlaces", true);
+            b.set("settings", "openAtHome", true);
             byte[] z = b.zip();
             check(!new String(z, "ISO-8859-1").contains("secret"), "backup: nor in the file");
             Backup r = Backup.read(z);
-            check(Boolean.TRUE.equals(r.settings.get("settings").get("openAtPlaces")), "backup: parking launch preference");
+            check(Boolean.TRUE.equals(r.settings.get("settings").get("openAtHome")), "backup: parking launch preference");
             check(r.sum() == b.sum() && r.made == b.made && r.version.equals("0.2.0") && r.count(Sessions.LOG) == 300 && r.count(Drives.LOG) == 300 && r.places() == 1 && r.settings.equals(b.settings), "backup: all of it comes back");
             // an empty car, then the same again, then one that has some of it and some of its own
             Mem m = new Mem(); Drives d = new Drives(m);
