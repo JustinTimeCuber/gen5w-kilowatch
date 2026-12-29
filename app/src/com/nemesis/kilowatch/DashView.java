@@ -1951,9 +1951,9 @@ final class DashView extends View {
         if (read || chartE != key) { chartPaths(l, R - 8, top, bottom); chartE = key; }
 
         // left: what it uses now, over the car
-        text(w == null ? "Energy" : back ? "Going back in" : "Using now", l, 112, 42, TEXT, medium, Paint.Align.LEFT);
+        text("Total power", l, 112, 42, TEXT, medium, Paint.Align.LEFT);
         if (w != null) {
-            float bw = text(Format.num(Math.abs(s.usingW()) / 1000f, 1), l - 6, 226, 120, back ? GREEN : TEXT, light, Paint.Align.LEFT);
+            float bw = text(Format.num(s.usingW() / 1000f, 1), l - 6, 226, 120, back ? GREEN : TEXT, light, Paint.Align.LEFT);
             text("kW", l + bw + 8, 226, 42, back ? GREEN : DIM, regular, Paint.Align.LEFT);
         } else text("Shows while the car is on", l, 154, 28, DIM, regular, Paint.Align.LEFT);
         final float k = 0.84f, cx = l - 6, cy = roomy ? 238 : 258;   // the car as on the page of its own, moved and smaller
@@ -1993,9 +1993,9 @@ final class DashView extends View {
                 p.setStyle(Paint.Style.FILL);
             }
             boolean idle = !on && (wh == null || Math.abs(wh[i]) < 5);   // nothing now and nothing all drive: the row stands back
-            text(i == 0 && in ? "Regen" : com.nemesis.kilowatch.core.Power.NAMES[i], x + 56, y + 10, 28, idle ? DIM : TEXT, regular, Paint.Align.LEFT);
+            text(com.nemesis.kilowatch.core.Power.NAMES[i], x + 56, y + 10, 28, idle ? DIM : TEXT, regular, Paint.Align.LEFT);
             // the motors come in whole kW, the rest finer
-            text(w == null ? Format.DASH : on ? Format.num(Math.abs(w[i]) / 1000f, i == 0 ? 0 : 1) : "0", a, y + 11, 32, in ? GREEN : on ? TEXT : GREY, medium, Paint.Align.RIGHT);
+            text(w == null ? Format.DASH : on ? Format.num(w[i] / 1000f, i == 0 ? 0 : 1) : "0", a, y + 11, 32, in ? GREEN : on ? TEXT : GREY, medium, Paint.Align.RIGHT);
             text(wh == null ? Format.DASH : idle ? "0" : (wh[i] < 0 ? "\u2212" : "") + Format.num(Math.abs(wh[i]) / 1000f, 2), b, y + 11, 32, idle ? GREY : DIM, regular, Paint.Align.RIGHT);
             if (i < 3) hair(x + 56, b, y + (roomy ? 43 : 48));
         }
