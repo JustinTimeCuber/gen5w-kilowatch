@@ -2136,7 +2136,74 @@ public class CoreTest {
         check(s.price(5, 1, Float.NaN) == null, "price: a charge that isn't there");
     }
 
+    static long on(int year, int month, int day, int h, int m) { Calendar c = Calendar.getInstance(); c.clear(); c.set(year, month - 1, day, h, m, 0); return c.getTimeInMillis(); }
+
+    /** a charge over the night at 1 % per 6 min from 9 PM, at Home; cut: the app restarts at midnight */
+    static Sessions.Session night(ChargePlan h, long from, boolean cut) {
+        Mem m = new Mem(); Sessions s = null; Sessions.Session e = null;
+        for (int i = 0; i <= 361; i++) {
+            if (s == null || cut && i == 180) { s = new Sessions(m); s.where = "Home"; s.whereRate = h.rate; s.whereTou = h.tou.on ? h.tou : null; s.whereWinter = h.winter; if (i > 0) { s.recover(); s.resumePrices(h); } }
+            long t = from + i * 60000L;
+            if (i < 361) s.update(Decoder.decode(realAc().set("DISPLAY_SOC", 40 + i / 3), t));
+            else e = s.update(Decoder.decode(unplugged(realAc()).set("DISPLAY_SOC", 160), t));
+        }
+        return e;
+    }
+
+    static void seasons() {
+        Winter w = new Winter();
+        check(!w.at(on(2026, 12, 1, 0, 0)), "seasons: off, never winter");
+        w.on = true;
+        check(w.at(on(2026, 12, 29, 12, 0)) && w.at(on(2027, 5, 31, 23, 59)) && !w.at(on(2027, 6, 1, 0, 0)) && !w.at(on(2027, 9, 30, 23, 59)) && w.at(on(2027, 10, 1, 0, 0)), "seasons: from midnight on each first day");
+        w.summer = 1201; w.winter = 301;
+        check(!w.at(on(2026, 12, 29, 12, 0)) && !w.at(on(2027, 2, 28, 12, 0)) && w.at(on(2027, 3, 1, 0, 0)), "seasons: south of the equator, summer over New Year");
+        check(Winter.span(601, 1001).equals("Jun 1 to Sep 30") && Winter.span(1001, 601).equals("Oct 1 to May 31") && Winter.span(1201, 301).equals("Dec 1 to end of Feb") && Winter.span(616, 101).equals("Jun 16 to Dec 31"), "seasons: the days said");
+        check(Winter.step(601, 1) == 616 && Winter.step(616, 1) == 701 && Winter.step(101, -1) == 1216 && Winter.step(1216, 1) == 101 && Winter.step(610, -1) == 601 && Winter.step(610, 1) == 616, "seasons: steps, round the year");
+
+        ChargePlan h = new ChargePlan(); h.name = "Home"; h.rate = 0.4f; h.tou.on = true; h.tou.start = 0; h.tou.end = 6 * 60; h.tou.rate = 0.2f;
+        String plain = h.encode();
+        check(ChargePlan.decode(plain).encode().equals(plain) && !ChargePlan.decode(plain).winter.on && plain.split("\\|", -1).length == 12, "seasons: a place without them is saved as before");
+        h.winter.on = true; h.winter.rate = 0.1f; h.winter.tou.on = true; h.winter.tou.start = 0; h.winter.tou.end = 180; h.winter.tou.rate = 0;
+        TimeOfUse x = h.winter.tou.add(); x.rate = 0.3f;
+        ChargePlan b = ChargePlan.decode(h.encode());
+        check(b.encode().equals(h.encode()) && b.copy().encode().equals(h.encode()) && b.winter.rate == 0.1f && b.winter.tou.more.size() == 1 && b.rate == 0.4f, "seasons: saved, read back and copied");
+        check(b.pricedAt(on(2027, 1, 1, 0, 0)).rate == 0.1f && b.pricedAt(on(2027, 7, 1, 0, 0)).rate == 0.4f && b.rate == 0.4f, "seasons: the prices of the day");
+        check(!Winter.decode("1301,601,0.1:").on && !Winter.decode("601,601,:").on && !Winter.decode("rubbish").on && !Winter.decode("601:").on && Float.isNaN(Winter.decode("601,1001,:").rate), "seasons: rubbish is left out");
+
+        // 9 PM to 3 AM, half of it before midnight
+        for (int cut = 0; cut < 2; cut++) {
+            Sessions.Session e = night(h, on(2027, 9, 30, 21, 0), cut == 1);
+            check(e != null && Math.abs(e.cost / e.wallKwh - 0.2f) < 0.005 && Math.abs(e.freeKwh / e.kwh - 0.5f) < 0.02, "seasons: into winter at midnight: summer's 40 cents, then winter's free hours" + (cut == 1 ? ", over a restart" : ""));
+            e = night(h, on(2027, 5, 31, 21, 0), cut == 1);
+            check(e != null && Math.abs(e.cost / e.wallKwh - 0.15f) < 0.005, "seasons: into summer: 10 cents, then 20 at night" + (cut == 1 ? ", over a restart" : "") + ": " + e.cost / e.wallKwh);
+        }
+        Sessions.Session e = night(h, on(2027, 7, 10, 21, 0), false);
+        check(Math.abs(e.cost / e.wallKwh - 0.3f) < 0.005 && e.rate == 0.4f, "seasons: a summer night");
+        e = night(h, on(2027, 1, 10, 21, 0), true);
+        check(Math.abs(e.cost / e.wallKwh - 0.05f) < 0.005 && e.rate == 0.1f, "seasons: a winter night");
+        // the owner's own price stays over the change, also after a restart
+        for (int cut = 0; cut < 2; cut++) {
+            Mem m = new Mem(); Sessions s = new Sessions(m); s.where = "Home"; s.whereRate = h.rate; s.whereTou = h.tou; s.whereWinter = h.winter; long t0 = on(2027, 9, 30, 23, 0);
+            for (int i = 0; i <= 120; i++) {
+                if (i == 30) s.price(s.current().start, 0.5f, Float.NaN);
+                if (i == 50 && cut == 1) { s = new Sessions(m); s.where = "Home"; s.whereRate = h.rate; s.whereTou = h.tou; s.whereWinter = h.winter; s.recover(); s.resumePrices(h); }
+                s.update(Decoder.decode(realAc().set("DISPLAY_SOC", 100 + i / 4), t0 + i * 60000L));
+            }
+            check(Math.abs(s.current().cost / s.current().wallKwh - 0.5f) < 0.005, "seasons: a price the owner gave stays" + (cut == 1 ? ", after a restart too" : ""));
+        }
+        // charged while the head unit was off
+        for (int k = 0; k < 2; k++) {
+            Mem m = new Mem(); Sessions s = new Sessions(m); s.where = "Home"; s.whereRate = 0.4f; s.whereWinter = new Winter(); s.whereWinter.on = true; s.whereWinter.rate = 0.1f;
+            long t = on(2027, 9, 30, k == 0 ? 12 : 22, 0);
+            for (int i = 0; i < 3; i++) s.update(Decoder.decode(unplugged(realAc()).set("DISPLAY_SOC", 80), t + i * 5000));
+            for (int i = 0; i < 40; i++) s.update(Decoder.decode(unplugged(realAc()).set("DISPLAY_SOC", 120), t + 6 * 3600000L + i * 5000));
+            Sessions.Session a = s.history().get(0);
+            check(Math.abs(a.cost / a.wallKwh - (k == 0 ? 0.4f : 0.1f)) < 0.005, "seasons: a charge while off goes by the season most of it was in");
+        }
+    }
+
     public static void main(String[] a) {
+        seasons();
         chargeCost();
         handover();
         skin();

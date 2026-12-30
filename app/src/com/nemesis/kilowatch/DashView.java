@@ -1514,7 +1514,8 @@ final class DashView extends View {
             float x = L + (i % cols) * (cw + gap), y = 418 + d + (i / cols) * (ch + 10);
             tile(x, y, x + cw, y + ch);
             text(fitW(pl.name, cw - 44, 28), x + 20, y + (n <= 3 ? 48 : 35), 28, TEXT, medium, Paint.Align.LEFT);
-            String rate = pl.tou.on ? touTag(pl) : Float.isNaN(pl.rate) ? "" : " · " + rateText(pl.rate);
+            final ChargePlan of = pl.pricedAt(System.currentTimeMillis());
+            String rate = of.tou.on ? touTag(of) : Float.isNaN(of.rate) ? "" : " · " + rateText(of.rate);
             if (n > 3) rate = rate.replace("/kWh", "");   // no room, and the sum says it
             text(fitW("AC " + pct(pl.acLimit) + (rate.isEmpty() && n <= 3 ? " · " + cur(pl.current) + " current" : rate) + (auto ? " · auto" : ""), cw - 32, 26), x + 20, y + (n <= 3 ? 86 : 66), 26, DIM, regular, Paint.Align.LEFT);
             if (planEdit) { editable(x, y, x + cw, y + ch); pencil(x + cw - 26, y + 26, CYAN); }
@@ -2425,6 +2426,7 @@ final class DashView extends View {
     private int deleteArmed = -1;   // a place's Delete tapped once
     private boolean forgetChargers;   // tapped once
     int placeSheet;                 // the place's off-peak (1) or departures (2) sheet is open (places editor)
+    int costTab;                    // there, with other prices in winter: 0 summer's, 1 winter's, 2 the dates
     int touIdx;                     // the time window shown there
     boolean costEdit;               // the place's cost sheet is open (places editor)
     int presetIdx = -1;             // a quick preset's edit sheet is open (Plan page)
@@ -2643,7 +2645,8 @@ final class DashView extends View {
             text(fit(pl.name, 20), 172, t + 37, 26, TEXT, regular, Paint.Align.LEFT);
             p.setTextSize(26); p.setTypeface(regular);
             float left = 324 - p.measureText(fit(pl.name, 20));   // no room for both: the limit alone
-            String cost = (pl.tou.on ? (pl.tou.more.isEmpty() && pl.tou.rate <= 0 ? "free hrs · " : pl.tou.more.size() + 2 + " rates · ") : Float.isNaN(pl.rate) ? "" : rateText(pl.rate) + " · ") + pct(pl.acLimit);
+            final ChargePlan of = pl.pricedAt(System.currentTimeMillis());
+            String cost = (of.tou.on ? (of.tou.more.isEmpty() && of.tou.rate <= 0 ? "free hrs · " : of.tou.more.size() + 2 + " rates · ") : Float.isNaN(of.rate) ? "" : rateText(of.rate) + " · ") + pct(pl.acLimit);
             p.setTextSize(24);
             text(p.measureText(cost) > left ? pct(pl.acLimit) : cost, 516, t + 37, 24, DIM, regular, Paint.Align.RIGHT);
             hit(152, t, 536, t + 56, new Runnable() { public void run() { editPlace(k); } });
@@ -2684,8 +2687,8 @@ final class DashView extends View {
         openRow(616, 1864 + E, 246, "Off-peak hours", offPeakLine(e, car), "", e.weekday != null, new Runnable() { public void run() { placeSheet = 1; } });
         openRow(616, 1864 + E, 366, "Departures", departuresLine(e, car), "", e.deps[0].set, new Runnable() { public void run() { placeSheet = 2; } });
         // this place's charging cost (sessions logged while the car is at its spot)
-        openRow(616, 1864 + E, 486, "Cost", other ? "Your AC and DC rates (Settings)" : costSummary(e), "", !other && (e.tou.on || !Float.isNaN(e.rate)),
-            other ? null : new Runnable() { public void run() { costEdit = true; touIdx = 0; } });
+        openRow(616, 1864 + E, 486, "Cost", other ? "Your AC and DC rates (Settings)" : costSummary(e), "", !other && (e.winter.on || e.tou.on || !Float.isNaN(e.rate)),
+            other ? null : new Runnable() { public void run() { costEdit = true; touIdx = 0; costTab = e.winter.at(System.currentTimeMillis()) ? 1 : 0; } });
 
         button("Back", 616, 622, 776, 686, false, true, new Runnable() { public void run() { editing = false; deleteArmed = -1; costEdit = false; placeSheet = 0; } });
         final boolean changed = !e.encode().equals(Plans.place(ctx, placeIdx).encode());
@@ -2819,6 +2822,12 @@ final class DashView extends View {
     }
 
     private static String costSummary(ChargePlan e) {
+        if (e.winter.on) {
+            boolean w = e.winter.at(System.currentTimeMillis());
+            ChargePlan q = e.pricedAt(System.currentTimeMillis()).copy();
+            q.winter.on = false;
+            return (w ? "Winter: " : "Summer: ") + costSummary(q);
+        }
         String base = Float.isNaN(e.rate) ? "Your AC/DC rates" : e.rate <= 0 ? "Free" : rateText(e.rate);
         return e.tou.on ? (Float.isNaN(e.rate) ? "Usual rates" : base) + " · " + (e.tou.more.isEmpty() ? e.tou.text() : e.tou.more.size() + 1 + " times with other rates") : base;
     }
@@ -2829,28 +2838,41 @@ final class DashView extends View {
      */
     private void costSheet() {
         final ChargePlan e = edit;
-        final TimeOfUse all = e.tou;
+        final com.nemesis.kilowatch.core.Winter w = e.winter;
+        if (!w.on) costTab = 0;
+        final boolean cold = costTab == 1;
+        final float usual = cold ? w.rate : e.rate;
+        final TimeOfUse all = cold ? w.tou : e.tou;
         touIdx = Math.max(0, Math.min(touIdx, all.more.size()));
         final TimeOfUse t = all.windows().get(touIdx);
         dim(0xB8040A0E);
         hit(-E / 2, 0, lw - E / 2, H, null);
         r.set(420, 24, 1500, 696); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(420, 24, 1500, 696);
-        text("Cost at " + e.name, 460, 92, 32, TEXT, light, Paint.Align.LEFT);
+        text(fitW("Cost at " + e.name, 440, 32), 460, 92, 32, TEXT, light, Paint.Align.LEFT);
+        if (!w.on) button("Different in winter", 1190, 50, 1460, 112, false, true, new Runnable() { public void run() {
+            w.on = true; w.rate = e.rate; w.tou = e.tou.copy();   // both as they are now, to change either
+            costTab = 2; touIdx = 0;
+        } });
+        else {
+            String[] tabs = { "Summer", "Winter", "Dates" };
+            for (int i = 0; i < 3; i++) { final int k = i; chip(tabs[i], 920 + i * 182, 52, 920 + i * 182 + 176, 112, costTab == i, new Runnable() { public void run() { costTab = k; touIdx = 0; } }); }
+        }
+        if (costTab == 2) { costDates(e); return; }
 
-        label("Rate", 460, 160);
+        label(!w.on ? "Rate" : cold ? "Rate in winter" : "Rate in summer", 460, 160);
         text("Per kWh, most of the time", 460, 200, 26, DIM, regular, Paint.Align.LEFT);
-        String base = Float.isNaN(e.rate) ? "Your AC/DC rates" : e.rate <= 0 ? "Free" : rateText(e.rate);
+        String base = Float.isNaN(usual) ? "Your AC/DC rates" : usual <= 0 ? "Free" : rateText(usual);
         button(base, 1140, 166, 1460, 228, false, true, new Runnable() { public void run() {
             // never an empty box: the head unit's number keys only had a decimal point with one already there (#54)
-            final String was = Float.isNaN(e.rate) ? num(prefs().getFloat("homeRate", 0.17f)) : num(e.rate);
+            final String was = Float.isNaN(usual) ? num(prefs().getFloat("homeRate", 0.17f)) : num(usual);
             ask("Rate, $ per kWh (0.14, or 14 for 14 cents; 0 = free; empty = your AC/DC rates)", was,
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, new Answer() { public void got(String v) {
                     v = v.trim();
-                    if (v.isEmpty()) { e.rate = Float.NaN; return; }
-                    if (Float.isNaN(e.rate) && v.equals(was)) return;   // OK without a change: still your AC/DC rates
+                    if (v.isEmpty()) { if (cold) w.rate = Float.NaN; else e.rate = Float.NaN; return; }
+                    if (Float.isNaN(usual) && v.equals(was)) return;   // OK without a change: still your AC/DC rates
                     float r2 = TimeOfUse.typedRate(v);
-                    if (!Float.isNaN(r2)) e.rate = r2;
+                    if (!Float.isNaN(r2)) { if (cold) w.rate = r2; else e.rate = r2; }
                 } });
         } });
 
@@ -2863,8 +2885,8 @@ final class DashView extends View {
             int n = all.more.size() + 1, cw = n > 3 ? 144 : 238;   // four or more: by their start
             for (int i = 0; i < n; i++) {
                 final int k = i;
-                TimeOfUse w = all.windows().get(i);
-                chip(n > 3 ? ChargePlan.clock(w.start) : w.hours(), 460 + i * cw, 310, 460 + i * cw + cw - 8, 366, n > 1 && i == touIdx, new Runnable() { public void run() { touIdx = k; } });
+                TimeOfUse x = all.windows().get(i);
+                chip(n > 3 ? ChargePlan.clock(x.start) : x.hours(), 460 + i * cw, 310, 460 + i * cw + cw - 8, 366, n > 1 && i == touIdx, new Runnable() { public void run() { touIdx = k; } });
             }
             if (n < TimeOfUse.MAX) chip("+ Add", 460 + n * cw, 310, 460 + n * cw + 96, 366, false, new Runnable() { public void run() {
                 if (all.add() != null) touIdx = all.more.size();
@@ -2897,6 +2919,37 @@ final class DashView extends View {
                 : "Used once this place has a spot: that's how Kilowatch knows the car is here.",
             460, 622, 800, 24, spot ? GREY : AMBER);
         button("Done", 1290, 598, 1460, 662, true, true, new Runnable() { public void run() { costEdit = false; } });
+    }
+
+    /** the third tab there: when summer's and winter's prices begin, or one price all year again */
+    private void costDates(final ChargePlan e) {
+        final com.nemesis.kilowatch.core.Winter w = e.winter;
+        final boolean cold = w.at(System.currentTimeMillis());
+        label("When the prices change", 460, 176);
+        text("From midnight on these days, every year. Your electric bill or plan has the dates.", 460, 214, 26, DIM, regular, Paint.Align.LEFT);
+        for (int i = 0; i < 2; i++) {
+            final boolean s = i == 0;
+            int y = 300 + i * 116, first = s ? w.summer : w.winter;
+            text(s ? "Summer starts" : "Winter starts", 460, y, 28, TEXT, regular, Paint.Align.LEFT);
+            text(s ? com.nemesis.kilowatch.core.Winter.span(w.summer, w.winter) : com.nemesis.kilowatch.core.Winter.span(w.winter, w.summer), 460, y + 36, 26, DIM, regular, Paint.Align.LEFT);
+            stepper(1320, y, com.nemesis.kilowatch.core.Winter.text(first), 150, seasonStep(w, s, -1), seasonStep(w, s, 1));
+            hair(460, 1460, y + 62);
+        }
+        text("Now: " + (cold ? "winter" : "summer") + " prices", 460, 542, 26, DIM, regular, Paint.Align.LEFT);
+        button("Same all year", 460, 598, 700, 662, false, true, new Runnable() { public void run() {
+            if (cold) { e.rate = w.rate; e.tou = w.tou.copy(); }   // the prices in use now are the ones that stay
+            e.winter = new com.nemesis.kilowatch.core.Winter();
+            costTab = 0; touIdx = 0;
+        } });
+        button("Done", 1290, 598, 1460, 662, true, true, new Runnable() { public void run() { costEdit = false; } });
+    }
+
+    private static Runnable seasonStep(final com.nemesis.kilowatch.core.Winter w, final boolean summer, final int by) {
+        return new Runnable() { public void run() {
+            int to = com.nemesis.kilowatch.core.Winter.step(summer ? w.summer : w.winter, by);
+            if (to == (summer ? w.winter : w.summer)) return;   // both on one day would be no season at all
+            if (summer) w.summer = to; else w.winter = to;
+        } };
     }
 
     /** a quick preset's sheet: its name, limits and current; saved here, sent from the card */

@@ -38,6 +38,7 @@ public final class Sessions {
         float touCost;                 // while open: what touKwh cost, before the losses
         float battCost;                // the cost of kwh alone, before the losses
         TimeOfUse tou;                 // while open: the place's hours, for pricing as it charges
+        int season;                    // while open: whose prices it goes by, 1 summer's or 2 winter's; 0: the place has one set, or the owner gave the price
         float lastSoc = Float.NaN;     // while open: the level last priced
         long lastAt;                   // while open: when that was
         boolean resumed;               // carried on after a restart: the range at plug-in isn't known any more
@@ -61,6 +62,9 @@ public final class Sessions {
 
         /** the owner said what it cost */
         public boolean priced() { return !Float.isNaN(rate) || !Float.isNaN(total) || !Float.isNaN(hourly); }
+
+        /** the owner gave a total or a price an hour */
+        boolean ownPrice() { return !Float.isNaN(total) || !Float.isNaN(hourly); }
 
         /** hours from the start to the last time it charged */
         public float hours() { return Math.max(0, end - start) / 3600000f; }
@@ -139,6 +143,19 @@ public final class Sessions {
     public float whereRate = Float.NaN;
     /** that place's time-of-use hours, or null */
     public TimeOfUse whereTou;
+    /** that place's prices in winter, or null: then whereRate and whereTou are summer's */
+    public Winter whereWinter;
+
+    private int season(long time) { return whereWinter == null || !whereWinter.on ? 0 : whereWinter.at(time) ? 2 : 1; }
+
+    /** the place's prices at that time of the year, for s from here on */
+    private void takePrices(Session s, long time) {
+        s.season = season(time);
+        s.rate = s.season == 2 ? whereWinter.rate : whereRate;
+        TimeOfUse t = s.season == 2 ? whereWinter.tou : whereTou;
+        s.tou = t != null && t.on ? t.copy() : null;
+        if (s.tou != null && s.touKwh <= 0) s.touRate = s.tou.rate;
+    }
 
     private boolean save;
     private final Wall wall = new Wall();       // the open session's losses, measured as it charges
@@ -294,8 +311,8 @@ public final class Sessions {
         s.soc0 = m.soc; s.soc1 = now.soc;
         s.odoKm = now.odoKm;
         s.outC = now.outsideC;
-        s.where = where; s.rate = whereRate;   // where the car is parked now: where it charged
-        if (whereTou != null && whereTou.on) { s.tou = whereTou.copy(); s.touRate = whereTou.rate; }
+        s.where = where;   // where the car is parked now: where it charged
+        takePrices(s, s.start / 2 + s.end / 2);   // over the day the season changes: the one most of it was in
         finish(s, Float.isNaN(m.cap) ? Decoder.DEFAULT_CAPACITY_KWH : m.cap);
         return s;
     }
@@ -345,6 +362,14 @@ public final class Sessions {
     }
 
     /** the time-of-use hours of the place a recovered session was at (they aren't saved with it) */
+    public void resumePrices(ChargePlan p) {
+        if (resume == null || p == null) return;
+        ChargePlan q = p.pricedAt(resume.end);
+        resumeHours(q.tou);
+        // a price the owner gave stays when the season changes
+        boolean its = Float.isNaN(q.rate) ? Float.isNaN(resume.rate) : Math.abs(q.rate - resume.rate) < 0.0006f;
+        if (p.winter.on && its && !resume.ownPrice()) resume.season = p.winter.at(resume.end) ? 2 : 1;
+    }
     public void resumeHours(TimeOfUse t) {
         if (resume != null && t != null && t.on && !Float.isNaN(resume.touRate)) resume.tou = t.copy();
     }
@@ -409,8 +434,7 @@ public final class Sessions {
                 open.outC = s.outsideC;
                 open.place = place;
                 open.where = where;
-                open.rate = whereRate;
-                if (whereTou != null && whereTou.on) { open.tou = whereTou.copy(); open.touRate = whereTou.rate; }
+                takePrices(open, s.time);
                 lastSample = Long.MIN_VALUE / 2;
             }
             if (Math.abs(s.time - lastSample) >= SAMPLE_EVERY) {
@@ -426,6 +450,10 @@ public final class Sessions {
             boolean ac = s.state == Snapshot.State.AC && !s.powerEstimated;
             float w = wall.add(open.start, s.time, s.soc, ac ? s.powerKw : Float.NaN);
             if (!Float.isNaN(w)) open.wallFull = w;   // else what was measured before a restart stays
+            if (open.season > 0 && where.equals(open.where)) {   // over midnight into the other season: its prices from there on
+                long t = open.lastAt > 0 ? open.lastAt / 2 + s.time / 2 : s.time;   // after a pause, the season most of it was in
+                if (season(t) > 0 && season(t) != open.season) takePrices(open, t);
+            }
             price(open, s.time, capacity(s));
             open.shown = added.add(open.start, s.time, ac ? s.powerKw / lossFactor(open, capacity(s)) : s.powerKw, open.kwh, capacity(s));
             if (save) { store.write(OPEN, open.csv()); save = false; }
@@ -445,12 +473,11 @@ public final class Sessions {
     /** where the car is became known after the session began (no GPS at first): its place and price, from the start */
     private void moveTo(Snapshot s) {
         open.where = where;
-        open.rate = whereRate;
         open.hourly = Float.NaN;
-        open.tou = whereTou != null && whereTou.on ? whereTou.copy() : null;
         open.touKwh = open.freeKwh = open.touCost = 0;
         open.touMixed = false;
-        open.touRate = open.tou == null ? Float.NaN : open.tou.rate;
+        open.touRate = Float.NaN;
+        takePrices(open, open.start / 2 + open.end / 2);
         finish(open, capacity(s));
         open.touCost = Float.isNaN(open.touRate) ? 0 : open.touKwh * open.touRate;
         open.lastSoc = open.soc1;
@@ -612,7 +639,7 @@ public final class Sessions {
         Session s = find(start);
         if (s == null) return null;
         s.rate = rate; s.total = total; s.hourly = hourly;
-        s.tou = null; s.touRate = Float.NaN; s.touKwh = s.freeKwh = s.touCost = 0; s.touMixed = false;
+        s.season = 0; s.tou = null; s.touRate = Float.NaN; s.touKwh = s.freeKwh = s.touCost = 0; s.touMixed = false;
         s.battCost = s.kwh * rateFor(s);
         s.cost = paid(s, s.wallKwh > 0 && s.kwh > 0 ? s.battCost * s.wallKwh / s.kwh : s.battCost);
         if (s == open) { store.write(OPEN, s.csv()); return s; }
