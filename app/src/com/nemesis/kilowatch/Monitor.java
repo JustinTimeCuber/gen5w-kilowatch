@@ -181,7 +181,7 @@ public final class Monitor extends Service {
             a = sessions.missed();   // charged while the head unit was off or asleep
             if (a != null) awaySession = a;
         }
-        openOnPlug(latest, s);
+        Snapshot previous = latest;
         if (pack == null) pack = new com.nemesis.kilowatch.core.PackMeasure(new FileStore(getFilesDir()));
         pack.update(s);
         latest = s;
@@ -194,7 +194,7 @@ public final class Monitor extends Service {
         if (CarWriter.goesOn(this, s)) StarKey.toast(this, "Kilowatch: Charging started again after the stop.");
         resumeAfterStop(s);
         chargeEnded(s);
-        geofence(s);
+        geofence(previous, s);
         if (clock) {   // after the place is known
             try { ChargeCost.step(this, s, a, fixAge() < 120000, lat, lon, accuracy, Plans.all(this)); }
             catch (RuntimeException e) { CarWriter.log(this, "charge cost: " + HevSource.root(e)); }
@@ -211,16 +211,21 @@ public final class Monitor extends Service {
     }
 
     /**
-     * "Open Kilowatch when you plug in" (off by default): on the change from unplugged to plugged in, seen
-     * between two readings in a row, with the head unit's screen on. A plug already in at a start doesn't count.
+     * "Open at Home" (the first place only) and "Open on plug-in" (both off by default), with the head unit's screen on; once when
+     * both come on the same reading. A plug already in at a start doesn't count, and one not read is no plug-out.
      */
-    private void openOnPlug(Snapshot last, Snapshot s) {
-        if (last == null || last.raw.get("STD_CHA") == null) return;   // a plug not read is no plug-out: a dropped reading would open it
-        if (last.plugged || !s.plugged || fast || s.time - last.time > 60000 || s.time < last.time) return;
-        if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("openOnPlug", false)) return;
+    private void autoOpen(SharedPreferences p, Snapshot last, Snapshot s, boolean parked) {
+        if (fast) return;
+        boolean pluggedIn = last != null && last.raw.get("STD_CHA") != null && !last.plugged && s.plugged
+            && s.time >= last.time && s.time - last.time <= 60000;
+        boolean arrival = parked && fence.at == 0 && p.getBoolean("openAtHome", false) && com.nemesis.kilowatch.core.PlugReminder.opens(p.getBoolean("openWhenLow", false), s.soc,
+            p.getInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.DEFAULT_BELOW));
+        if (!arrival && !(pluggedIn && p.getBoolean("openOnPlug", false))) return;
         try {
-            if (screenOn(this)) StarKey.open(this, true);
-        } catch (Throwable t) { CarWriter.log(this, "open on plug-in: " + HevSource.root(t)); }
+            if (!screenOn(this)) return;
+            if (arrival) StarKey.openOnArrival(this);
+            else StarKey.open(this, true);
+        } catch (Throwable t) { CarWriter.log(this, "automatic open: " + HevSource.root(t)); }
     }
 
     static boolean screenOn(Context c) { return ((android.os.PowerManager) c.getSystemService(POWER_SERVICE)).isScreenOn(); }
@@ -301,18 +306,20 @@ public final class Monitor extends Service {
         return fence;
     }
 
-    private void geofence(final Snapshot s) {
+    private void geofence(Snapshot previous, final Snapshot s) {
         final SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
         final ChargePlan[] places = Plans.all(this);
         fence(p, s, places);
         if (fixAge() > 15000) {
             try { lastKnown((LocationManager) getSystemService(LOCATION_SERVICE)); } catch (Throwable ignored) { }
         }
-        boolean fresh = fixAge() < 120000;
+        long age = fixAge();
+        boolean fresh = age < 120000;
         final int k = fence.update(fresh ? lat : Double.NaN, fresh ? lon : Double.NaN, accuracy, s.plugged, places);
         if (fence.at != p.getInt("fenceAt", -1) || Float.compare(fence.atKm, p.getFloat("fenceKm", Float.NaN)) != 0)
             p.edit().putInt("fenceAt", fence.at).putFloat("fenceKm", fence.atKm).apply();
         place = fence.at >= 0 ? places[fence.at].name : "";
+        autoOpen(p, previous, s, fence.parkedOnArrival(k, places, s.time, s.raw.get("MICOM_GEAR_P"), age, accuracy));
         if (k < 0) return;
         plugReminder(p, s, places[k].name, k == places.length - 1);
         final ChargePlan want = FullChargeControl.keep(this, places[k]);
