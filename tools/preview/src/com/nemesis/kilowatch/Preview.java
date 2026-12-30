@@ -374,6 +374,16 @@ public final class Preview {
         tap(v, 300, 116 + 20);   // Home
         shot(v, out, "5c-home-cost");
         v.costEdit = true; shot(v, out, "5d-cost-sheet"); v.costEdit = false;
+        {   // other prices in winter: switched on, the dates, and back to one price
+            ChargePlan place0 = v.edit; v.edit = place0.copy(); v.costEdit = true;
+            tapOn(v, "Different in winter"); shot(v, out, "5k-cost-dates");
+            say("seasons: on, both as they were", v.edit.winter.on && v.edit.winter.rate == place0.rate && v.edit.winter.tou.encode().equals(place0.tou.encode()));
+            tapOn(v, "Winter"); v.edit.winter.rate = 0.11f; v.edit.winter.tou.on = false; shot(v, out, "5l-cost-winter"); tapOn(v, "Summer"); shot(v, out, "5m-cost-summer");
+            v.costEdit = false; shot(v, out, "5n-place-seasons"); v.costEdit = true;
+            boolean cold = v.edit.winter.at(System.currentTimeMillis());
+            tapOn(v, "Dates"); tapOn(v, "Same all year"); say("seasons: off, today's prices stay", !v.edit.winter.on && v.edit.rate == (cold ? 0.11f : place0.rate) && v.costTab == 0);
+            v.costEdit = false; v.edit = place0;
+        }
         {   // a plan with a usual rate and five others, shown and put back
             com.nemesis.kilowatch.core.TimeOfUse one = v.edit.tou.copy(), t = v.edit.tou;
             int[][] h = { { 990, 1290, 45 }, { 1290, 1410, 25 }, { 1410, 330, 8 }, { 330, 450, 12 }, { 450, 510, 21 } };

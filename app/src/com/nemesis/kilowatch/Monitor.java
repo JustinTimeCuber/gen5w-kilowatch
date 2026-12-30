@@ -157,7 +157,7 @@ public final class Monitor extends Service {
         if (first && clock && !Float.isNaN(s.soc)) {
             first = false;
             Sessions.Session left = sessions.recover();   // left open when the head unit went off: goes on if it's the same charge
-            if (left != null && !left.where.isEmpty()) for (ChargePlan p : Plans.all(this)) if (p.name.equals(left.where)) { sessions.resumeHours(p.tou); break; }
+            if (left != null && !left.where.isEmpty()) for (ChargePlan p : Plans.all(this)) if (p.name.equals(left.where)) { sessions.resumePrices(p); break; }
             int n = sessions.dropFromZero();
             if (n > 0) CarWriter.log(this, "history: " + n + " charge from 0% taken out (the car was asleep and read 0)");
         }
@@ -287,6 +287,7 @@ public final class Monitor extends Service {
         sessions.where = ok ? places[at].name : "";
         sessions.whereRate = ok ? places[at].rate : Float.NaN;
         sessions.whereTou = ok && places[at].tou.on ? places[at].tou : null;
+        sessions.whereWinter = ok && places[at].winter.on ? places[at].winter : null;
     }
 
     /** the geofence as of this reading: made if needed, and out of a place the car has driven away from */

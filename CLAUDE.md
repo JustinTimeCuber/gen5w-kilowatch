@@ -484,8 +484,10 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - Lifetime AC/DC charge counts (a user's question, 2026-12-26): in the battery controller, `22 01 11`; no stock service has them and the car doesn't ask for them. Review in `notes/charge-counts.md`, the wider picture and next steps in `notes/diagnostic-reads-carryover.md`; asking ourselves isn't approved.
 - Long-term goal (Nick, 2026-12-27): suggestions from the owner's own history, `notes/suggestions.md`. Two rules come first: never leave the owner short of charge, never cost them more; unsure means
   saying nothing. Milestones there; nothing is shown before the replay and the silent run.
-- Planned, after 0.2.2 (Nick, 2026-12-27): seasonal rates. A place's prices and time-of-use hours for summer and for winter, with the dates they change (`core/TimeOfUse`, `ChargePlan.rate`; `Sessions.price` takes the
-  season of the time each bit went in; saved places without seasons stay as they are; holidays with it if simple). Useful by itself, and needed before loading utility rates (`notes/suggestions.md`).
+- Seasonal prices (`core/Winter`, `ChargePlan.winter`; Nick, 2026-12-27; built 2026-12-29 after #93; not yet on a car): a place's own `rate` and `tou` are summer's, `winter` holds winter's and the first day of each (steps:
+  the 1st and the 16th), saved as a 13th field only while on. `ChargePlan.pricedAt(time)` is the place with that day's prices, to show or go by, never to save. `Sessions.takePrices` picks them when a charge starts and again when a running
+  one crosses midnight into the other season (`Session.season`; 0: one set, or the owner gave the price, which stays); one found afterwards goes by the season most of it was in. Logged charges are never priced again.
+  The cost sheet's tabs: Summer, Winter, Dates (`costTab`, `costDates`). "Same all year" keeps the prices in use now. Not in it: holidays (a few days a year), tiers (by the house's use, which the car can't know). Tests: `CoreTest.seasons`; preview `5k-cost-dates` to `5n-place-seasons`.
 - Planned (owner, 2026-12-23; first meant for 0.1.3, which became a crash fix): stop and resume a charge from Home Assistant, `notes/home-assistant-stop.md`.
 - HMG-API side: named readings for charging (power, time left, limits, inlet, V2L) in
   HMG-API core, then reviewed commands; the mod reads the EV service directly until then.

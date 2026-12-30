@@ -109,7 +109,7 @@ final class FullChargeControl {
         f.anyCheap = false;
         f.cheapHere = null;
         for (int i = 0; i < all.length - 1; i++) {
-            ChargePlan p = all[i];
+            ChargePlan p = all[i].pricedAt(System.currentTimeMillis());
             float base = Float.isNaN(p.rate) ? home : p.rate;
             com.nemesis.kilowatch.core.TimeOfUse cheap = p.tou.cheaper(base);
             if (cheap == null) continue;
