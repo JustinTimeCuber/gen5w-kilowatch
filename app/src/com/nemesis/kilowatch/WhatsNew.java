@@ -11,10 +11,10 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.3-2";
+    static final String ID = "0.2.3-3";
     static final String[] LINES = {
         "Charging away from home: enter the price, and it's remembered.",
-        "Summer and winter prices: Plan, Edit, a place, then Cost.",
+        "Summer and winter prices, and holidays: Plan, Edit, a place, Cost.",
         "Open Kilowatch when you park at home: Settings > Keys and pop-ups.",
         "Energy page: power coming back shows with a minus.",
         "Smart charging sends its hours again if the car missed them.",

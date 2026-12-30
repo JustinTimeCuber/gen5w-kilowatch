@@ -2150,6 +2150,35 @@ public class CoreTest {
         return e;
     }
 
+    static void holidays() {
+        int all = Holidays.ALL, n = 0;
+        int[][] is = { { 2026, 1, 1 }, { 2026, 1, 19 }, { 2026, 2, 16 }, { 2026, 5, 25 }, { 2026, 6, 19 }, { 2026, 7, 4 }, { 2026, 9, 7 }, { 2026, 10, 12 }, { 2026, 11, 11 }, { 2026, 11, 26 }, { 2026, 11, 27 }, { 2026, 12, 25 },
+            { 2027, 7, 5 }, { 2027, 5, 31 }, { 2023, 1, 2 }, { 2028, 11, 23 }, { 2028, 11, 24 }, { 2022, 12, 26 } };   // July 4, 2027, New Year's 2023 and Christmas 2022 are Sundays
+        for (int i = 0; i < is.length; i++) { Calendar c = Calendar.getInstance(); c.setTimeInMillis(on(is[i][0], is[i][1], is[i][2], 12, 0));
+            check(Holidays.on(all, c) && (i >= 12 || Holidays.on(1 << i, c) && !Holidays.on(all & ~(1 << i), c)), "holidays: " + is[i][1] + "/" + is[i][2] + "/" + is[i][0]); }
+        Calendar c = Calendar.getInstance(); c.setTimeInMillis(on(2026, 1, 1, 12, 0));
+        for (; c.get(Calendar.YEAR) == 2026; c.add(Calendar.DATE, 1)) if (Holidays.on(all, c)) n++;
+        check(n == 12 && Integer.bitCount(Holidays.USUAL) == 8, "holidays: twelve in a year, no other day: " + n);
+
+        // PG&E's E-TOU-D: peak 5 to 8 PM on weekdays, none on holidays
+        TimeOfUse t = new TimeOfUse(); t.on = true; t.start = 17 * 60; t.end = 20 * 60; t.rate = 0.48f; t.days[5] = t.days[6] = false;
+        String plain = t.encode();
+        check(t.rateAt(on(2026, 12, 25, 18, 0), 0.34f) == 0.48f, "holidays: not asked for, a Friday is a Friday");
+        t.holidays = Holidays.USUAL;
+        check(t.rateAt(on(2026, 12, 25, 18, 0), 0.34f) == 0.34f && t.rateAt(on(2026, 12, 24, 18, 0), 0.34f) == 0.48f && t.rateAt(on(2026, 6, 19, 18, 0), 0.34f) == 0.48f && t.rateAt(on(2027, 7, 5, 18, 0), 0.34f) == 0.34f,
+            "holidays: no peak on Christmas, nor on the Monday after a Sunday July 4; one that isn't ticked is a weekday");
+        check(t.shares(on(2026, 12, 24, 0, 0), on(2026, 12, 26, 0, 0))[0] == 3 / 48f, "holidays: also for a charge while off");
+        TimeOfUse b = TimeOfUse.decode(t.encode()); t.add();
+        check(b.holidays == t.holidays && b.encode().startsWith(plain) && t.copy().holidays == t.holidays && TimeOfUse.decode(t.encode()).more.size() == 1 && t.cheaper(9).holidays == t.holidays && TimeOfUse.decode(plain).holidays == 0 && TimeOfUse.decode(plain).encode().equals(plain),
+            "holidays: saved, copied, and a place without them saved as before");
+        t.remove(0); check(t.holidays == Holidays.USUAL, "holidays: stay when the first time is removed");
+        // a weekday night into the holiday belongs to the day it began on; a Sunday-only night begins on the holiday
+        TimeOfUse w = new TimeOfUse(); w.on = true; w.start = 22 * 60; w.end = 6 * 60; w.rate = 0.1f; w.days[5] = w.days[6] = false; w.holidays = Holidays.USUAL;
+        check(w.inside(on(2026, 12, 25, 3, 0)) && !w.inside(on(2026, 12, 25, 23, 0)) && !w.inside(on(2026, 12, 26, 3, 0)), "holidays: a night counts by the day it began on");
+        ChargePlan h = new ChargePlan(); h.name = "Home"; h.tou = b; h.winter.on = true; h.winter.tou = b.copy();
+        check(ChargePlan.decode(h.encode()).winter.tou.holidays == Holidays.USUAL && ChargePlan.decode(h.encode()).tou.holidays == Holidays.USUAL, "holidays: kept in both seasons");
+    }
+
     static void seasons() {
         Winter w = new Winter();
         check(!w.at(on(2026, 12, 1, 0, 0)), "seasons: off, never winter");
@@ -2204,6 +2233,7 @@ public class CoreTest {
 
     public static void main(String[] a) {
         seasons();
+        holidays();
         chargeCost();
         handover();
         skin();

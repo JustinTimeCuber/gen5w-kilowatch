@@ -2429,6 +2429,7 @@ final class DashView extends View {
     private boolean forgetChargers;   // tapped once
     int placeSheet;                 // the place's off-peak (1) or departures (2) sheet is open (places editor)
     int costTab;                    // there, with other prices in winter: 0 summer's, 1 winter's, 2 the dates
+    boolean holidaysOpen;           // its holidays, over the times
     int touIdx;                     // the time window shown there
     boolean costEdit;               // the place's cost sheet is open (places editor)
     int presetIdx = -1;             // a quick preset's edit sheet is open (Plan page)
@@ -2690,7 +2691,7 @@ final class DashView extends View {
         openRow(616, 1864 + E, 366, "Departures", departuresLine(e, car), "", e.deps[0].set, new Runnable() { public void run() { placeSheet = 2; } });
         // this place's charging cost (sessions logged while the car is at its spot)
         openRow(616, 1864 + E, 486, "Cost", other ? "Your AC and DC rates (Settings)" : costSummary(e), "", !other && (e.winter.on || e.tou.on || !Float.isNaN(e.rate)),
-            other ? null : new Runnable() { public void run() { costEdit = true; touIdx = 0; costTab = e.winter.at(System.currentTimeMillis()) ? 1 : 0; } });
+            other ? null : new Runnable() { public void run() { costEdit = true; holidaysOpen = false; touIdx = 0; costTab = e.winter.at(System.currentTimeMillis()) ? 1 : 0; } });
 
         button("Back", 616, 622, 776, 686, false, true, new Runnable() { public void run() { editing = false; deleteArmed = -1; costEdit = false; placeSheet = 0; } });
         final boolean changed = !e.encode().equals(Plans.place(ctx, placeIdx).encode());
@@ -2842,6 +2843,7 @@ final class DashView extends View {
         final ChargePlan e = edit;
         final com.nemesis.kilowatch.core.Winter w = e.winter;
         if (!w.on) costTab = 0;
+        if (holidaysOpen) { holidaySheet(e); return; }
         final boolean cold = costTab == 1;
         final float usual = cold ? w.rate : e.rate;
         final TimeOfUse all = cold ? w.tou : e.tou;
@@ -2903,6 +2905,7 @@ final class DashView extends View {
                 final int d = i;
                 chip(ChargePlan.DAYS[i].substring(0, 2), 460 + i * 86, 450, 460 + i * 86 + 78, 508, t.days[i], new Runnable() { public void run() { t.days[d] = !t.days[d]; } });
             }
+            button(all.holidays == 0 ? "Holidays" : "Holidays: as Sunday", 1130, 448, 1460, 510, false, true, new Runnable() { public void run() { holidaysOpen = true; } });
             text("Rate in these hours", 460, 558, 26, DIM, regular, Paint.Align.LEFT);
             chip("Free", 900, 520, 1020, 580, t.rate <= 0, new Runnable() { public void run() { t.rate = 0; } });
             button(t.rate <= 0 ? "Other rate…" : rateText(t.rate), 1036, 520, 1300, 580, false, true, new Runnable() { public void run() {
@@ -2921,6 +2924,32 @@ final class DashView extends View {
                 : "Used once this place has a spot: that's how Kilowatch knows the car is here.",
             460, 622, 800, 24, spot ? GREY : AMBER);
         button("Done", 1290, 598, 1460, 662, true, true, new Runnable() { public void run() { costEdit = false; } });
+    }
+
+    /** the holidays that go by Sunday's hours, the same ones in summer and winter */
+    private void holidaySheet(final ChargePlan e) {
+        final int set = e.tou.holidays;
+        dim(0xB8040A0E);
+        hit(-E / 2, 0, lw - E / 2, H, null);
+        r.set(420, 24, 1500, 696); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(420, 24, 1500, 696);
+        text(fitW("Holidays at " + e.name, 700, 32), 460, 92, 32, TEXT, light, Paint.Align.LEFT);
+        text("Count them as a Sunday", 460, 170, 28, TEXT, regular, Paint.Align.LEFT);
+        text("Many plans have no peak hours on holidays", 460, 208, 26, DIM, regular, Paint.Align.LEFT);
+        toggle(1404, 160, set != 0, setHolidays(e, set != 0 ? 0 : com.nemesis.kilowatch.core.Holidays.USUAL));
+        if (set != 0) {
+            String[] names = com.nemesis.kilowatch.core.Holidays.NAMES;
+            for (int i = 0; i < names.length; i++) {
+                float x = 460 + i % 3 * 336, y = 256 + i / 3 * 74;
+                chip(names[i], x, y, x + 328, y + 64, (set >> i & 1) == 1, setHolidays(e, set ^ 1 << i));
+            }
+            wrap("Tick the ones your plan lists. One on a Sunday counts on the Monday after.", 460, 600, 800, 26, DIM);
+        }
+        button("Done", 1290, 598, 1460, 662, true, true, new Runnable() { public void run() { holidaysOpen = false; } });
+    }
+
+    private static Runnable setHolidays(final ChargePlan e, final int set) {
+        return new Runnable() { public void run() { e.tou.holidays = e.winter.tou.holidays = set; } };
     }
 
     /** the third tab there: when summer's and winter's prices begin, or one price all year again */
