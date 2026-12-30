@@ -106,11 +106,25 @@ Use the NEMESIS package or the HMG-API mod, not both.
 2. Unzip it to the top level of an exFAT or FAT32 drive.
 3. With the car on, plug it in and confirm the install.
 
-**[HMG-API](https://github.com/Open-HMG/HMG-API):** install `kilowatch-<version>.zip` from the HMG-API app.
+**[HMG-API](https://github.com/Open-HMG/HMG-API):** put `kilowatch-<version>.zip` in `HMGAPI/updates` on a USB drive, then in the HMG-API app tap *Check USB updates*, Kilowatch, and *Apply changes*.
+
+**Moving from NEMESIS to HMG-API:** back up first (Settings > Backup), uninstall the NEMESIS package as below, install the mod, then restore. HMG-API leaves an app that's already there alone, so the mod wouldn't replace it.
 
 **Updating:** install over the old version. Your history, places and settings are kept. If an earlier update lost your history, run the [rescue stick](tools/rescue-stick) *before* updating again.
 
-**Uninstalling:** NEMESIS Manager > My Packages > Uninstall. A copy of your data stays on the head unit in case you reinstall; delete `/data/nemesis/state/kilowatch/keep` to remove it.
+### Uninstalling
+
+**First, let Kilowatch put your car's settings back.** Smart charging, *100% once* and a stopped charge can change your limits or off-peak hours for a while, and only Kilowatch knows what they were.
+
+1. With the car on, open Settings > Changing settings and switch off *Let Kilowatch change charge settings*.
+2. Wait until it shows as off. If something has to go back, it says so and takes up to a few minutes. If you stopped a charge by its limit and you're still plugged in, it may start again.
+3. On 0.2.2 or older, do this before step 1: cancel *100% once*, and tap *Resume* if you stopped a charge.
+
+Limits, hours and departures you chose yourself, or that a place set, stay as they are.
+
+**Then remove it:**
+- **NEMESIS:** NEMESIS Manager > My Packages > Uninstall. A copy of your data stays on the head unit in case you reinstall; delete `/data/nemesis/state/kilowatch/keep` to remove it.
+- **HMG-API:** in the HMG-API app, tap Kilowatch, *Remove*, then *Apply changes*. This deletes your history, so back up first if you want to keep it. On 0.2.2 or older, also set the head unit's star key to something else in the car's button settings.
 
 ## Tips
 
@@ -140,7 +154,7 @@ Something wrong? [Open an issue](../../issues) with an export from Settings > He
 
 ## Credits and licences
 
-- Kilowatch is made by [zpoon](https://github.com/zpoon). Copyright (C) 2026 Nicholas Torkos. If it helps you, you can support it on [Ko-fi](https://ko-fi.com/zpoon) or [GitHub Sponsors](https://github.com/sponsors/zpoon).
+- Kilowatch is made by Nicholas Torkos ([zpoon](https://github.com/zpoon)). Copyright (C) 2026 Nicholas Torkos. If it helps you, you can support it on [Ko-fi](https://ko-fi.com/zpoon) or [GitHub Sponsors](https://github.com/sponsors/zpoon).
 - Preconditioning follows paytondev's [Launchpad](https://github.com/paytondevs/gen5w-preconditioning) (GPL-3.0); the charge port button follows eclipseempire's [hkmc-chargeport-button](https://github.com/eclipseempire/hkmc-chargeport-button) (MIT); see `NOTICE.md`.
 - Runs through [NEMESIS](https://github.com/xwtk/hmg_nemesis) by xwtk, or as an [HMG-API](https://github.com/Open-HMG/HMG-API) mod.
 - Kilowatch is AGPL-3.0 (see `LICENSE`). The Ioniq 5, EV6 and Ioniq 6 pictures on the charging screen (`app/assets/car_top.png`, `car_top_ev6.png`, `car_top_ioniq6.png`) are used under a license held by the maintainer and aren't covered by the AGPL; see `app/assets/NOTICE.md`.

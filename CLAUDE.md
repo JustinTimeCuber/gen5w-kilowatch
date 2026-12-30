@@ -19,7 +19,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `setChgStopSta`, DC power, route conditioning, ...) needs its own review first; the notes
   say what is known about each (from the car's own EV app, `HKMC_TAppEV3`). With HMG-API, commands go through `hmgapid vehicle-do`
   once HMG-API offers them.
-- Remote viewing shows the status behind a PIN, never on the CarPlay hotspot (192.168.0.1).
+- Remote viewing shows the status behind a PIN, never on the CarPlay hotspot, wherever it is (`core/HomeNet`, 0.2.3: HMG-API 2.0 moves it; only `wlan0`'s home address, IPv4).
   Its one action is stop/resume a charge (owner's call, 2026-12-07): POST `/api/stop` and
   `/api/resume`, logged in, with our `X-Kilowatch` header and same origin, only with its own
   switch (`remoteStop`) and "allow changes" both on (off by default). AC is stopped with the car's
@@ -42,13 +42,13 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color, the Energy page (one release: Nick, 2026-12-28; `notes/energy-page.md`), the charge port on an Ioniq 6 (left out of What's new until an Ioniq 6 owner confirms it closes). Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3: the HMG-API review's follow-ups (`notes/hmg-api-review.md`). Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
   the hand-made test1-test13, codes 1-13); a pre-release tagged `v<VERSION>-beta.<k>` builds
   that name; a release tagged `v<VERSION>` builds plain VERSION (code ...999, above every beta).
-  The release's files are attached by CI. Secrets: `KWT_KEYSTORE_B64` (base64 of
+  The release's files are attached by CI, once: it refuses a release that has them already, as HMG-API's catalogue pins the mod's zip by SHA-256. Secrets: `KWT_KEYSTORE_B64` (base64 of
   `kilowatch.jks`), `HMGAPI_MOD_KEY` (`kilowatch-mod.key`). Don't hand out builds made here.
 - Commits authored as Nick (`Nick <n.torkos@gmail.com>`); Claude only as co-author; no links to Claude sessions.
 
@@ -116,6 +116,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   set stays, unused with the mode back off) goes back on unplugging, leaving the place unplugged,
   or the switch going off. Logged in commands.log. The Charging page's waiting state reads
   "Smart charging · Starts ... · ready by ...". Not yet on a car.
+  A plug-in counts 10 s later (`plugWait`, `smartPlugAt`), and hours the car leaves unanswered are sent again (`notTaken`; an EV6 ignored four
+  sent in the second it was plugged in, `notes/vehicle-commands.md`). A plan the car doesn't have is never shown for long. The same car reads "unplugged" for a second as its schedule goes back: within 2 min of our sending one, an unplug counts
+  from 3 s and a second reading (`wroteAt`, `unplugAt`), else "Skip tonight" undid itself. Test: `SmartSim.plugIn`.
   Not leaving the car short (2026-12-21, edge-case review; aim: a minimum charge first, at the lowest
   cost, battery health after): with the owner's "only" window the charge must be done by its end
   (`JustInTime`: ready = min(ready, owner's end)); a limit above the one planned for (`smartFor`,
@@ -127,6 +130,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `MISS_MARGIN` (5) under its limit (or a lower limit since, e.g. a stop) pauses "Ready just in time"
   at that place (`smartPaused:<place>`, Settings shows it with Resume); switching "allow changes" off
   with anything pending puts it all back first (`putBackThenOff`, `smartOffAfter`), then goes off;
+  since 0.2.3 a stop's and a full charge's limits go back first too (`putBackOthers`, `CarWriter.stopBack`, `FullChargeControl.putBack`: whichever is in the car first, forgotten only once the car shows the owner's; test `SmartSim.changesOff`), so that switch is what an owner turns off before uninstalling (README);
   the warm-up only while plugged in or at `WARM_UNPLUGGED_MIN` (50 %) or more, else it waits for the
   plug (`smartWarmLater`, planned with `plan(..., DEP)` at plug-in). Not handled yet: cold nights
   (speed learned in milder weather, more use per day), a lower charging current than when the speed
@@ -166,6 +170,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   service's `getXEV_Bms_GDS_SOH`, whole %, only while on, the last kept in `packHealth`; 0 on a 2022 EV6, Battery
   Watchdog #31), else new. Logged sessions keep their kWh; Smart charging's learned speed is worked out from the
   level's rise at the size now, so a new size doesn't make it start late.
+- Battery size by the owner's drives (`core/PackMeasure`, 0.2.3; Nick, 2026-12-28, after an owner's 76 kWh here and 69.5 in Car Scanner): the car's own energy total over the level's drop, from one step of the total
+  (whole kWh) to a later one, only between 80 and 20 % (each percent holds more near the top: owners' logs gave 84-86 kWh from 98 and 90 % down to 77 and 80, 73-76 from 77 to 50, 70 +-3.5 from 44 to 34 on a car at 95 % health), stretches of
+  4 % or more, a figure from 30 % driven, looking back over 150 %. Settings > Rates and battery, "By your drives": only shown, nothing uses it. `pack.csv` (exported): from and to %, kWh, battery temperature, health; no time or place, keep it so.
+  These logs fit the size when new x health; Car Scanner's "Remaining Energy" at 100 % (the battery's own estimate, about 73 kWh on new 77.4 kWh packs by owners' posts) comes out lower, not known why. Compare more owners' `pack.csv` with their Remaining Energy
+  before using either. Test: `CoreTest.packMeasure`.
 - Charging losses (`core/Wall`, 2026-12-23): AC sessions cost what came from the wall (`Session.wallKwh`, CSV column 17), `kwh`
   stays what the battery gained. Measured by adding up the car's AC power (`OBC_ACPWRDIS`) between two steps of the level at least
   5 points apart, with no reading missing for over a minute; kept per session as kWh for a full battery (`wallFull`, column 18, so a changed pack
@@ -365,7 +374,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   key changed later in the car's settings stays. preun.sh puts a key that points at either
   action back to None and notes the action (`star.head`/`star.wheel` in the state folder; an
   empty note from before the charge port means Precondition), so an update's post.sh points it
-  back. Test: `tests/test_star.sh`. The Star keys page changes each key on its own thread (`StarKey.change`, no shared lock: #36, where 15-second waits of the wheel's setter for a root service that never answered held a class lock both setters shared, so taps did nothing); the choice shows at once, then how it ended (`headSaid`/`wheelSaid`) or that it isn't going through (6 s head unit, 20 s wheel). With HMG-API (`/system/framework/hmgapi-hook.jar`) the wheel's row is read-only and points at the car's button settings. The head unit's key set from the app and the charge port action are confirmed on a car (#36).
+  back. Test: `tests/test_star.sh`. The Star keys page changes each key on its own thread (`StarKey.change`, no shared lock: #36, where 15-second waits of the wheel's setter for a root service that never answered held a class lock both setters shared, so taps did nothing); the choice shows at once, then how it ended (`headSaid`/`wheelSaid`) or that it isn't going through (6 s head unit, 20 s wheel). As the HMG-API mod (`StarKey.asMod`: `hmgapid whoami` answers `kilowatch`; not just HMG-API being there, as the NEMESIS package can run beside it) both keys' short press is set in the car's button settings only (0.2.3): HMG-API keeps and cleans up just its own names, `hmgapi.star.kilowatch.<mod.json id>`. A key still on our own action (0.2.2 offered that for the head unit's) is handed over under that name at the next start (`StarKey.save`; `Mod.IDS` = mod.json's `star_key` ids, tested); nothing is saved until whoami has answered. Not yet on a car. The head unit's key set from the app and the charge port action are confirmed on a car (#36).
 - `ChargePort` (2026-12-21): the charge port button under the car on the Charging page,
   shown only in Park (`MICOM_GEAR_P`, the system service's `getGearPStatus`) and not plugged in:
   Open, or Close while the door reads open (`Snapshot.portDoor`; out of Park an amber "Charge port open" instead).

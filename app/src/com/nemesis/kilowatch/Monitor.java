@@ -50,6 +50,7 @@ public final class Monitor extends Service {
     static volatile String notice;          // what an automatic send did, for the Charging page
     static volatile long noticeTime;
     static com.nemesis.kilowatch.core.Power power = new com.nemesis.kilowatch.core.Power();   // for the Energy page
+    static com.nemesis.kilowatch.core.PackMeasure pack;   // the battery's size by the owner's drives, for Settings > Rates and battery
     static com.nemesis.kilowatch.core.Ride ride = new com.nemesis.kilowatch.core.Ride();      // and the drive under way there
     static volatile com.nemesis.kilowatch.core.Drives drives;
     private Geofence fence;
@@ -180,6 +181,8 @@ public final class Monitor extends Service {
             if (a != null) awaySession = a;
         }
         openOnPlug(latest, s);
+        if (pack == null) pack = new com.nemesis.kilowatch.core.PackMeasure(new FileStore(getFilesDir()));
+        pack.update(s);
         latest = s;
         power.add(s);
         Awake.tick(this, s);

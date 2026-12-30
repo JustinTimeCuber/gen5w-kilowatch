@@ -452,6 +452,7 @@ public final class Preview {
         lists(v, out, "8z-list-"); v.page = 3;
         com.nemesis.kilowatch.core.PackSize.health = 93; v.section = 3; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "8d1-battery-health");
         ctx.getSharedPreferences("settings", 0).edit().putFloat("packOwn", 65f).apply(); shot(v, out, "8d2-battery-own-size");
+        { Monitor.FileStore ps = new Monitor.FileStore(ctx.getFilesDir()); ps.write("pack.csv", "80.0,51.0,22,18,98\n66.5,48.0,14,9,98\n"); Monitor.pack = new com.nemesis.kilowatch.core.PackMeasure(ps); shot(v, out, "8d3-battery-by-drives"); Monitor.pack = null; ps.delete("pack.csv"); }
         ctx.getSharedPreferences("settings", 0).edit().remove("packOwn").apply(); com.nemesis.kilowatch.core.PackSize.health = 0;
         String[] rem = { "phone", "home-assistant", "server" };
         v.section = 4;
@@ -468,13 +469,14 @@ public final class Preview {
         v.section = 2; shot(v, out, "8c2-star-keys-not-answering");
         StarKey.headPending = null; StarKey.wheelPending = null;
         // the wheel key's root service didn't answer (#36)
-        StarKey.wheelSaid = "No answer: this needs the NEMESIS package, or HMG-API.";
+        StarKey.wheelSaid = "No answer. Restart the head unit, then try again.";
         StarKey.wheelSaidAt = System.currentTimeMillis();
         shot(v, out, "8c3-star-keys-wheel-no-answer");
         StarKey.wheelSaid = null;
         ctx.getSharedPreferences("settings", 0).edit().putInt("headHold", StarKey.PORT).putInt("wheelHold", StarKey.PRECONDITION).apply();
         shot(v, out, "8c4-star-keys-held");
         v.menuSub = 2; shot(v, out, "8c5-star-key-press-and-hold"); v.menuSub = 0;
+        StarKey.Mod.is = StarKey.Mod.YES; shot(v, out, "8c6-star-keys-hmg-api"); v.menuSub = 1; shot(v, out, "8c7-star-key-hmg-api"); v.menuSub = 0; StarKey.Mod.is = StarKey.Mod.UNKNOWN;
         ctx.getSharedPreferences("settings", 0).edit().remove("headHold").remove("wheelHold").apply();
         // Smart charging after three weeks at Home: leaves 7:40 on weekdays, 9:30 at weekends; tonight's plan
         {
