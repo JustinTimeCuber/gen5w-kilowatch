@@ -58,7 +58,7 @@ public final class Monitor extends Service {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final HevSource car = new HevSource();
-    private String lastRaw = "";
+    private final com.nemesis.kilowatch.core.RawLog raw = new com.nemesis.kilowatch.core.RawLog();
     private boolean first = true;
 
     public static final class Boot extends BroadcastReceiver {
@@ -391,21 +391,19 @@ public final class Monitor extends Service {
     }
 
     private void logRaw(Snapshot s) {
-        StringBuilder b = new StringBuilder();
-        for (Map.Entry<String, Integer> e : s.raw.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append(' ');
+        Map<String, String> now = new java.util.LinkedHashMap<String, String>();
+        for (Map.Entry<String, Integer> e : s.raw.entrySet()) now.put(e.getKey(), String.valueOf(e.getValue()));
         // groups as name=a:b:c, so the charge settings' raw values can be checked too
         for (Map.Entry<String, int[]> e : s.groups.entrySet()) {
-            b.append(e.getKey()).append('=');
+            StringBuilder b = new StringBuilder();
             int[] v = e.getValue();
             for (int i = 0; i < v.length; i++) b.append(i > 0 ? ":" : "").append(v[i]);
-            b.append(' ');
+            now.put(e.getKey(), b.toString());
         }
-        String now = b.toString();
-        if (now.equals(lastRaw)) return;
-        lastRaw = now;
         File f = new File(getFilesDir(), "signals.csv");
-        if (f.length() > 2_000_000) f.renameTo(new File(getFilesDir(), "signals.1.csv"));
-        new FileStore(getFilesDir()).append("signals.csv", s.time + "," + s.state + "," + now.trim());
+        boolean newFile = f.length() > 2_000_000 && f.renameTo(new File(getFilesDir(), "signals.1.csv")) || f.length() == 0;
+        String line = raw.line(s.time, String.valueOf(s.state), now, newFile);
+        if (line != null) new FileStore(getFilesDir()).append("signals.csv", line);
     }
 
     /** files in the app's own data folder */

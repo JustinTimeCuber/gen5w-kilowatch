@@ -2247,7 +2247,44 @@ public class CoreTest {
         }
     }
 
+    /** the charge log kept in memory, and signals.csv with only what changed */
+    static void lighter() {
+        final int[] reads = { 0 };
+        Mem m = new Mem() { public String read(String n) { if (n.equals(Sessions.LOG)) reads[0]++; return super.read(n); } };
+        Sessions x = new Sessions(m);
+        long t0 = 1798000000000L;
+        String l = ",ac,50.0,60.0,7.74,1.30,6.6,1,Home,Home,0.170,,,1000.0,,,,,";
+        m.append(Sessions.LOG, t0 + "," + (t0 + 3600000) + l);
+        check(x.history().size() == 1, "charge log: read");
+        int n = reads[0];
+        for (int i = 0; i < 1000; i++) x.history();
+        check(reads[0] == n, "asked for a thousand times: not read again");
+        x.history().clear();
+        check(x.history().size() == 1, "each gets a list of its own");
+        x.price(t0, 0.5f, Float.NaN);
+        check(Math.abs(x.history().get(0).rate - 0.5f) < 0.001f, "a price changed: the log is read again");
+        m.append(Sessions.LOG, (t0 + 86400000) + "," + (t0 + 90000000) + l);
+        x.reload();
+        check(x.history().size() == 2, "a backup put back: read again");
+
+        com.nemesis.kilowatch.core.RawLog r = new com.nemesis.kilowatch.core.RawLog();
+        Map<String, String> s = new java.util.LinkedHashMap<String, String>();
+        s.put("A", "1"); s.put("B", "2"); s.put("getG", "1:2:3");
+        check("1000,AC,A=1 B=2 getG=1:2:3".equals(r.line(1000, "AC", s, false)), "signals: the first line whole");
+        check(r.line(2000, "AC", s, false) == null, "nothing changed: no line");
+        s.put("B", "3");
+        check("3000,AC,+ B=3".equals(r.line(3000, "AC", s, false)), "then only what changed");
+        s.remove("A"); s.put("C", "-4");
+        check("4000,DONE,+ C=-4 -A".equals(r.line(4000, "DONE", s, false)), "one gone, one new");
+        check("5000,DONE,B=3 getG=1:2:3 C=-4".equals(r.line(5000, "DONE", s, true)), "a new file starts with a whole line");
+        s.put("B", "5");
+        check(r.line(5000 + com.nemesis.kilowatch.core.RawLog.WHOLE_MS, "DONE", s, false).endsWith(",B=5 getG=1:2:3 C=-4"), "and one every half hour");
+        s.put("B", "6");
+        check("10,DONE,B=6 getG=1:2:3 C=-4".equals(r.line(10, "DONE", s, false)), "the clock put back: whole");
+    }
+
     public static void main(String[] a) {
+        lighter();
         seasons();
         holidays();
         chargeCost();

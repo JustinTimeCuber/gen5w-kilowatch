@@ -329,6 +329,7 @@ public final class Sessions {
     private boolean log(Session s) {
         String line = s.csv();
         store.append(LOG, line);
+        reload();
         String all = store.read(LOG);
         boolean ok = all != null && all.contains(line);
         if (!ok) { unsaved.add(s); return false; }
@@ -540,7 +541,7 @@ public final class Sessions {
             if (p.length > 4 && p[2].equals("away") && p[3].equals("0.0")) { n++; continue; }
             if (!l.isEmpty()) b.append(l).append('\n');
         }
-        if (n > 0) store.write(LOG, b.toString());
+        if (n > 0) { store.write(LOG, b.toString()); reload(); }
         return n;
     }
 
@@ -573,12 +574,36 @@ public final class Sessions {
             for (int k = 0; k < lines.length; k++) { if (k > 0) b.append('\n'); b.append(lines[k]); }
             String out = b.toString();
             store.write(file, out);
+            reload();
         }
         if (open != null && !Float.isNaN(open.odoKm)) open.odoKm *= f;
         return n;
     }
 
+    /** every logged session, oldest first. Kept in memory: the Energy page asks with every frame. The sessions in it are only to be read */
     public List<Session> history() {
+        int v;
+        synchronized (kept) {
+            if (keptIs) return new ArrayList<Session>(kept);
+            v = version;
+        }
+        List<Session> out = parse();
+        synchronized (kept) {
+            if (v == version) { kept.clear(); kept.addAll(out); keptIs = true; }   // not when it was written to meanwhile
+        }
+        return out;
+    }
+
+    private final List<Session> kept = new ArrayList<Session>();
+    private boolean keptIs;
+    private int version;
+
+    /** the log was written: read it again. For whoever writes it from outside too (a restored backup) */
+    public void reload() {
+        synchronized (kept) { version++; keptIs = false; kept.clear(); }
+    }
+
+    private List<Session> parse() {
         List<Session> out = new ArrayList<Session>();
         String all = store.read(LOG);
         if (all == null) return out;
@@ -626,7 +651,7 @@ public final class Sessions {
     /** a charge by its start: the one running, or from the log; null: not there */
     public Session find(long start) {
         if (open != null && open.start == start) return open;
-        for (Session s : history()) if (s.start == start) return s;
+        for (Session s : parse()) if (s.start == start) return s;   // one of its own: price() writes in it
         return null;
     }
 
@@ -647,6 +672,7 @@ public final class Sessions {
         String all = store.read(LOG);
         for (String l : all.split("\n")) if (!l.isEmpty()) b.append(l.startsWith(start + ",") ? s.csv() : l).append('\n');
         store.write(LOG, b.toString());
+        reload();
         return s;
     }
 

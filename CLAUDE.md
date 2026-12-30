@@ -345,6 +345,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   current charge (`Racer.size`). Rules in `core/Racer` (`CoreTest.racer`: 400 seeded runs by a careful driver, never forced into a cone); drawing in `DashView.race`. Only in Park
   or with the car off, on a reading of the last 10 s (`parkedNow`, checked every frame): otherwise it's gone at once. Reads nothing new, sends nothing; only the best distance is
   kept (`racerBest`). Preview `19*`. Not yet on a car.
+- Light on the head unit (performance pass, 2026-12-29): `Sessions.history()` is kept in memory (the Energy page asked for it with every frame, and each read parsed the whole log); whoever writes `sessions.csv`
+  from outside calls `reload()`, and its sessions are only to be read. `signals.csv` holds whole lines only now and then, in between just what changed (`core/RawLog`, a `+` line; about 5 % of the size on Nick's export, so it
+  goes back some twenty times further): make it whole again with `tools/expand_signals.py` before reading it. The star-wheel service looks every 5 s with the shell's own read. Nothing on a page may read a file with every frame. Test: `CoreTest.lighter`.
 - `BatteryInfo`: read-only conditioning status from two other stock services: the BCM
   indicator (`getBattCondIndSta`) and the cluster's battery info (lowest cell temperature),
   through a listener registered for one reply at a time (`notes/vehicle-commands.md`). Also the
