@@ -56,12 +56,16 @@ final class FullChargeControl {
      * Changes are going off: the limits from before a full charge back, and forgotten only once the car shows them.
      * Limits that aren't the full charge's any more were changed since, and stay. On a worker thread (SmartCharge). True when done.
      */
-    static synchronized boolean putBack(Context c) {
-        FullCharge f = get(c);
-        if (f.active()) {
+    static boolean putBack(Context c) {
+        ChargePlan up = null, back = null;
+        synchronized (FullChargeControl.class) {
+            FullCharge f = get(c);
+            if (f.active()) { up = f.raise(); back = f.back(); }
+        }
+        if (up != null) {   // not under the lock: the car takes seconds to answer, and the screen asks for the state on every frame
             HevSource car = new HevSource();
             if (!car.connect()) return false;
-            ChargePlan now = ChargePlan.fromCar(com.nemesis.kilowatch.core.Decoder.decode(car, System.currentTimeMillis())), up = f.raise(), back = f.back();
+            ChargePlan now = ChargePlan.fromCar(com.nemesis.kilowatch.core.Decoder.decode(car, System.currentTimeMillis()));
             if (now.acLimit <= 0 || now.dcLimit <= 0) return false;
             if (CarWriter.stopInCar(c, now)) return false;   // a stop's lower limit lies over it: that one first
             if (now.acLimit != up.acLimit || back.acLimit <= 0) back.acLimit = now.acLimit;
@@ -74,9 +78,12 @@ final class FullChargeControl {
                 if (now.acLimit != ch.result.acLimit || now.dcLimit != ch.result.dcLimit) return false;
             }
         }
-        f.cancel(System.currentTimeMillis());
-        save(c);
-        report(c, f.note.isEmpty() ? "Full charge cancelled" : f.note);
+        synchronized (FullChargeControl.class) {
+            FullCharge f = get(c);
+            f.cancel(System.currentTimeMillis());
+            save(c);
+            report(c, f.note.isEmpty() ? "Full charge cancelled" : f.note);
+        }
         return true;
     }
 

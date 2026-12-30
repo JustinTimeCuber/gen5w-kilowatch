@@ -13,8 +13,8 @@ final class WhatsNew {
 
     static final String ID = "0.2.3";
     static final String[] LINES = {
-        "Turning changes off now ends 100% once and puts your limits back.",
-        "It also puts back a limit that was lowered to stop a charge.",
+        "Smart charging sends its hours again if the car missed them.",
+        "Turning changes off puts back limits from 100% once or a stop.",
         "With HMG-API, both star keys are set in the car's button settings.",
         "A star key you set in Kilowatch before keeps working.",
         "Battery size by your drives, to compare: Settings > Rates and battery.",
