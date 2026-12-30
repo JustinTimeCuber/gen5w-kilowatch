@@ -2853,7 +2853,8 @@ final class DashView extends View {
         card(420, 24, 1500, 696);
         text(fitW("Cost at " + e.name, 440, 32), 460, 92, 32, TEXT, light, Paint.Align.LEFT);
         if (!w.on) button("Different in winter", 1190, 50, 1460, 112, false, true, new Runnable() { public void run() {
-            w.on = true; w.rate = e.rate; w.tou = e.tou.copy();   // both as they are now, to change either
+            w.on = true; w.rate = e.rate; w.tou = e.tou.copy();
+            if (canada()) { w.summer = 501; w.winter = 1101; }   // both as they are now, to change either
             costTab = 2; touIdx = 0;
         } });
         else {
@@ -2934,17 +2935,24 @@ final class DashView extends View {
         text(fitW("Holidays at " + e.name, 700, 32), 460, 92, 32, TEXT, light, Paint.Align.LEFT);
         text("Count them as a Sunday", 460, 170, 28, TEXT, regular, Paint.Align.LEFT);
         text("Many plans have no peak hours on holidays", 460, 208, 26, DIM, regular, Paint.Align.LEFT);
-        toggle(1404, 160, set != 0, setHolidays(e, set != 0 ? 0 : com.nemesis.kilowatch.core.Holidays.USUAL));
+        final boolean ca = set == 0 ? canada() : (set & com.nemesis.kilowatch.core.Holidays.CANADA) != 0;
+        final int us = com.nemesis.kilowatch.core.Holidays.US_USUAL, can = com.nemesis.kilowatch.core.Holidays.CA_USUAL;
+        toggle(1404, 160, set != 0, setHolidays(e, set != 0 ? 0 : ca ? can : us));
         if (set != 0) {
-            String[] names = com.nemesis.kilowatch.core.Holidays.NAMES;
+            chip("US", 1100, 52, 1276, 112, !ca, ca ? setHolidays(e, us) : null);
+            chip("Canada", 1284, 52, 1460, 112, ca, ca ? null : setHolidays(e, can));
+            String[] names = com.nemesis.kilowatch.core.Holidays.names(set);
             for (int i = 0; i < names.length; i++) {
                 float x = 460 + i % 3 * 336, y = 256 + i / 3 * 74;
                 chip(names[i], x, y, x + 328, y + 64, (set >> i & 1) == 1, setHolidays(e, set ^ 1 << i));
             }
-            wrap("Tick the ones your plan lists. One on a Sunday counts on the Monday after.", 460, 600, 800, 26, DIM);
+            wrap("Tick the ones your plan lists. " + (ca ? "One on a weekend counts on the next weekday." : "One on a Sunday counts on the Monday after."), 460, 600, 800, 26, DIM);
         }
         button("Done", 1290, 598, 1460, 662, true, true, new Runnable() { public void run() { holidaysOpen = false; } });
     }
+
+    /** a Canadian head unit: its holidays and Ontario's dates to start with */
+    static boolean canada() { return PrecondControl.product().contains(".CAN."); }
 
     private static Runnable setHolidays(final ChargePlan e, final int set) {
         return new Runnable() { public void run() { e.tou.holidays = e.winter.tou.holidays = set; } };
