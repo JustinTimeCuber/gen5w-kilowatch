@@ -72,6 +72,9 @@ final class SmartCharge {
     /** hours the car didn't take are sent again this long after, this many times in all */
     static final long AGAIN_MS = 15000;
     static final int SENDS = 3;
+    /** the car can say "unplugged" for a second when its schedule changes (an EV6's log, 2026-12-29): this soon after we sent one, an unplug counts once it lasts */
+    static final long BLIP_MS = 120000, UNPLUG_MS = 3000;
+    private static long wroteAt, unplugAt;
     private static String lastWhere = "";
     private static long restoreTried;
 
@@ -128,6 +131,12 @@ final class SmartCharge {
         if (active == null) active = load(p);
         String where = Monitor.place;
         boolean own = own(c, where);
+
+        if (s.plugged || !p.getBoolean("evPlugged", false) || wroteAt == 0 || s.time < wroteAt || s.time - wroteAt > BLIP_MS) unplugAt = 0;
+        else {
+            if (unplugAt == 0 || s.time < unplugAt) unplugAt = s.time;
+            if (s.time - unplugAt < UNPLUG_MS) return;   // the next reading says; after a restart it's seen again
+        }
 
         // plug-ins and unplugs, for learning
         boolean unplugged = false, pluggedIn = false;
@@ -275,6 +284,7 @@ final class SmartCharge {
         p.edit().putInt("smartSends", n + 1).putLong("smartSentAt", s.time).apply();
         CarWriter.log(c, "smart charging: the car still shows its own schedule (" + now + "): sending ours again");
         busy = true;
+        wroteAt = s.time;
         new Thread(new Runnable() { public void run() {
             try { CarWriter.send(c, new HevSource(), ch); } finally { busy = false; }
         } }, "kilowatch-smart").start();
@@ -438,6 +448,7 @@ final class SmartCharge {
         final String what = join(said, "; ") + (dep > 0 ? " (you usually leave at " + Format.clock(dep) + ")" : "");
         final String skipped = why.isEmpty() ? "" : " · not: " + join(why, "; ");
         busy = true;
+        wroteAt = s.time;
         new Thread(new Runnable() {
             public void run() {
                 try {
@@ -639,6 +650,7 @@ final class SmartCharge {
         }
         final Changes ch = Changes.between(car, back);
         busy = true;
+        wroteAt = s.time;
         new Thread(new Runnable() {
             public void run() {
                 try {

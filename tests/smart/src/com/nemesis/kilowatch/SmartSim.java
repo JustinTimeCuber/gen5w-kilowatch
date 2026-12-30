@@ -177,6 +177,19 @@ public class SmartSim {
             t += D;
         }
 
+        // "Skip tonight": the schedule goes back, and the car says "unplugged" for a second as it takes it (an EV6, 2026-12-29): the skip stays
+        HevSource.g.put("getLastEconomicChargeTime", mine.clone()); HevSource.sent.clear();
+        SmartCharge.step(c, snap(t, 45, true)); SmartCharge.step(c, snap(t + 10000, 45, true)); settle(); SmartCharge.step(c, snap(t + 20000, 45, true));
+        check(econ()[8] == 3, "skip: planned first");
+        SmartCharge.skip(c); SmartCharge.step(c, snap(t + 200000, 45, true)); settle();
+        check(econ()[8] == 0 && HevSource.sent.size() == 2, "skip: the car's own is back");
+        SmartCharge.step(c, snap(t + 201000, 45, false)); SmartCharge.step(c, snap(t + 202000, 45, true));
+        for (int i = 1; i < 10; i++) { SmartCharge.step(c, snap(t + 202000 + i * 5000, 45, true)); settle(); }
+        check(sp.contains("smartSkip") && HevSource.sent.size() == 2, "skip: a second of \"unplugged\" doesn't undo it: " + HevSource.sent);
+        SmartCharge.step(c, snap(t + 260000, 45, false)); SmartCharge.step(c, snap(t + 265000, 45, false)); settle();
+        check(!sp.contains("smartSkip") && !sp.getBoolean("evPlugged", true), "skip: a real unplug soon after ends it");
+        t += D;
+
         // set by someone else before ours was seen: not sent over it
         HevSource.g.put("getLastEconomicChargeTime", mine.clone()); HevSource.sent.clear(); HevSource.ignore = 1;
         SmartCharge.step(c, snap(t, 45, true)); SmartCharge.step(c, snap(t + 10000, 45, true)); settle();
@@ -362,7 +375,7 @@ public class SmartSim {
     }
 
     /** "Let Kilowatch change charge settings" off with a stop's and a full charge's limits in the car: the owner's go back first */
-    static void changesOff(Context c, SharedPreferences sp, long t) throws Exception {
+    static void changesOff(final Context c, SharedPreferences sp, long t) throws Exception {
         Map<String, Integer> f = HevSource.f;
         Monitor.place = "";
         String[] names = { "a full charge", "a stop", "a stop during a full charge", "a full charge during a stop", "a limit changed since a stop" };
@@ -387,6 +400,15 @@ public class SmartSim {
                 "changes off, " + names[k] + ": the owner's back, then off: AC " + f.get("TARGET_SOC_SLOW") / 2 + ", DC " + f.get("TARGET_SOC_QUICK") / 2);
         }
         sp.edit().putBoolean("allowChanges", true).apply();
+        // the screen asks about the full charge all the time: it mustn't wait for the car's answer
+        FullChargeControl.state = new FullCharge(); f.put("TARGET_SOC_SLOW", 160); f.put("TARGET_SOC_QUICK", 180); Monitor.latest = snap(t, 65, true); FullChargeControl.once(c); settle();
+        long was = CarWriter.readBack; CarWriter.readBack = 1500;
+        Thread back = new Thread(new Runnable() { public void run() { FullChargeControl.putBack(c); } }); back.start(); Thread.sleep(300);
+        long t0 = System.nanoTime(); FullChargeControl.get(c); FullChargeControl.step(c, snap(t, 65, true)); long ms = (System.nanoTime() - t0) / 1000000;
+        boolean still = back.isAlive(); back.join(); CarWriter.readBack = was;
+        check(still && ms < 500, "changes off: the screen isn't held up while the limits go back (" + ms + " ms)");
+        check(f.get("TARGET_SOC_SLOW") == 160 && !FullChargeControl.left(c), "and they're back");
+
         // the car doesn't answer with its limits: nothing is forgotten, the switch waits
         FullChargeControl.state = new FullCharge();
         f.put("TARGET_SOC_SLOW", 160); Monitor.latest = snap(t, 65, true); FullChargeControl.once(c); settle();
@@ -672,7 +694,7 @@ public class SmartSim {
         HevSource.g.put("getLastDepartTimeNClimateSet", dep0.clone());
         SmartCharge.step(c, snap(t, 45, true));          // plans (a thread, about 4 s)
         Thread.sleep(TOOK / 4);
-        SmartCharge.step(c, snap(t + 60000, 45, false)); // unplugged meanwhile
+        SmartCharge.step(c, snap(t + 60000, 45, false)); SmartCharge.step(c, snap(t + 65000, 45, false)); // unplugged meanwhile, by two readings
         settle();
         check(SmartCharge.pending(sp) != 0 && sp.getBoolean("smartBack", false), "unplugged mid-send: remembered");
         SmartCharge.step(c, snap(t + 2 * 60000 + 5000, 45, false));   // a later sample, still at Home
