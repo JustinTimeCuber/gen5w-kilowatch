@@ -50,7 +50,6 @@ final class ChargeCost {
             price(c, x.start, a.rate, Float.NaN);
             known(c).set(a.lat, a.lon, x.fast(), a.rate, s.time);
             prefs(c).edit().putString(CHARGERS, known(c).encode()).apply();
-            Monitor.notice("Charging here: " + TimeOfUse.rateText(a.rate) + ", as last time");
         } else if (r == CostAsk.ASK && x == Monitor.sessions.current()) {   // just plugged in: the owner may still be there. Else it's asked when Kilowatch is next open
             try { if (Monitor.screenOn(c)) StarKey.open(c, true); } catch (Throwable t) { CarWriter.log(c, "charge cost: " + HevSource.root(t)); }
         }
@@ -65,6 +64,20 @@ final class ChargeCost {
             a.asking = 0; save(c);
         }
         return x;
+    }
+
+    /** the charge under way at a charger away from the owner's places, whose price the Charging page shows and changes; or null */
+    static Sessions.Session here(Context c) {
+        Sessions.Session x = Monitor.sessions == null ? null : Monitor.sessions.current();
+        return x != null && remembers(c, x) && (x.priced() || on(c)) ? x : null;
+    }
+
+    /** its price in a few words: saved for next time, a bill for this one, or not given yet */
+    static String says(Context c, Sessions.Session x) {
+        if (!Float.isNaN(x.total)) return "Paid " + Format.money(x.total);
+        if (Float.isNaN(x.rate)) return "Add the price here";
+        boolean kept = Math.abs(known(c).rate(ask(c).lat, ask(c).lon, x.fast()) - x.rate) < 0.001f;
+        return (kept ? "Price saved" : "Price") + " \u00b7 " + TimeOfUse.rateText(x.rate);
     }
 
     /** can a price per kWh for this charge be remembered for next time */

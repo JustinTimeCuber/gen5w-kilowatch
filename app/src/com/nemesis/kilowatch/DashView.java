@@ -1219,7 +1219,18 @@ final class DashView extends View {
             text(label, x + 34, low(579) - up, 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
         }
         String said = Monitor.notice;
-        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
+        final long told = System.currentTimeMillis() - Monitor.noticeTime;
+        final Sessions.Session costs = s.plugged ? ChargeCost.here(ctx) : null;
+        if (costs != null && (said == null || told > 60000)) {   // away from the owner's places: what it costs here, to change with a tap (Nick, 2026-12-29)
+            String price = ChargeCost.says(ctx, costs);
+            float py = wide ? roomy ? 478 : 554 : low(612);
+            p.setTextSize(28); p.setTypeface(regular);
+            float half = p.measureText(price) / 2 + 40;
+            r.set(mid - half, py - 28, mid + half, py + 28); p.setStyle(Paint.Style.FILL); p.setColor(0xFF1B2631); c.drawRoundRect(r, 28, 28, p);
+            text(price, mid - half + 26, py + 10, 28, TEXT, regular, Paint.Align.LEFT);
+            text("\u203a", mid + half - 22, py + 10, 32, DIM, regular, Paint.Align.RIGHT);
+            hit(mid - half, py - 28, mid + half, py + 28, new Runnable() { public void run() { costOf = costs; } });
+        } else if (said != null && told < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
         else if (open && !s.plugged) text("Charge port open", mid, low(622), 28, AMBER, medium, Paint.Align.CENTER);
         else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, DIM, regular, Paint.Align.CENTER);
 

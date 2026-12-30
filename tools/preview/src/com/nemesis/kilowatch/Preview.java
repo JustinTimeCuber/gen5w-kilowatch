@@ -126,6 +126,10 @@ public final class Preview {
                 shot(v, out, "27-cost-ask"); say("the question is there for the charge that's running, a fast one", v.costOf == x && x.fast() && Monitor.latest.state == Snapshot.State.DC);
                 tapOn(v, "Total paid"); shot(v, out, "27-cost-total"); tapOn(v, "Free"); shot(v, out, "27-cost-free"); say("choosing changes nothing yet", Float.isNaN(x.rate) && v.costOf == x);
                 tapOn(v, "Save"); say("saved: priced, and gone", x.rate == 0 && x.cost == 0 && v.costOf == null);
+                ChargeCost.perKwh(ctx, x, 0.56f); shot(v, out, "27-price-saved");
+                tapOn(v, "Price saved \u00b7 $0.56/kWh"); draw(v); say("a saved price opens again to change it", v.costOf == x && v.payRate == 0.56f);
+                v.payRate = 0.61f; tapOn(v, "Save"); say("and is saved anew for next time", v.costOf == null && ChargeCost.says(ctx, x).equals("Price saved \u00b7 $0.61/kWh"));
+                ChargeCost.total(ctx, x, 12.5f); shot(v, out, "27-price-paid"); Monitor.sessions.price(x.start, Float.NaN, Float.NaN); shot(v, out, "27-price-add");
                 ChargeCost.forget(v.getContext()); ChargeCost.reload(); v.costOf = null; Monitor.latest.time = was; Monitor.sessions.price(x.start, Float.NaN, Float.NaN);
             }
             {   // the limit dragged: 80 % is at 148 + 17.2 x 80
@@ -1063,7 +1067,7 @@ public final class Preview {
     private static final java.util.Set<String> SAVE = !"main".equals(System.getProperty("kw.save")) ? null : new java.util.HashSet<String>(java.util.Arrays.asList(
         "0-with-top-bar", "1-charging", "1d-smart-charging-waiting", "1e-tonight-plan", "2-plan", "3-sent-popup", "4-places", "5-places-editing", "6-history", "7-session",
         "8a-settings-changes", "8b3-smart-charging-tonight", "8c-settings-keys-and-pop-ups", "8d-settings-rates", "8e-settings-remote-access", "8f-settings-backup", "8g-settings-help",
-        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "27-cost-ask", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
+        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "27-cost-ask", "27-price-saved", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
         "look-nebula-1-charging", "look-nebula-2-plan", "look-nebula-6-history", "look-nebula-8a-settings-changes", "look-nebula-16-energy",
         "look-day-1-charging", "look-day-2-plan", "look-day-6-history", "look-day-8a-settings-changes", "look-day-16-energy"));
 }
