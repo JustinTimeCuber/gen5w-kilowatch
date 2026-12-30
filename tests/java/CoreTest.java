@@ -119,8 +119,6 @@ public class CoreTest {
     }
 
     static void parking() {
-        check(PlugReminder.opens(false, 90, 50) && PlugReminder.opens(false, Float.NaN, 50), "parking: always opens");
-        check(PlugReminder.opens(true, 49.5f, 50) && !PlugReminder.opens(true, 50, 50) && !PlugReminder.opens(true, Float.NaN, 50), "parking: only below the reminder's level");
         ChargePlan home = new ChargePlan(), work = new ChargePlan(), gym = new ChargePlan();
         home.lat = 40; work.lat = 41; gym.lat = 42;
         home.lon = work.lon = gym.lon = -75;
@@ -675,9 +673,10 @@ public class CoreTest {
         p = JustInTime.plan(now, 40, 80, 77.4f, 7.2f, dep, 30, new int[] { 23 * 60, 6 * 60 }, true, UTC);
         check(p != null && p.startMin == 50 && p.endMin == 6 * 60, "just in time: a long charge still fits the owner's end: "
             + (p == null ? JustInTime.why : Habits.clock(p.startMin) + "-" + Habits.clock(p.endMin)));
-        // with "prefer off-peak" (not only) the car may go on after the end: ready by the departure as before
+        // with "prefer off-peak" (not only) the car may go on after the end, at a dearer rate: planned to be done by it all the same
         p = JustInTime.plan(now, 70, 80, 77.4f, 7.2f, dep, 30, new int[] { 23 * 60, 6 * 60 }, false, UTC);
-        check(p != null && p.startMin == 5 * 60 + 40, "just in time: prefer off-peak: ready by the departure");
+        check(p != null && p.startMin == 4 * 60 + 30 && p.endMin == 9 * 60 + 40 && p.ready == jt(1, 6, 0), "just in time: prefer off-peak: done in the cheap hours, and free to go on if it runs late");
+        check(JustInTime.plan(now, 5, 80, 77.4f, 7.2f, dep, 30, new int[] { 23 * 60, 6 * 60 }, false, UTC) == null, "just in time: prefer off-peak, too much for the cheap hours: the car starts with them");
         check(JustInTime.plan(now, 5, 80, 77.4f, 7.2f, dep, 30, new int[] { 23 * 60, 6 * 60 }, true, UTC) == null,
             "just in time: never earlier than the owner's off-peak start");
     }
@@ -2283,7 +2282,30 @@ public class CoreTest {
         check("10,DONE,B=6 getG=1:2:3 C=-4".equals(r.line(10, "DONE", s, false)), "the clock put back: whole");
     }
 
+    /** the hours typed for the cost are the ones to charge in */
+    static void cheapest() {
+        TimeOfUse t = new TimeOfUse();
+        check(t.cheapest(0.3f) == null, "cheapest hours: none without other rates");
+        t.on = true; t.start = 23 * 60; t.end = 7 * 60; t.rate = 0.12f;
+        int[][] c = t.cheapest(0.3f);
+        check(c[0][0] == 23 * 60 && c[0][1] == 7 * 60 && c[1][0] == 23 * 60, "cheapest hours: a night rate, over midnight");
+        // off-peak 11 PM to 7 AM every day, super off-peak 1 to 5 AM on weekdays, first in the list so it counts
+        t.start = 60; t.end = 300; t.rate = 0.08f; t.days = new boolean[] { true, true, true, true, true, false, false };
+        TimeOfUse n = t.add(); n.start = 23 * 60; n.end = 7 * 60; n.rate = 0.15f; n.days = new boolean[] { true, true, true, true, true, true, true };
+        c = t.cheapest(0.3f);
+        check(c[0][0] == 60 && c[0][1] == 300, "cheapest hours: super off-peak on weekdays");
+        check(c[1][0] == 23 * 60 && c[1][1] == 7 * 60, "cheapest hours: off-peak at the weekend");
+        t.more.clear(); c = t.cheapest(0.3f);
+        check(c[1][0] == 60 && c[1][1] == 300, "cheapest hours: a weekend at one price takes the weekday's");
+        t.rate = 0.45f; t.start = 16 * 60; t.end = 21 * 60;
+        c = t.cheapest(0.2f);
+        check(c[0][0] == 21 * 60 && c[0][1] == 16 * 60, "cheapest hours: a peak rate only, all but the peak");
+        t.rate = 0.2f;
+        check(t.cheapest(0.2f) == null, "cheapest hours: the same price all day, nothing to pick");
+    }
+
     public static void main(String[] a) {
+        cheapest();
         lighter();
         seasons();
         holidays();

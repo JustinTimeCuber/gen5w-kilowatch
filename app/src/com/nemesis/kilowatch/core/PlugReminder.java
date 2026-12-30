@@ -17,9 +17,6 @@ public final class PlugReminder {
         return "At " + place + " with " + Level.whole(soc) + "% (below " + below + "%): plug in?";
     }
 
-    /** "Open at Home": at any level, or only below the reminder's (a level not read yet doesn't open it) */
-    public static boolean opens(boolean onlyLow, float soc, int below) { return !onlyLow || soc < below; }
-
     /** a level the owner typed, kept to 10-100 %; anything else gives the default */
     public static int level(String typed) {
         try {

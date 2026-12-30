@@ -42,13 +42,14 @@
 ![Warming the battery](docs/mockups/conditioning.gif)
 
 **Limits and places**
-- Charge limits in 1% steps, charging current, off-peak hours and departures
+- Tap your limits to change them, in 1% steps, and the charging current with them
+- Off-peak hours and departures for each place; the cheapest hours can come straight from its prices
 - While it charges: drag the limit on the bar, tap the kW for the charging speed, or tap the time left to pick when it should be ready
 - One-tap presets, and *100% once* for a trip
 - Settings and prices for each place you charge, sent automatically when you arrive
 - Up to six time-of-use rates per place, with separate summer and winter prices and holidays if your plan has them
 - Asks what a charge costs away from your places (per kWh, per hour, the total, or free), and remembers it for that charger
-- Opens by itself when you park at home, always or only when the battery is low (off until you turn it on)
+- Opens by itself when you park at home (off until you turn it on)
 - V2L: choose the battery level it stops at (20–80%)
 - Utility Mode: run the climate and electronics from the main battery while parked, until you press the power button
 

@@ -324,6 +324,9 @@ public final class Preview {
             pw.utilityState = 0; pw.utility = false; pw.v2lStopSoc = -1; v.powerOpen = true; shot(v, out, "2m-power-not-reported"); v.powerOpen = false;
             Monitor.latest = before;
         }
+        // the car's own limits, tapped where they're shown
+        v.page = 1; tapOn(v, "Charge limits"); say("a tap on the limits opens them", v.presetIdx > 90); tap(v, 1040, 268); shot(v, out, "2n-limits-now");
+        say("one step up", v.presetEdit.dcLimit == Math.min(100, com.nemesis.kilowatch.core.ChargePlan.fromCar(Monitor.latest).dcLimit + 1)); tapOn(v, "Cancel"); say("Cancel leaves them", v.presetIdx < 0);
         // a quick preset edited: its sheet, then the card with the owner's values
         v.presetIdx = 2; v.presetEdit = Plans.preset(ctx, 2).copy();
         v.presetEdit.name = "Long stay"; v.presetEdit.acLimit = 70; v.presetEdit.current = 1;
@@ -376,6 +379,12 @@ public final class Preview {
         tap(v, 300, 116 + 20);   // Home
         shot(v, out, "5c-home-cost");
         v.costEdit = true; shot(v, out, "5d-cost-sheet"); v.costEdit = false;
+        {   // the hours typed for the cost, used to charge in
+            ChargePlan was = v.edit; v.edit = was.copy(); v.edit.rate = 0.31f; com.nemesis.kilowatch.core.TimeOfUse q = v.edit.tou; q.more.clear(); q.on = true; q.start = 60; q.end = 300; q.rate = 0.09f;
+            q.days = new boolean[] { true, true, true, true, true, false, false }; v.edit.weekday = new int[] { 1380, 420 }; v.edit.weekend = new int[] { 1380, 420 };
+            v.placeSheet = 1; shot(v, out, "5s-cheapest-hours"); tapOn(v, "Use the cheapest hours"); say("cheapest hours: taken from the cost", v.edit.weekday[0] == 60 && v.edit.weekend[1] == 300);
+            shot(v, out, "5t-cheapest-hours-used"); v.placeSheet = 0; v.edit = was;
+        }
         {   // other prices in winter: switched on, the dates, and back to one price
             ChargePlan place0 = v.edit; v.edit = place0.copy(); v.costEdit = true;
             tapOn(v, "Different in winter"); shot(v, out, "5k-cost-dates");
@@ -406,8 +415,8 @@ public final class Preview {
         tap(v, 1640, 68); tap(v, 240, 656); tap(v, 1780, 72); shot(v, out, "17c-drives-older"); tap(v, 760, 72);
         ChargePlan editWas = v.edit;
         // near misses, held steppers, and a sheet keeping taps off what's under it
-        v.page = 1; v.planEdit = false; tap(v, 1793, 417); say("a tap 11 px under Edit opens edit mode", v.planEdit); v.planEdit = false;
-        tap(v, 1793, 338); say("and one above it", v.planEdit);
+        v.page = 1; v.planEdit = false; tap(v, 1793, 361); say("a tap 11 px under Edit opens edit mode", v.planEdit); v.planEdit = false;
+        tap(v, 1793, 282); say("and one above it", v.planEdit);
         v.planEdit = true; tapOn(v, "Home"); v.planEdit = false; shot(v, null, null);
         int ac = v.edit.acLimit;
         v.onTouchEvent(new MotionEvent(694, 188, MotionEvent.ACTION_DOWN));
@@ -490,11 +499,6 @@ public final class Preview {
         draw(v); // The missing-spot warning can wrap to a second line.
         v.listY = v.listMax;
         shot(v, out, "8c4-open-at-home");
-        tapOn(v, "Below 50%");
-        say("opens only when low", ctx.getSharedPreferences("settings", 0).getBoolean("openWhenLow", false));
-        draw(v); v.listY = v.listMax;
-        shot(v, out, "8c5-open-when-low");
-        ctx.getSharedPreferences("settings", 0).edit().remove("openWhenLow").apply();
         v.go(3); v.section = 2;
         tapOn(v, "Open at Home");
         say("parking launch switches back off", !ctx.getSharedPreferences("settings", 0).getBoolean("openAtHome", false));

@@ -5,6 +5,15 @@ EV charging dashboard for Gen5W head units (Android 4.4, Dalvik), as a NEMESIS p
 334060c0-79ea-8420-8fec-9cd56190e9f0). One app for both: `com.nemesis.kilowatch`.
 Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 
+## Before adding anything (Nick, 2026-12-29)
+
+For every request, new option or screen, in this order:
+1. Can Kilowatch do this already, even if it's called something else? Then make that easier to find, or name it better. No second way to do the same thing.
+2. Can the app work it out itself, from what it knows or the owner already typed? Then no option. Nothing is ever typed in twice.
+3. If it still needs an option: simple, everyday changes are front and center; the rest is a level down, out of the way but there for who wants it.
+
+Adding something is also the time to look for what it makes unnecessary. A request says what an owner is after, not how to build it.
+
 ## Rules
 
 - Only the reviewed setters in `Signals.SETTERS` (`setTargetSOC`, `setVCMSCurrent` (owner's OK 2026-12-26, in place of `setOBCCurrent`, which his car ignored),
@@ -80,7 +89,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   Still missed: a charge between drives the app didn't see, if the level ended up no higher;
   nothing is logged while the clock is still in 2015) and raw signal and group changes (`signals.csv`); starts
   `Remote` (web page, port 8080) and `HomeAssistant` (MQTT) when on. `CarWriter`: the only
-  writer. `Plans`: four quick presets (limits and current only; the Plan page's Edit button turns on edit mode, `planEdit`, where a tap on a preset opens its sheet, `presetSheet`, and on a place the places editor, instead of sending it; "+ Add place" there; per-card Edit buttons were too small to hit on a car; sheet: name, AC/DC limit, current, Reset to the one it came with; saved as `preset<i>`, removed when back as it came) and places (Home, Work and up to `MAX_OWN` = 7 of the owner's
+  writer. `Plans`: three quick presets (a fourth, Road trip, only shows once its owner has changed it, `Plans.shown`: as it came it did what "Charge to 100% once" does, without putting the limits back; limits and current only; the Plan page's Edit button turns on edit mode, `planEdit`, where a tap on a preset opens its sheet, `presetSheet`, and on a place the places editor, instead of sending it; "+ Add place" there; per-card Edit buttons were too small to hit on a car; sheet: name, AC/DC limit, current, Reset to the one it came with; saved as `preset<i>`, removed when back as it came) and places (Home, Work and up to `MAX_OWN` = 7 of the owner's
   own, then "Anywhere else" always last; each with an optional cost per kWh, `ChargePlan.rate`,
   used for sessions logged while the car is at its spot: `Session.where`/`rate`; and optional
   time-of-use hours, `core/TimeOfUse`: up to `MAX` = 6 windows (the object is the first, `more` the rest; first match wins; #54) on chosen days, each with its own rate, e.g. free
@@ -110,7 +119,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   (`smartFloor`, 30-80 % in 5 % steps, default and lowest 30): plugged in below it, "Ready just in time" sends nothing and the car's own schedule decides (at once, or the owner's off-peak hours; the car's
   schedule can't "charge to the floor, then wait" without the head unit awake mid-charge); the other parts still apply. With the owner's own
   off-peak schedule on it only starts later inside it (never outside; the owner's end kept with
-  "only"). `SmartCharge` carries it out through the car's own off-peak schedule
+  "only"), and since 0.2.3 it's planned to be done by the end of those hours with "Prioritize off-peak" too, as it would go on at a dearer rate. `SmartCharge` carries it out through the car's own off-peak schedule
   (`setEconomicChargeTime`, mode 3 "charge only during off-peak", both windows; `ChargePlan.exactMode`
   lets it set and later put back any mode 0-3, plans and places never do), 30 s after arriving
   at an own place or on plugging in there, so the car waits by itself while the head unit sleeps.
@@ -286,11 +295,14 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   plugged in above 90 % (`careHigh`: 80/85/90, the chip on the chart; worked out again from the logs) and the average level while plugged in, from `trips.csv` and the
   sessions in between (waiting at the plug-in level, charging as a steady rise, then resting at
   the unplug level). Only from when trips.csv started; time unplugged isn't seen.
+- Less of the same (0.2.3; Nick, 2026-12-29, the rule at the top): the limits and the current are changed where they're shown (Plan's two rows, the Charging page's Limits row: `changeNow`, the presets' sheet with `NOW`), not
+  through a preset or a place. Home has one price: its Cost sheet, which Settings > Rates and battery opens; other AC places without a price go by it (`Plans.homeRate`). A place's off-peak hours can be filled in from the hours in Cost
+  (`TimeOfUse.cheapest`; one window for weekdays, one for weekends, as the car has; super off-peak needs no option of its own). "Open at Home" is on or off. Tests: `CoreTest.cheapest`; preview `2n`, `5s`, `5t`.
 - Keep it clean (Nick, 2026-12-26: a pass over every screen without ccNC). Charging, Energy, Plan and Settings have one layout for both looks (`charging`, `energy`, `plan`, `settings`), made for the space
   between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; a charge has one large bar across the screen in both looks, `chargeBar`, flat and simple (Nick: no cells, gloss or glow): from where it started to now to the limit, the % and the range added taking turns in it,
   whose handle can be dragged (`dragLimit`: steps of 1 %, 80 % always marked on the bar, never to or under the level now; the panel on the right follows, `limitPanel`; letting go only asks, "Set to 90%" sends the limit in use once,
   `setLimit`; unanswered for 15 s, another page or the charge over: as it was). While a stop or a resume is under way (`CarWriter.doing`, until read back, about 15 s) the button is off and says so, there, on Plan and on the phone page: a tap then was lost (Nick's car, 2026-12-26; the fix confirmed there 2026-12-27). In the same place (`livePanel`, `ask`): tapped on the kW, the AC speed (`setVCMSCurrent`, sent on the choice; not on DC);
-  tapped on Time left, "Ready by" (`core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a
+  tapped on Time left, "Finish by" (it was "Ready by", which Smart charging says about departures; `core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a
   row starts with `back`). No boxes on a page, only on what's tapped (`tile`, `button`) and on sheets; panels are parted by a thin line (`flat`), rows end in one (`hair`). The accent only for what's on or picked,
   never for a sentence. A line of explanation only where the title doesn't say it; no hint that something can be tapped. Not too bare either (Nick, the same day): in Kilowatch's own look the Charging page keeps the
   limit by the bar, the range at it, what's in the battery, when the last session was and a line under the button; ccNC's stays shorter. While charging, both looks show the charge's power so

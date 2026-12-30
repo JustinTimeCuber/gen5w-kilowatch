@@ -126,6 +126,37 @@ public final class TimeOfUse {
         return new float[] { in / (float) n, in == 0 ? rate : mixed ? (float) (sum / in) : first, free / (float) n, mixed ? 1 : 0 };
     }
 
+    /**
+     * The cheapest hours of a weekday and of a weekend day, { { start, end }, { start, end } } in minutes: the longest stretch at the lowest rate,
+     * over midnight too. A day that costs the same all through takes the other's; null when both do. base: the rate outside the windows.
+     */
+    public int[][] cheapest(float base) {
+        if (!on) return null;
+        int[] wd = cheapest(base, 2, 1), we = cheapest(base, 6, 5);
+        if (wd == null && we == null) return null;
+        return new int[][] { wd == null ? we : wd, we == null ? wd : we };
+    }
+
+    private int[] cheapest(float base, int d, int before) {
+        final int n = 48;
+        float[] v = new float[n];
+        float low = Float.MAX_VALUE, top = -1;
+        for (int i = 0; i < n; i++) {
+            v[i] = base;
+            for (TimeOfUse w : windows()) if (w.covers(d, before, i * 30)) { v[i] = w.rate; break; }
+            low = Math.min(low, v[i]); top = Math.max(top, v[i]);
+        }
+        if (!(top > low)) return null;
+        int at = -1, most = 0;
+        for (int i = 0; i < n; i++) {
+            if (v[i] != low || v[(i + n - 1) % n] == low) continue;   // not where a stretch begins
+            int k = 0;
+            while (v[(i + k) % n] == low) k++;
+            if (k > most) { most = k; at = i; }
+        }
+        return new int[] { at * 30, (at + most) % n * 30 };
+    }
+
     /** only the windows cheaper than the usual rate (all when it isn't known), null when there are none */
     public TimeOfUse cheaper(float base) {
         if (!on) return null;

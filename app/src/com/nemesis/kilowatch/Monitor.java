@@ -75,7 +75,7 @@ public final class Monitor extends Service {
         SharedPreferences p = c.getSharedPreferences("settings", MODE_PRIVATE);
         com.nemesis.kilowatch.core.PackSize.own = p.getFloat("packOwn", Float.NaN);
         if (com.nemesis.kilowatch.core.PackSize.health == 0) com.nemesis.kilowatch.core.PackSize.health = savedHealth = p.getInt("packHealth", 0);
-        sessions.homeRate = p.getFloat("homeRate", 0.17f);
+        sessions.homeRate = Plans.homeRate(c);
         sessions.publicRate = p.getFloat("publicRate", 0.48f);
         sessions.place = p.getString("lastPlan", "");
         return sessions;
@@ -218,8 +218,7 @@ public final class Monitor extends Service {
         if (fast) return;
         boolean pluggedIn = last != null && last.raw.get("STD_CHA") != null && !last.plugged && s.plugged
             && s.time >= last.time && s.time - last.time <= 60000;
-        boolean arrival = parked && fence.at == 0 && p.getBoolean("openAtHome", false) && com.nemesis.kilowatch.core.PlugReminder.opens(p.getBoolean("openWhenLow", false), s.soc,
-            p.getInt("plugBelow", com.nemesis.kilowatch.core.PlugReminder.DEFAULT_BELOW));
+        boolean arrival = parked && fence.at == 0 && p.getBoolean("openAtHome", false);
         if (!arrival && !(pluggedIn && p.getBoolean("openOnPlug", false))) return;
         try {
             if (!screenOn(this)) return;
