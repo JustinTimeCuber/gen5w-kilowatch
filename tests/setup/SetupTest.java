@@ -32,10 +32,19 @@ public class SetupTest {
                     plans++;
                 }
                 if (n > 0) ok(n + " DC price", Float.valueOf(0.56f).equals(b.settings.get("settings").get("publicRate")));
+                if (n > 0) {
+                    Map<String, Object> t = b.settings.get("settings");
+                    ok(n + " settings " + t, Boolean.TRUE.equals(t.get("smartOn")) && Integer.valueOf(45).equals(t.get("smartFloor")) && Float.valueOf(9.6f).equals(t.get("smartKw"))
+                        && "home|x".equals(t.get("mqttHost")) && Boolean.FALSE.equals(t.get("costAsk")) && !t.containsKey("plugReminder"));
+                    ok(n + " needs " + b.needs, b.needs.equals("0.2.3") && b.newerThan("0.2.2") && !b.newerThan("0.2.3-beta.360") && !b.newerThan("0.3.0") && !b.newerThan("?"));
+                } else ok("a plain one needs nothing new: " + b.needs, !b.newerThan("0.2.2"));
                 ok(n + " no history", b.count(Sessions.LOG) == 0);
                 if (n == 0) ok("presets as they came aren't written", !m.containsKey("preset0") && !m.containsKey("preset1"));
             }
             ok("files read", plans > 500);
+            // a line no page or app would write: nothing the car or a screen can't take comes out of it
+            ChargePlan p = ChargePlan.decode("Work|140|5|7|9999,-50|60,120|1,5000,1,1,0,0,-1|0,-1,0,0,0,0,-1|500,-74,99999|||-1");
+            ok("limits " + p.encode(), p.acLimit == 100 && p.dcLimit == 50 && p.current == -1 && p.weekday == null && p.weekend == null && p.deps[0].minutes == -1 && Double.isNaN(p.lat) && Double.isNaN(p.lon) && p.radius == 1000);
             if (bad == 0) System.out.println("ok   " + plans + " places from the page, as the app reads them");
         } else if (a[0].equals("make")) {
             Random r = new Random(7);

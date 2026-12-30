@@ -151,7 +151,26 @@
 
   /** to start with: what Kilowatch comes with */
   function fresh() {
-    return { places: [place(0), place(1)], elsewhere: elsewhere(), presets: [preset(0), null, preset(2), preset(3)], publicRate: null, other: [], files: [], from: null };
+    return { places: [place(0), place(1)], elsewhere: elsewhere(), presets: [preset(0), null, preset(2), preset(3)], publicRate: null,
+      settings: {}, other: [], files: [], from: null, version: '' };
+  }
+
+  // the app's settings this page shows, with their types in the file and what the app goes by until they're set;
+  // one that isn't in the file stays as the car has it
+  var SETTINGS = {
+    smartOn: ['B', false], smartFloor: ['I', 30], smartEnough: ['B', false], smartExtra: ['I', 20], smartWarm: ['B', false], smartWarmBelow: ['I', 10], smartWarmTemp: ['I', -1], smartKw: ['F', null],
+    chargeEndPopup: ['B', true], plugReminder: ['B', false], plugBelow: ['I', 50], openAtHome: ['B', false], openOnPlug: ['B', false], costAsk: ['B', true],
+    packOwn: ['F', null], driveLog: ['B', true],
+    mqttHost: ['S', ''], mqttPort: ['I', 1883], mqttUser: ['S', ''], mqttTopic: ['S', 'kilowatch'], mqttEvery: ['I', 60]
+  };
+
+  function setting(s, k) { return s.settings.hasOwnProperty(k) ? s.settings[k] : SETTINGS[k][1]; }
+
+  function readSetting(type, v) {
+    if (type === 'B') return v === 'true';
+    if (type === 'S') return plain(v);
+    var n = Number(v);
+    return v.trim() !== '' && isFinite(n) ? n : undefined;
   }
 
   function plain(v) { return v.replace(/\\([\s\S])/g, function (a, c) { return c === 'n' ? '\n' : c; }); }
@@ -166,8 +185,9 @@
       else s.files.push(f);
     });
     if (info === null || info.split('\n')[0] !== 'kilowatch-backup 1') throw new Error("That isn't a Kilowatch backup, or it's from a newer version.");
-    var made = /^made (\d+)/m.exec(info);
+    var made = /^made (\d+)/m.exec(info), by = /^version (\d.*)$/m.exec(info);
     s.from = made ? Number(made[1]) : 0;
+    s.version = by ? by[1].trim() : '';
     var plans = {}, count = 2;
     (settings || '').split('\n').forEach(function (l) {
       var m = /^([^|]*)\|(.)\|([^|]*)\|([\s\S]*)$/.exec(l);
@@ -175,7 +195,10 @@
       if (m[1] === 'plans' && m[3] === 'placeCount') count = parseInt(m[4], 10);
       else if (m[1] === 'plans') plans[m[3]] = decodePlan(plain(m[4]));
       else if (m[1] === 'settings' && m[3] === 'publicRate') s.publicRate = price(m[4]);
-      else s.other.push(l);
+      else {
+        var t = m[1] === 'settings' && SETTINGS.hasOwnProperty(m[3]) ? SETTINGS[m[3]] : null, v = t && t[0] === m[2] ? readSetting(m[2], m[4]) : undefined;
+        if (v === undefined) s.other.push(l); else s.settings[m[3]] = v;
+      }
     });
     s.places = [];
     for (var i = 0; i < Math.max(0, Math.min(MAX_OWN, count || 0)); i++) s.places.push(plans['place' + i] || place(i));
@@ -192,14 +215,61 @@
     s.other.forEach(function (x) { if (!(home && home.rate !== null && /^settings\|F\|homeRate\|/.test(x))) l.push(x); });
     if (home && home.rate !== null) put('settings', 'F', 'homeRate', home.rate);   // versions before 0.2.3 go by it
     if (s.publicRate !== null) put('settings', 'F', 'publicRate', s.publicRate);
+    Object.keys(SETTINGS).forEach(function (k) { if (s.settings.hasOwnProperty(k) && s.settings[k] !== null) put('settings', SETTINGS[k][0], k, s.settings[k]); });
     put('plans', 'I', 'placeCount', s.places.length);
     s.places.forEach(function (p, i) { put('plans', 'S', 'place' + i, encodePlan(p)); });
     put('plans', 'S', 'placeElse', encodePlan(s.elsewhere));
     s.presets.forEach(function (p, i) {   // as they came: not written, so the app's own go on
       if (p && (s.had && s.had[i] || encodePlan(p) !== encodePlan(preset(i)))) put('plans', 'S', 'preset' + i, encodePlan(p));
     });
-    return [['info.txt', enc.encode('kilowatch-backup 1\nmade ' + now.getTime() + '\nversion setup page\n')],
+    return [['info.txt', enc.encode('kilowatch-backup 1\nmade ' + now.getTime() + '\nversion ' + (s.version || 'setup page') + '\nneeds ' + needs(s).version + '\n')],
       ['settings.txt', enc.encode(l.join('\n') + '\n')]].concat(s.files);
+  }
+
+  /** the oldest Kilowatch that knows everything in it, and what an older one would leave out */
+  function needs(s) {
+    var what = [], all = s.places.concat([s.elsewhere]);
+    if (all.some(function (p) { return p.winter.on; })) what.push('winter prices');
+    if (all.some(function (p) { return p.hours.on && p.hours.holidays || p.winter.on && p.winter.hours.on && p.winter.hours.holidays; })) what.push('holidays');
+    if (setting(s, 'openAtHome')) what.push('opening at home');
+    if (s.settings.costAsk === false) what.push('not asking what a charge costs');
+    return { version: what.length ? '0.2.3' : '0.2.0', what: what };
+  }
+
+  /** is version a older than b; a beta counts as its release, as it has what the release has */
+  function older(a, b) {
+    a = a.split('-')[0].split('.').map(Number); b = b.split('-')[0].split('.').map(Number);
+    for (var i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+    return false;
+  }
+
+  // ---------------------------------------------------------------- positions
+
+  /** a position from what people have at hand: "40.7128, -74.0060", or a link from Google Maps, Apple Maps or OpenStreetMap; null when there's none in it */
+  function point(text) {
+    var n = '(-?\\d{1,3}(?:\\.\\d+)?)', t = text.trim(), m;
+    try { t = decodeURIComponent(t); } catch (e) { /* as it is */ }
+    // a link to a place has the place's own position (!3d !4d) besides the middle of the map (@)
+    m = /^https?:/.test(t) ? new RegExp('!3d' + n + '!4d' + n).exec(t) || new RegExp('[?&](?:q|ll|query|destination|coordinate)=(?:loc:)?' + n + ',\\+?\\s*' + n).exec(t)
+        || new RegExp('mlat=' + n + '&mlon=' + n).exec(t) || new RegExp('@' + n + ',' + n).exec(t) || new RegExp('#map=\\d+(?:\\.\\d+)?/' + n + '/' + n).exec(t)
+      : new RegExp('^\\(?' + n + '\\s*[, ]\\s*' + n + '\\)?$').exec(t);
+    if (!m) return null;
+    var lat = Number(m[1]), lon = Number(m[2]);
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon) ? { lat: lat, lon: lon } : null;
+  }
+
+  function hasSpot(p) { return p.lat !== '' && p.lon !== ''; }
+
+  /** metres between two points, as core/Geofence */
+  function meters(a, b) {
+    var k = Math.PI / 180, dp = (b.lat - a.lat) * k, dl = (b.lon - a.lon) * k;
+    var h = Math.pow(Math.sin(dp / 2), 2) + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.pow(Math.sin(dl / 2), 2);
+    return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  /** the other places whose area reaches into this one's */
+  function overlaps(s, p) {
+    return !hasSpot(p) ? [] : s.places.filter(function (x) { return x !== p && hasSpot(x) && meters({ lat: +x.lat, lon: +x.lon }, { lat: +p.lat, lon: +p.lon }) < x.radius + p.radius; });
   }
 
   /** the name the app looks for: it takes the newest by the date in it */
@@ -293,5 +363,6 @@
 
   root.Setup = { MAX_OWN: MAX_OWN, MAX_TIMES: MAX_TIMES, CANADA: CANADA, DAYS: DAYS, MONTHS: MONTHS, LONG: LONG, US: US, CA: CA, US_USUAL: US_USUAL, CA_USUAL: CA_USUAL,
     fresh: fresh, plan: plan, place: place, preset: preset, departure: departure, time: time, hours: hours, priceAt: priceAt, cheapest: cheapest,
+    SETTINGS: SETTINGS, setting: setting, needs: needs, older: older, point: point, hasSpot: hasSpot, meters: meters, overlaps: overlaps,
     encodePlan: encodePlan, decodePlan: decodePlan, read: read, write: write, zip: zip, unzip: unzip, fileName: fileName, clock: clock, typed: typed, money: money };
 })(typeof module === 'object' && module.exports ? module.exports : window);

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var S = window.Setup, $ = function (id) { return document.getElementById(id); };
-  var s = null, at = { kind: 'place', i: 0 }, season = 0, changed = false, saved = '';
+  var s = null, at = { kind: 'place', i: 0 }, season = 0, changed = false, saved = '', map = null;
 
   function el(tag, props, kids) {
     var e = document.createElement(tag);
@@ -208,9 +208,89 @@
     return part('Departures', null, kids);
   }
 
+  // ---------------------------------------------------------------- where a place is
+
+  function put(p, at) { p.lat = at.lat.toFixed(6); p.lon = at.lon.toFixed(6); }
+
   function spot(p) {
-    return part('Location', null, [note(p.lat ? 'Saved in the car already. It stays as it is.'
-      : 'Set this in the car: park there, then Plan > Edit > this place > Save this spot. If the car has one for a place with this name, it\u2019s kept.')]);
+    var has = S.hasSpot(p), kids = [];
+    kids.push(note(has ? 'Kilowatch sends this place\u2019s settings when you arrive inside this circle.'
+      : 'Choose it here, or in the car: park there and tap Save this spot (Plan > Edit). A location the car already has for a place with this name is kept.'));
+    var box = el('input', { type: 'text', id: 'where', value: has ? p.lat + ', ' + p.lon : '', placeholder: '40.12345, -74.12345', 'aria-label': 'Location: coordinates or a map link', autocomplete: 'off', spellcheck: 'false',
+      onchange: function () {
+        var t = this.value.trim(), x = S.point(t);
+        if (!t) { p.lat = p.lon = ''; touch(); }
+        else if (x) { put(p, x); touch(); if (map) map.show(p, true); }
+        else { this.classList.add('bad'); $('where-said').textContent = /goo\.gl|maps\.app/.test(t) ? 'A short link doesn\u2019t say where it is. Open it, and copy the long address from the browser.' : 'No position in that. In Google Maps on a computer, right-click the place and click the numbers to copy them.'; status(); }
+      } });
+    kids.push(el('div', { 'class': 'row' }, [field('Coordinates or map link', box), has ? button('Clear', function () { p.lat = p.lon = ''; touch(); }, 'plain', { id: 'where-clear' }) : null]));
+    kids.push(el('p', { 'class': 'said', id: 'where-said', role: 'status' }));
+    if (has) {
+      var out = el('output', { text: p.radius + ' m' }), feet = function () { return p.radius + ' m \u00b7 ' + Math.round(p.radius * 3.281 / 10) * 10 + ' ft'; };
+      out.textContent = feet();
+      kids.push(el('label', { 'class': 'limit wide' }, [el('span', { text: 'Radius' }), el('input', { type: 'range', min: 50, max: 1000, step: 50, value: p.radius, id: 'radius', 'aria-label': 'Radius in metres',
+        oninput: function (e) { p.radius = Number(e.target.value); out.textContent = feet(); if (map) map.show(p); touch(true); }, onchange: function () { draw(); } }), out]));
+      if (p.radius < 100) kids.push(note('Under 100 m, arrivals can be missed where the GPS signal is weak.'));
+      var near = S.overlaps(s, p);
+      if (near.length) kids.push(el('p', { 'class': 'said', text: 'Overlaps ' + near.map(function (x) { return x.name; }).join(', ') + ': the car goes by the one it reaches first. Make the circles smaller.' }));
+    }
+    if (map) kids.push(map.box);
+    else kids.push(el('div', { 'class': 'row' }, [button(has ? 'Show on a map' : 'Choose on a map', function () { map = theMap(); draw(); }, null, { id: 'map' }),
+      el('span', { 'class': 'note', text: 'The map comes from OpenStreetMap, which sees the area you look at. Without it, nothing leaves this page.' })]));
+    return part('Location', null, kids);
+  }
+
+  /** one map for all places, made the first time it's asked for: nothing is fetched before that */
+  function theMap() {
+    var L = window.L, view = el('div', { 'class': 'map', id: 'view' }), said = el('p', { 'class': 'said', role: 'status' }), list = el('div', { 'class': 'found' }), found = {}, last = 0, now = null;
+    var q = el('input', { type: 'text', id: 'search', placeholder: 'Town, street or business', 'aria-label': 'Find a town, street or business on the map', onkeydown: function (e) { if (e.key === 'Enter') find(); } });
+    var box = el('div', { 'class': 'group' }, [el('div', { 'class': 'field' }, [q, button('Find', find)]), list, said, view,
+      note('Click where the car parks, or drag the marker. For your home, search for the street and click your house: OpenStreetMap asks not to be sent private details.')]);
+    var m = L.map(view, { center: [39.5, -96], zoom: 4 }), dot = null, circle = null, others = L.layerGroup().addTo(m), failed = 0, ok = false;
+    m.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
+      .on('tileload', function () { ok = true; if (failed) { failed = 0; said.textContent = ''; } })
+      .on('tileerror', function () { if (!ok && ++failed === 3) said.textContent = 'The map didn\u2019t load. Check your internet connection, or type the coordinates above.'
+        + (location.protocol === 'file:' ? ' It doesn\u2019t work in a copy of this page opened from your computer.' : ''); }).addTo(m);
+    m.on('click', function (e) { if (now) { put(now, S.point(e.latlng.wrap().lat.toFixed(6) + ',' + e.latlng.wrap().lng.toFixed(6))); touch(); } });
+
+    function find() {
+      var t = q.value.trim(), key = t.toLowerCase();
+      list.replaceChildren(); said.textContent = '';
+      if (!t) return;
+      var x = S.point(t);
+      if (x) { m.setView([x.lat, x.lon], 17); return; }
+      if (found[key]) { choose(found[key]); return; }
+      if (Date.now() - last < 1100) { setTimeout(find, 1100); return; }   // one a second at most, by its rules
+      last = Date.now();
+      fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=' + encodeURIComponent(t)).then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (r) { found[key] = r; choose(r); }).catch(function () { said.textContent = 'The search didn\u2019t work. Move the map by hand, or type the coordinates above.'; });
+    }
+    function choose(r) {
+      if (!r.length) { said.textContent = 'Nothing found. Try the street and town.'; return; }
+      var go = function (x) { var b = (x.boundingbox || []).map(Number); if (b.length === 4 && b.every(isFinite)) m.fitBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 17 }); else m.setView([+x.lat, +x.lon], 16); };
+      go(r[0]);
+      if (r.length > 1) list.replaceChildren.apply(list, r.map(function (x) { return button(String(x.display_name), function () { go(x); }, 'plain'); }));
+    }
+    return { box: box, show: function (p, move) {
+      var other = now !== p;
+      now = p;
+      m.invalidateSize({ animate: false });
+      if (other) { list.replaceChildren(); q.value = ''; }
+      others.clearLayers();
+      s.places.forEach(function (x) { if (x !== p && S.hasSpot(x)) L.circle([+x.lat, +x.lon], { radius: x.radius, color: '#667788', weight: 2, interactive: false }).addTo(others); });
+      if (dot) { dot.remove(); circle.remove(); dot = circle = null; }
+      if (!S.hasSpot(p)) {
+        var near = s.places.filter(S.hasSpot)[0];
+        if (other && near) m.setView([+near.lat, +near.lon], 12);
+        return;
+      }
+      var c = [+p.lat, +p.lon];
+      circle = L.circle(c, { radius: p.radius, color: '#0a7ea4', weight: 3, fillOpacity: 0.18, interactive: false }).addTo(m);
+      dot = L.marker(c, { draggable: true, keyboard: true, title: p.name, alt: 'Location of ' + p.name, icon: L.divIcon({ className: 'dot', iconSize: [26, 26] }) }).addTo(m);
+      dot.on('drag', function () { circle.setLatLng(dot.getLatLng()); }).on('dragend', function () { var l = dot.getLatLng().wrap(); put(p, { lat: l.lat, lon: l.lng }); touch(); });
+      if (other || move) m.fitBounds(circle.getBounds(), { maxZoom: 17, padding: [40, 40], animate: false });
+    } };
   }
 
   function name(p, what) {
@@ -225,7 +305,7 @@
       at = s.places.length ? { kind: 'place', i: Math.max(0, i - 1) } : { kind: 'else' };
       touch();
     }, 'plain')]);
-    return [head, other ? el('p', { 'class': 'note', style: 'margin-bottom:18px', text: 'Used when you plug in away from your places.' }) : null, charging(p), other ? null : cost(p, i === 0), offPeak(p, other), departures(p), other ? null : spot(p)];
+    return [head, other ? el('p', { 'class': 'note', style: 'margin-bottom:18px', text: 'Used when you plug in away from your places.' }) : null, other ? null : spot(p), charging(p), other ? null : cost(p, i === 0), offPeak(p, other), departures(p)];
   }
 
   // ---------------------------------------------------------------- presets and prices
@@ -240,6 +320,51 @@
         limit('AC limit', p, 'ac', 'pa' + i), limit('Fast charging limit', p, 'dc', 'pd' + i), field('AC charging current', seg('current of ' + first.name, ['100%', '90%', '60%'], p.current, function (v) { p.current = v; }))]));
     });
     return kids;
+  }
+
+  // ---------------------------------------------------------------- the app's settings
+
+  function flip(text, k) { return tick(text, S.setting(s, k), function (on) { s.settings[k] = on; }, 'set-' + k); }
+
+  /** a number or some words; empty: taken out of the file, so the app goes by its own */
+  function typed(name, k, hint, read) {
+    var v = s.settings[k];
+    return field(name, el('input', { type: 'text', id: 'set-' + k, 'class': SHORT[k] ? 'price' : null, 'aria-label': name, placeholder: hint, value: v === undefined || v === null ? '' : String(v), autocomplete: 'off', spellcheck: 'false',
+      oninput: function (e) {
+        var t = e.target.value.trim(), r = t ? read(t) : null;
+        e.target.classList.toggle('bad', !!t && r === null);
+        if (!t) delete s.settings[k]; else if (r !== null) s.settings[k] = r;
+        changed = true; status();
+      } }));
+  }
+  var SHORT = { smartKw: 1, packOwn: 1, mqttPort: 1, mqttEvery: 1 };
+  function between(a, b, whole) { return function (t) { var n = Number(t.replace(',', '.').replace(/ *kwh?$/i, '')); return n >= a && n <= b && (!whole || n === Math.floor(n)) ? n : null; }; }
+  function words(t) { return t; }
+
+  function percent(name, k, min, max, id) {
+    var out = el('output', { text: S.setting(s, k) + '%' });
+    return el('label', { 'class': 'limit' }, [el('span', { text: name }), el('input', { type: 'range', min: min, max: max, step: 5, value: S.setting(s, k), id: 'set-' + k, 'aria-label': name,
+      oninput: function (e) { s.settings[k] = Number(e.target.value); out.textContent = s.settings[k] + '%'; touch(true); } }), out]);
+  }
+
+  function settingsPage() {
+    var g = function (k) { return S.setting(s, k); }, extras = [20, 30, 40], cold = [10, 0, 99], temps = [[-1, 'The car\u2019s']];
+    for (var t = 2; t <= 36; t++) temps.push([t, (t + 56) + '\u00b0F / ' + ((30 + t - 2) / 2) + '\u00b0C']);
+    return [el('div', { 'class': 'head' }, [el('h2', { text: 'Settings' })]), el('p', { 'class': 'note', style: 'margin-bottom:18px', text: 'What you leave alone here stays as it is in the car.' }),
+      part('Smart charging', null, [
+        flip('Ready just in time: finish shortly before you usually leave Home', 'smartOn'), g('smartOn') ? percent('Don\u2019t hold back below', 'smartFloor', 30, 80) : null,
+        flip('Just enough for tomorrow: charge what that day usually takes, plus some spare', 'smartEnough'),
+        g('smartEnough') ? field('Spare', seg('Spare', ['+20%', '+30%', '+40%'], extras.indexOf(g('smartExtra')), function (i) { s.settings.smartExtra = extras[i]; })) : null,
+        flip('Warm the car before I leave', 'smartWarm'),
+        g('smartWarm') ? field('When it\u2019s this cold', seg('When it is this cold', ['Below 50\u00b0F / 10\u00b0C', 'Below 32\u00b0F / 0\u00b0C', 'Always'], cold.indexOf(g('smartWarmBelow')), function (i) { s.settings.smartWarmBelow = cold[i]; })) : null,
+        g('smartWarm') ? field('Warm to', pick('Warm to', temps, g('smartWarmTemp'), function (v) { s.settings.smartWarmTemp = v; }, 'warm-to')) : null,
+        g('smartOn') || g('smartEnough') ? typed('Home charger, kW', 'smartKw', 'learned', between(1, 22)) : null,
+        note('It learns from your charges for a week or two first, and needs Home\u2019s location.')].filter(Boolean)),
+      part('Pop-ups and opening', null, [flip('Say when a charge ends', 'chargeEndPopup'), flip('Remind me to plug in when I arrive', 'plugReminder'), g('plugReminder') ? percent('Below', 'plugBelow', 10, 100) : null,
+        flip('Open Kilowatch when I park at home', 'openAtHome'), flip('Open Kilowatch when I plug in', 'openOnPlug'), flip('Ask what a charge costs away from my places', 'costAsk')].filter(Boolean)),
+      part('Battery and history', null, [typed('Battery size, kWh', 'packOwn', 'the car\u2019s', between(20, 130)), flip('Keep a drive log', 'driveLog')]),
+      part('Home Assistant', null, [typed('Broker', 'mqttHost', 'homeassistant.local', words), typed('Port', 'mqttPort', '1883', between(1, 65535, true)), typed('User name', 'mqttUser', '', words), typed('Topic', 'mqttTopic', 'kilowatch', words),
+        typed('Send every, seconds', 'mqttEvery', '60', between(10, 86400, true)), note('Type the password and switch it on in the car (Settings > Remote access): passwords never go in this file.')])];
   }
 
   function pricesPage() {
@@ -262,14 +387,15 @@
         p.ac = 80;
         s.places.push(p); at = { kind: 'place', i: s.places.length - 1 }; season = 0;
         touch(); $('called').select();
-      }, 'add') : null, el('hr'), item('Presets', { kind: 'presets' }), item('Fast charging price', { kind: 'prices' })].filter(Boolean)));
+      }, 'add') : null, el('hr'), item('Presets', { kind: 'presets' }), item('Fast charging price', { kind: 'prices' }), item('Settings', { kind: 'settings' })].filter(Boolean)));
   }
 
   function draw() {
     var on = document.activeElement && document.activeElement.id, page = $('page');
     list();
-    var kids = at.kind === 'place' ? placePage(s.places[at.i], at.i) : at.kind === 'else' ? placePage(s.elsewhere, -1) : at.kind === 'presets' ? presetsPage() : pricesPage();
+    var kids = at.kind === 'place' ? placePage(s.places[at.i], at.i) : at.kind === 'else' ? placePage(s.elsewhere, -1) : at.kind === 'presets' ? presetsPage() : at.kind === 'settings' ? settingsPage() : pricesPage();
     page.replaceChildren.apply(page, kids.filter(Boolean));
+    if (map && at.kind === 'place') map.show(s.places[at.i]);
     if (on && $(on)) $(on).focus({ preventScroll: true });
     status();
   }
@@ -285,14 +411,14 @@
       if (p.winter.on && p.winter.summer === p.winter.winter) w = w || n + ': summer and winter need different first days.';
     });
     s.presets.forEach(function (p) { if (p && !p.name.trim()) w = w || 'A preset needs a name.'; });
-    if (!w && document.querySelector('.price.bad')) w = 'Prices are dollars per kWh, such as 0.14.';
+    if (!w && document.querySelector('#page .bad')) w = at.kind === 'settings' ? 'Check the marked box.' : $('where') && $('where').classList.contains('bad') ? 'Check the location.' : 'Prices are dollars per kWh, such as 0.14.';
     return w;
   }
 
   function status() {
-    var w = wrong();
-    $('state').textContent = w || (saved && !changed ? 'Saved: ' + saved : changed ? 'Not saved yet' : 'Nothing changed yet');
-    $('state').className = w ? 'bad' : '';
+    var w = wrong(), n = S.needs(s), old = s.version && S.older(s.version, n.version) ? 'Update Kilowatch to ' + n.version + ' first: yours (' + s.version + ') doesn\u2019t know ' + n.what.join(', ') + '.' : '';
+    $('state').textContent = w || old || (saved && !changed ? 'Saved: ' + saved : changed ? 'Not saved yet' : 'Nothing changed yet');
+    $('state').className = w || old ? 'bad' : '';
     $('go').disabled = !!w;
   }
 
@@ -318,10 +444,12 @@
     var now = new Date(), file = S.fileName(now), blob = new Blob(S.zip(S.write(s, now), now), { type: 'application/zip' });
     function done() {
       changed = false; saved = file; status();
-      var free = s.places.filter(function (p) { return !p.lat; }).map(function (p) { return p.name.trim(); });
+      var free = s.places.filter(function (p) { return !S.hasSpot(p); }).map(function (p) { return p.name.trim(); }), n = S.needs(s);
       $('name').textContent = file;
       $('spots').textContent = free.length ? 'At ' + free.join(', ') + ': park there once and tap Save this spot (Plan > Edit), unless the car already has it.' : '';
       $('spots').hidden = !free.length;
+      $('needs').textContent = n.what.length ? 'Your Kilowatch has to be ' + n.version + ' or newer: older ones leave out ' + n.what.join(', ') + '.' : '';
+      $('needs').hidden = !n.what.length;
       $('done').showModal();
     }
     if (window.showSaveFilePicker) {   // straight onto the drive, where the browser can

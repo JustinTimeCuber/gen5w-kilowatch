@@ -105,3 +105,16 @@ dialog form { margin-top: 20px; text-align: right; }
   .save { padding: 12px 24px; }
   .save button { flex: none; }
 }
+
+.limit.wide { grid-template-columns: 150px minmax(120px, 340px) 11em; }
+.limit.wide output { white-space: nowrap; font-size: 19px; }
+.map { height: 420px; border-radius: 12px; border: 1px solid var(--line); background: #dfe5e8; z-index: 0; }
+.map .leaflet-control-zoom a { color: #14202a; }
+.dot { background: #0a7ea4; border: 4px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 2px #0a7ea4; }
+.found { display: flex; flex-direction: column; align-items: flex-start; }
+.found:empty { display: none; }
+.found button { text-align: left; }
+#where { width: min(26em, 100%); }
+#search { flex: 1 1 220px; max-width: 380px; }
+@media (max-width: 760px) { .limit.wide { grid-template-columns: minmax(0, 1fr) 8em; }
+  .limit.wide output { font-size: 17px; } .map { height: 320px; } }

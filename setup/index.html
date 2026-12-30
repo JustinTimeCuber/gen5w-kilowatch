@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- nothing may be sent anywhere: the browser itself refuses it -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<!-- the browser itself refuses anything else: only the map (pictures) and its search, and only once the map is opened -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src https://nominatim.openstreetmap.org; form-action 'none'; base-uri 'none'">
 <title>Kilowatch setup</title>
 <meta name="description" content="Fill in your places, limits, off-peak hours and prices on a computer, and load them into Kilowatch from a USB drive.">
 <link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -32,7 +33,7 @@
     <button type="button" id="fresh">Start new</button>
   </section>
   <p id="said" class="said" role="status"></p>
-  <p class="note">Your file never leaves this computer. This page can't send anything: it works without an internet connection once it's open.</p>
+  <p class="note">Your file never leaves this computer. Only the map uses the internet, and only if you open it.</p>
 </main>
 
 <main id="edit" hidden>
@@ -52,12 +53,14 @@
     <li>Park, plug the drive in and open Kilowatch.</li>
     <li>Go to <strong>Settings > Backup > Restore from USB</strong> and choose <strong>History and settings</strong>.</li>
     <li id="spots"></li>
+    <li id="needs"></li>
   </ol>
   <p class="note">The limits and hours of a place go to the car when you arrive there, or when you tap it on the Plan page. If your browser unpacked the file into a folder, turn that off or use another browser: Kilowatch needs the .zip.</p>
   <form method="dialog"><button class="main">OK</button></form>
 </dialog>
 
 <noscript><p class="note">This page needs JavaScript.</p></noscript>
+<script src="leaflet/leaflet.js"></script>
 <script src="setup.js"></script>
 <script src="app.js"></script>
 </body>
