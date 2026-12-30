@@ -34,6 +34,16 @@ def start(mode):
     return k, srv, "http://127.0.0.1:%d" % srv.server_address[1]
 
 
+class Version(unittest.TestCase):
+    def test_bumped(self):
+        """Docker images others make of the server are built again when its VERSION changes, so an old number there means no updates for them"""
+        with open(os.path.join(HERE, "kilowatch_cloud.py"), encoding="utf-8") as f:
+            server = re.search(r'^VERSION = "([^"]+)"', f.read(), re.M).group(1)
+        with open(os.path.join(HERE, "..", "VERSION"), encoding="utf-8") as f:
+            app = f.read().strip()
+        self.assertEqual(server, app, "bump VERSION in server/kilowatch_cloud.py with the app's VERSION")
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **kw):
         return None
