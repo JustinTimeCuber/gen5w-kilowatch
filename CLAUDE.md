@@ -456,7 +456,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   "Anywhere else" (80/80) at home over the owner's 100 %: it now needs another place with a
   spot and a fix clearly outside every spot.
 - Cost of a charge (2026-12-29, Nick; after 0.2.3; not yet on a car): `core/CostAsk` asks once per charge, in Park, only when a position says the car is clearly away from every spot and Home has one;
-  `core/Chargers` remembers a price per kWh (AC and DC apart, 150 m) and fills it in next time, a total is for that charge only (`Session.total`, CSV 21). `Sessions.price` prices a running or a logged charge
+  `core/Chargers` remembers a price per kWh (AC and DC apart, 150 m) and fills it in next time, a total is for that charge only (`Session.total`, CSV 21). A price an hour (`Session.hourly`, CSV 22; Nick, 2026-12-29) counts from the start to the last time it charged, not the time plugged in after that, and is remembered like one per kWh. `Sessions.price` prices a running or a logged charge
   (a charge's page, Change cost) and has the server take it again. "Don't ask again" is `costAsk`. Tests: `CoreTest.chargeCost`, `SmartSim.cost`; preview `27-*`. The sheet (`paidSheet`): the charge on the left, the price on the right with - and + (1 cent, held goes on), a tap on it types; nothing is set before Save. While such a charge runs, a button under the car says "Price saved · $0.56/kWh" (or the bill, or "Add the price here" after "Not now") and opens the sheet again (`ChargeCost.here`, `says`); a price changed there is the one filled in next time.
 - Odometer (`ODOMETER`): tenths of a km whatever the car shows (2026-12-18: the car's EV app
   converts its distances to miles only for display, `utils.j.b(F, 2)` × 0.6214; an owner's
