@@ -289,6 +289,8 @@ public final class Preview {
             if (!d.joined()) System.out.println("FAIL joined");
             Monitor.drives = d; shot(v, out, "16h-energy-joined"); v.height = 637; shot(v, out, "tb-energy-joined"); v.height = 720; themed(v, out, "energy-joined"); Monitor.drives = keepD;
         }
+        Monitor.latest = energy(-150, 62, 0, 125, now); shot(v, out, "16b-energy-regen-hard");
+        say("power with its direction, never a minus nothing", Format.signed(-32.46f, 1).equals("\u221232.5") && Format.signed(-0.04f, 1).equals("0.0") && Format.signed(-0.05f, 1).equals("\u22120.1") && Format.signed(0.04f, 1).equals("0.0") && Format.signed(-1, 0).equals("\u22121") && Format.signed(7.25f, 1).equals("7.3") && Format.signed(Float.NaN, 1).equals(Format.DASH));
         Monitor.latest = energy(-34, 62, 0, 125, now); shot(v, out, "16b-energy-regen");
         Monitor.latest = energy(0, 62, 38, 125, now); shot(v, out, "16c-energy-parked");
         { long k = android.os.SystemClock.now; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "16f-energy-charging"); android.os.SystemClock.now += 800; shot(v, out, "16g-energy-charging-later"); android.os.SystemClock.now = k; }

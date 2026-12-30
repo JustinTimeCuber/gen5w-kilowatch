@@ -211,6 +211,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   drive is grey. The chart: blue over its line, green under it, no gradient along it. A tap anywhere on it goes from the last 10 minutes to this drive (kW over its time) to its mi/kWh
   (over its distance, dotted: the usual), kept in `energyView`; beside each part's name its own last 10 minutes on its own scale (`trends`; back on 2026-12-28, Nick missed them); the last two from `core/Ride`, in memory. Range is the car's own; ours only as a warning (`Ride.atRate`: under 90 % of the
   car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`.
+  What it uses now is "Total power" and the drivetrain keeps its name; what comes back is a minus and green (JustinTimeCuber's #88, 2026-12-29; it was "Going back in" and "Regen"): `Format.signed`, never "-0.0".
 - Energy page's motion (`core/Glide`, 0.2.2; Nick, 2026-12-28): a new reading's ribbons, battery colour and chart (scale and newest point) glide there in 0.7 s,
   never past it, done before the next reading. The ribbons' thickness glides with its sign (`flows`), not the kW: that would swell the other three on the way through
   nothing. Numbers and words are never animated (he tried it: distracting). Their paths are made per frame only while something moves. At once when the page
