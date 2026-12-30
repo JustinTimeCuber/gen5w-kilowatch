@@ -47,8 +47,9 @@ final class ChargeCost {
         int r = a.step(x, away, lat, lon, known(c), on(c), s.time);
         if (!a.encode().equals(was)) save(c);
         if (r == CostAsk.KNOWN) {
-            price(c, x.start, a.rate, Float.NaN);
-            known(c).set(a.lat, a.lon, x.fast(), a.rate, s.time);
+            boolean hour = !Float.isNaN(a.hourly);
+            price(c, x.start, a.rate, Float.NaN, a.hourly);
+            known(c).set(a.lat, a.lon, x.fast(), hour ? a.hourly : a.rate, hour, s.time);
             prefs(c).edit().putString(CHARGERS, known(c).encode()).apply();
         } else if (r == CostAsk.ASK && x == Monitor.sessions.current()) {   // just plugged in: the owner may still be there. Else it's asked when Kilowatch is next open
             try { if (Monitor.screenOn(c)) StarKey.open(c, true); } catch (Throwable t) { CarWriter.log(c, "charge cost: " + HevSource.root(t)); }
@@ -75,25 +76,30 @@ final class ChargeCost {
     /** its price in a few words: saved for next time, a bill for this one, or not given yet */
     static String says(Context c, Sessions.Session x) {
         if (!Float.isNaN(x.total)) return "Paid " + Format.money(x.total);
-        if (Float.isNaN(x.rate)) return "Add the price here";
-        boolean kept = Math.abs(known(c).rate(ask(c).lat, ask(c).lon, x.fast()) - x.rate) < 0.001f;
-        return (kept ? "Price saved" : "Price") + " \u00b7 " + TimeOfUse.rateText(x.rate);
+        boolean hour = !Float.isNaN(x.hourly);
+        if (!hour && Float.isNaN(x.rate)) return "Add the price here";
+        double la = ask(c).lat, lo = ask(c).lon;
+        boolean kept = Math.abs(hour ? known(c).hourly(la, lo, x.fast()) - x.hourly : known(c).rate(la, lo, x.fast()) - x.rate) < 0.001f;
+        return (kept ? "Price saved" : "Price") + " \u00b7 " + (hour ? Format.money(x.hourly) + "/hour" : TimeOfUse.rateText(x.rate));
     }
 
     /** can a price per kWh for this charge be remembered for next time */
     static boolean remembers(Context c, Sessions.Session x) { return ask(c).here(x.start) && x.where.isEmpty(); }
 
-    static void perKwh(Context c, Sessions.Session x, float rate) {
+    static void perKwh(Context c, Sessions.Session x, float rate) { keep(c, x, rate, false); }
+    static void perHour(Context c, Sessions.Session x, float rate) { keep(c, x, rate, true); }
+
+    private static void keep(Context c, Sessions.Session x, float rate, boolean hour) {
         if (remembers(c, x)) {
-            known(c).set(ask(c).lat, ask(c).lon, x.fast(), rate, System.currentTimeMillis());
+            known(c).set(ask(c).lat, ask(c).lon, x.fast(), rate, hour, System.currentTimeMillis());
             prefs(c).edit().putString(CHARGERS, known(c).encode()).apply();
         }
-        price(c, x.start, rate, Float.NaN);
+        price(c, x.start, hour ? Float.NaN : rate, Float.NaN, hour ? rate : Float.NaN);
         done(c, x);
     }
 
     /** the bill for this one: it has fees and time in it, so nothing is remembered from it */
-    static void total(Context c, Sessions.Session x, float paid) { price(c, x.start, Float.NaN, paid); done(c, x); }
+    static void total(Context c, Sessions.Session x, float paid) { price(c, x.start, Float.NaN, paid, Float.NaN); done(c, x); }
 
     static void done(Context c, Sessions.Session x) {
         CostAsk a = ask(c);
@@ -104,8 +110,8 @@ final class ChargeCost {
 
     static void forget(Context c) { known = new Chargers(); prefs(c).edit().remove(CHARGERS).apply(); }
 
-    private static void price(Context c, long start, float rate, float total) {
-        Sessions.Session x = Monitor.sessions.price(start, rate, total);
+    private static void price(Context c, long start, float rate, float total, float hourly) {
+        Sessions.Session x = Monitor.sessions.price(start, rate, total, hourly);
         if (x == null) return;
         // the server takes a charge again when it's sent again
         long up = prefs(c).getLong("cloudSessionsUpTo", 0);

@@ -2121,6 +2121,18 @@ public class CoreTest {
         m.append(Sessions.LOG, "damaged line"); String two = l.csv().replace(id + ",", (id + 99) + ","); m.append(Sessions.LOG, two);
         check(s.price(id, 0, Float.NaN).cost == 0 && s.history().size() == 2 && s.history().get(0).cost == 0 && s.history().get(0).rate == 0
             && m.read(Sessions.LOG).contains("damaged line") && m.read(Sessions.LOG).contains(two), "price: one from the log changed, the others as they were");
+        check(Math.abs(s.price(id, Float.NaN, Float.NaN, 6).cost - 3) < 0.001 && s.history().get(0).hourly == 6 && s.history().get(0).priced(), "price an hour: 30 min at $6 is $3, and in the log");
+        Mem mh = new Mem(); Sessions sh = new Sessions(mh);
+        for (int i = 0; i <= 12; i++) sh.update(Decoder.decode(charging(48 + i), t + i * 60000L));
+        sh.price(sh.current().start, Float.NaN, Float.NaN, 6);
+        for (int i = 13; i <= 20; i++) sh.update(Decoder.decode(charging(48 + i), t + i * 60000L));
+        check(Math.abs(sh.current().cost - 2) < 0.01, "price an hour: goes on with the time");
+        Sessions ah = new Sessions(mh); ah.recover(); ah.update(Decoder.decode(charging(69), t + 21 * 60000L));
+        check(Math.abs(ah.current().cost - 2.1f) < 0.01, "price an hour: after a restart too");
+        Chargers hc = new Chargers(); hc.set(1, 1, false, 0.3f, 1); hc.set(1, 1, false, 2.5f, true, 2); hc = Chargers.decode(hc.encode());
+        check(Float.isNaN(hc.rate(1, 1, false)) && hc.hourly(1, 1, false) == 2.5f && Float.isNaN(hc.hourly(1, 1, true)), "chargers: an hour's price takes the kWh's place, and is kept");
+        Sessions.Session hx = new Sessions.Session(); hx.start = 1000; hx.end = 5000; hx.kind = "ac"; CostAsk ha = new CostAsk();
+        check(ha.step(hx, true, 1, 1, hc, true, 3000) == CostAsk.KNOWN && ha.hourly == 2.5f, "ask: an hour's price is known here");
         check(s.price(5, 1, Float.NaN) == null, "price: a charge that isn't there");
     }
 

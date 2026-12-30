@@ -14,8 +14,8 @@ public final class CostAsk {
     /** the charge the position is for, and where; in memory only: nothing is stored until a price is given */
     public long at;
     public double lat = Double.NaN, lon = Double.NaN;
-    /** after KNOWN: the price here */
-    public float rate = Float.NaN;
+    /** after KNOWN: the price here, per kWh or an hour (the other NaN) */
+    public float rate = Float.NaN, hourly = Float.NaN;
 
     public static CostAsk decode(String t) {
         CostAsk a = new CostAsk();
@@ -42,7 +42,8 @@ public final class CostAsk {
         done = x.start;
         if (x.priced()) return NOTHING;
         rate = known.rate(la, lo, x.fast());
-        if (!Float.isNaN(rate)) return KNOWN;
+        hourly = known.hourly(la, lo, x.fast());
+        if (!Float.isNaN(rate) || !Float.isNaN(hourly)) return KNOWN;
         if (!on) return NOTHING;
         asking = x.start;
         return ASK;

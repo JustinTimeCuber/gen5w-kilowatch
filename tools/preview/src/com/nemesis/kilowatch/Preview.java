@@ -124,11 +124,12 @@ public final class Preview {
                 Monitor.latest.time = System.currentTimeMillis(); ChargeCost.reload();
                 com.nemesis.kilowatch.core.CostAsk q = ChargeCost.ask(v.getContext()); q.asking = q.at = x.start; q.lat = q.lon = 1;
                 shot(v, out, "27-cost-ask"); say("the question is there for the charge that's running, a fast one", v.costOf == x && x.fast() && Monitor.latest.state == Snapshot.State.DC);
-                tapOn(v, "Total paid"); shot(v, out, "27-cost-total"); tapOn(v, "Free"); shot(v, out, "27-cost-free"); say("choosing changes nothing yet", Float.isNaN(x.rate) && v.costOf == x);
+                tapOn(v, "Per hour"); shot(v, out, "27-cost-hour"); tapOn(v, "Total paid"); shot(v, out, "27-cost-total"); tapOn(v, "Free"); shot(v, out, "27-cost-free"); say("choosing changes nothing yet", Float.isNaN(x.rate) && v.costOf == x);
                 tapOn(v, "Save"); say("saved: priced, and gone", x.rate == 0 && x.cost == 0 && v.costOf == null);
                 ChargeCost.perKwh(ctx, x, 0.56f); shot(v, out, "27-price-saved");
                 tapOn(v, "Price saved \u00b7 $0.56/kWh"); draw(v); say("a saved price opens again to change it", v.costOf == x && v.payRate == 0.56f);
                 v.payRate = 0.61f; tapOn(v, "Save"); say("and is saved anew for next time", v.costOf == null && ChargeCost.says(ctx, x).equals("Price saved \u00b7 $0.61/kWh"));
+                ChargeCost.perHour(ctx, x, 20); shot(v, out, "27-price-hour"); say("an hour's price is saved too", ChargeCost.says(ctx, x).equals("Price saved \u00b7 $20.00/hour"));
                 ChargeCost.total(ctx, x, 12.5f); shot(v, out, "27-price-paid"); Monitor.sessions.price(x.start, Float.NaN, Float.NaN); shot(v, out, "27-price-add");
                 ChargeCost.forget(v.getContext()); ChargeCost.reload(); v.costOf = null; Monitor.latest.time = was; Monitor.sessions.price(x.start, Float.NaN, Float.NaN);
             }
