@@ -175,9 +175,10 @@ public final class Monitor extends Service {
         } else {
             dcRate.kw(s, 0);   // forgets
         }
+        Sessions.Session a = null;
         if (clock) {
             sessions.update(s);
-            Sessions.Session a = sessions.missed();   // charged while the head unit was off or asleep
+            a = sessions.missed();   // charged while the head unit was off or asleep
             if (a != null) awaySession = a;
         }
         openOnPlug(latest, s);
@@ -195,6 +196,8 @@ public final class Monitor extends Service {
         chargeEnded(s);
         geofence(s);
         if (clock) {   // after the place is known
+            try { ChargeCost.step(this, s, a, fixAge() < 120000, lat, lon, accuracy, Plans.all(this)); }
+            catch (RuntimeException e) { CarWriter.log(this, "charge cost: " + HevSource.root(e)); }
             if (drives == null) drives = new com.nemesis.kilowatch.core.Drives(new FileStore(getFilesDir()));
             drives.keep = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("driveLog", true);
             drives.update(s, place, com.nemesis.kilowatch.core.Drives.rate(sessions.history(),
@@ -216,9 +219,11 @@ public final class Monitor extends Service {
         if (last.plugged || !s.plugged || fast || s.time - last.time > 60000 || s.time < last.time) return;
         if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("openOnPlug", false)) return;
         try {
-            if (((android.os.PowerManager) getSystemService(POWER_SERVICE)).isScreenOn()) StarKey.open(this, true);
+            if (screenOn(this)) StarKey.open(this, true);
         } catch (Throwable t) { CarWriter.log(this, "open on plug-in: " + HevSource.root(t)); }
     }
+
+    static boolean screenOn(Context c) { return ((android.os.PowerManager) c.getSystemService(POWER_SERVICE)).isScreenOn(); }
 
     // ------------------------------------------------------------ places by position
 

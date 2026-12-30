@@ -751,6 +751,10 @@ final class DashView extends View {
         Sessions.Session a = Monitor.awaySession;
         if (a != null) { away(a, s); wayBack = new Runnable() { public void run() { Monitor.awaySession = null; } }; }
         else if (page == 0 && popupTitle == null && newsWanted()) news();
+        else if (costOf == null && !editing && presetIdx < 0 && !tonightOpen && !powerOpen && !supportOpen && Backups.found == null && popupTitle == null && race == null && parkedNow())
+            costOf = ChargeCost.open(getContext());
+        if (costOf != null && !parkedNow() && ChargeCost.ask(getContext()).asking == costOf.start) costOf = null;   // driving off: asked again at the next stop
+        if (costOf != null && a == null) paidSheet(costOf);
         unshift(E / 2);
         pressed(t);   // tap targets are kept in the view's own coordinates
         canvas.restore();
@@ -1012,6 +1016,7 @@ final class DashView extends View {
     /** a tab from its start, with nothing open on it */
     void go(int tab) {
         page = tab;
+        costOf = null; forgetChargers = false;
         editing = false; placeSheet = 0; costEdit = false; remotePage = menuSub = 0; session = null; drive = null; trip = null; drivesFrom = chargesFrom = 0; presetIdx = -1; tonightOpen = false; powerOpen = false; planEdit = false; sessionFromCharging = false;
     }
 
@@ -1214,7 +1219,18 @@ final class DashView extends View {
             text(label, x + 34, low(579) - up, 28, ok ? TEXT : GREY, medium, Paint.Align.LEFT);
         }
         String said = Monitor.notice;
-        if (said != null && System.currentTimeMillis() - Monitor.noticeTime < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
+        final long told = System.currentTimeMillis() - Monitor.noticeTime;
+        final Sessions.Session costs = s.plugged ? ChargeCost.here(ctx) : null;
+        if (costs != null && (said == null || told > 60000)) {   // away from the owner's places: what it costs here, to change with a tap (Nick, 2026-12-29)
+            String price = ChargeCost.says(ctx, costs);
+            float py = wide ? roomy ? 478 : 554 : low(612);
+            p.setTextSize(28); p.setTypeface(regular);
+            float half = p.measureText(price) / 2 + 40;
+            r.set(mid - half, py - 28, mid + half, py + 28); p.setStyle(Paint.Style.FILL); p.setColor(0xFF1B2631); c.drawRoundRect(r, 28, 28, p);
+            text(price, mid - half + 26, py + 10, 28, TEXT, regular, Paint.Align.LEFT);
+            text("\u203a", mid + half - 22, py + 10, 32, DIM, regular, Paint.Align.RIGHT);
+            hit(mid - half, py - 28, mid + half, py + 28, new Runnable() { public void run() { costOf = costs; } });
+        } else if (said != null && told < 15 * 60000) text(fitW(said, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, TEXT, regular, Paint.Align.CENTER);
         else if (open && !s.plugged) text("Charge port open", mid, low(622), 28, AMBER, medium, Paint.Align.CENTER);
         else if (!roomy && !Monitor.place.isEmpty()) text(fitW("At " + Monitor.place, 860, 28), mid, wide ? roomy ? 502 : 573 : low(622), 28, DIM, regular, Paint.Align.CENTER);
 
@@ -2407,6 +2423,7 @@ final class DashView extends View {
     private long popupUntil, popupAt;
     private int placeIdx;
     private int deleteArmed = -1;   // a place's Delete tapped once
+    private boolean forgetChargers;   // tapped once
     int placeSheet;                 // the place's off-peak (1) or departures (2) sheet is open (places editor)
     int touIdx;                     // the time window shown there
     boolean costEdit;               // the place's cost sheet is open (places editor)
@@ -3919,6 +3936,8 @@ final class DashView extends View {
             session = null;
             if (sessionFromCharging) { page = 0; sessionFromCharging = false; }
         } });
+        final Sessions.Session its = x;
+        button("Change cost", 384, 622, 608, 686, false, true, new Runnable() { public void run() { costOf = its; } });
 
         card(664, 24, 1896 + E, 696);
         if (sm.size() < 2) {
@@ -4349,6 +4368,12 @@ final class DashView extends View {
     private void listRates(SharedPreferences sp, Snapshot s) {
         opens("AC (home)", String.format(java.util.Locale.US, "$%.2f per kWh", sp.getFloat("homeRate", 0.17f)), new Runnable() { public void run() { askRate(false); } });
         opens("DC (public)", String.format(java.util.Locale.US, "$%.2f per kWh", sp.getFloat("publicRate", 0.48f)), new Runnable() { public void run() { askRate(true); } });
+        check("Ask what a charge costs", "Away from your places, once for each charge", ChargeCost.on(getContext()), flip(ChargeCost.ON, true));
+        final int many = ChargeCost.known(getContext()).size();
+        if (many > 0) opens("Remembered chargers", forgetChargers ? "Tap again to forget " + (many == 1 ? "it" : "all " + many) : many + ". Tap to forget them", new Runnable() { public void run() {
+            if (forgetChargers) ChargeCost.forget(getContext());
+            forgetChargers = !forgetChargers;
+        } });
         heading("Battery size");
         final float own = sp.getFloat("packOwn", Float.NaN);
         final boolean mine = PackSize.valid(own);
@@ -4907,6 +4932,150 @@ final class DashView extends View {
         wrap("Worked out from the battery level change, as the head unit was suspended while it charged.", 600, 456, 720, 24, GREY);
         button("History", 984, 512, 1160, 576, false, true, new Runnable() { public void run() { Monitor.awaySession = null; page = 2; session = null; drive = null; trip = null; showDrives = false; } });
         button("OK", 1176, 512, 1320, 576, true, true, new Runnable() { public void run() { Monitor.awaySession = null; } });
+    }
+
+    /** the charge whose cost is asked for, or changed from its page; null: none (package-visible for the preview) */
+    Sessions.Session costOf;
+
+    static final int PER_KWH = 0, PER_HOUR = 1, TOTAL = 2, FREE = 3;
+    private long payFor;            // the charge these are for
+    int payKind;                    // package-visible for the preview
+    float payRate, payTotal, payHour;
+
+    /** what a charge costs: asked at a charger away from the owner's places (ChargeCost), or opened from the charge's page */
+    private void paidSheet(final Sessions.Session x) {
+        final Context ctx = getContext();
+        final boolean asked = ChargeCost.ask(ctx).asking == x.start, now = Monitor.sessions != null && Monitor.sessions.current() == x, keep = ChargeCost.remembers(ctx, x), dc = x.fast();
+        final Runnable close = new Runnable() { public void run() { ChargeCost.done(ctx, x); costOf = null; payFor = 0; } };
+        final float got = now ? Math.max(x.kwh, x.shown) : x.kwh;   // as the Charging page says it
+        final float wall = x.wallKwh > 0 && x.kwh > 0 ? x.wallKwh / x.kwh : 1;   // AC: what's paid for is what came from the wall
+        if (payFor != x.start) {
+            payFor = x.start;
+            payKind = !Float.isNaN(x.total) ? TOTAL : !Float.isNaN(x.hourly) ? PER_HOUR : x.rate == 0 ? FREE : PER_KWH;
+            payHour = x.hourly > 0 ? x.hourly : dc ? 20 : 2;
+            payRate = x.rate > 0 ? x.rate : prefs().getFloat(dc ? "publicRate" : "homeRate", dc ? 0.48f : 0.17f);
+            payTotal = !Float.isNaN(x.total) ? x.total : Math.round(got * wall * payRate * 100) / 100f;
+        }
+        wayBack = close;
+        dim(0xB8040A0E);
+        hit(-E / 2, 0, lw - E / 2, H, null);
+        r.set(380, 36, 1540, 684); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(380, 36, 1540, 684);
+        int A = dc ? AMBER : CYAN;
+        p.setStyle(Paint.Style.FILL); p.setColor(tint(A, 0x26)); c.drawCircle(454, 104, 34, p);
+        bolt(454, 104, 1.6f, A);
+        text(now ? "What does it cost here?" : "What did this charge cost?", 510, 98, 36, TEXT, light, Paint.Align.LEFT);
+        text((dc ? "DC fast charging" : "AC charging") + " \u00b7 " + (now ? "since " + Format.clock(x.start) : Format.span(x.start, x.end)), 510, 136, 26, DIM, regular, Paint.Align.LEFT);
+
+        // the charge
+        float l = 420, m = 770;
+        text(now ? "Added so far" : "Added", l, 200, 26, DIM, regular, Paint.Align.LEFT);
+        hero(Format.num(got, 1), "kWh", l, 296);
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F1D24); r.set(l, 322, m, 344); c.drawRoundRect(r, 5, 5, p);
+        float b0 = l + (m - l) * x.soc0 / 100, b1 = Math.max(b0 + 6, l + (m - l) * x.soc1 / 100);
+        if (dc) p.setColor(AMBER); else { p.setColor(0xFFFFFFFF); p.setShader(glowAcross(l, m)); }
+        r.set(b0, 322, b1, 344); c.drawRoundRect(r, 5, 5, p); p.setShader(null);
+        text(Format.pct(x.soc0) + "% \u2192 " + Format.pct(x.soc1) + "%", l, 382, 26, TEXT, regular, Paint.Align.LEFT);
+        text("+" + Level.gain(x.soc0, x.soc1) + "%", m, 382, 26, DIM, regular, Paint.Align.RIGHT);
+        wrap(payKind == TOTAL ? "A total counts for this charge only." : payKind == PER_HOUR ? "Counts the time it charges" + (keep ? ", and is filled in next time." : ".") + " Billed while plugged in too? Type the total instead." : keep ? "Filled in next time you charge here. This charger is remembered on this head unit only."
+            : now ? "For this charge only: there's no position to remember the charger by." : "For this charge only.", l, 452, m - l, 26, DIM);
+        p.setColor(0xFF24313D); thin(805, 190, 806.5f, 566);
+
+        // the price
+        float q = 840, z = 1500, w = (z - q - 30) / 4;
+        String[] kinds = { "Per kWh", "Per hour", "Total paid", "Free" };
+        for (int i = 0; i < 4; i++) { final int k = i; chip(kinds[i], q + i * (w + 10), 176, q + i * (w + 10) + w, 240, payKind == i, new Runnable() { public void run() { payKind = k; } }); }
+        float cx = (q + z) / 2, cy = 330;
+        if (payKind == FREE) {
+            text("Free", cx, cy + 28, 84, GREEN, light, Paint.Align.CENTER);
+        } else {
+            final boolean per = payKind == PER_KWH, hour = payKind == PER_HOUR;
+            r.set(cx - 180, cy - 64, cx + 180, cy + 72); wash(r, 14);
+            text(per ? cents(payRate) : Format.money(hour ? payHour : payTotal), cx, cy + 20, 76, TEXT, light, Paint.Align.CENTER);
+            text(per ? "per kWh" : hour ? "an hour" : "in all", cx, cy + 56, 26, DIM, regular, Paint.Align.CENTER);
+            hit(cx - 180, cy - 64, cx + 180, cy + 72, new Runnable() { public void run() { typePrice(payKind); } });
+            for (int k = -1; k <= 1; k += 2) {
+                final int by = k;
+                float bx = cx + k * 262;
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF2E3A47); c.drawCircle(bx, cy + 4, 46, p);
+                p.setColor(TEXT); p.setStrokeWidth(4.5f); p.setStyle(Paint.Style.STROKE);
+                c.drawLine(bx - 17, cy + 4, bx + 17, cy + 4, p);
+                if (k == 1) c.drawLine(bx, cy - 13, bx, cy + 21, p);
+                p.setStyle(Paint.Style.FILL);
+                hit(bx - 48, cy - 44, bx + 48, cy + 52, new Runnable() { public void run() { if (per) payRate = ChargeCost.step(payRate, 0.01f, by, 0.01f, 1.99f); else if (hour) payHour = ChargeCost.step(payHour, 0.25f, by, 0.25f, 199); else payTotal = ChargeCost.step(payTotal, 0.5f, by, 0.5f, 999); } });
+                hits.get(hits.size() - 1).repeat = true;
+            }
+        }
+        // what it comes to
+        priced(x);   // looks up what this kind of charging usually costs
+        float usual = (dc ? priceDc : priceAc) / wall, y = 456;   // per kWh paid for, as the price is: History counts by what reached the battery
+        float is = payKind == PER_KWH ? payRate : got <= 0.05f ? Float.NaN : payKind == TOTAL ? payTotal / (got * wall) : payKind == PER_HOUR ? payHour * x.hours() / (got * wall) : Float.NaN;
+        Snapshot s = Monitor.latest;
+        if (payKind == PER_KWH) {
+            y = sum(now ? "So far" : "This charge", got > 0.05f ? "about " + Format.money(got * wall * payRate) : Format.DASH, q, z, y);
+            float to = now && s != null ? s.targetForState() : 0;
+            if (to > x.soc1) y = sum("At your " + Math.round(to) + "% limit", "about " + Format.money((to - x.soc0) / 100 * capKwh() * wall * payRate), q, z, y);
+        } else if (payKind == PER_HOUR) {
+            int min = Math.round(x.hours() * 60);
+            y = sum((now ? "So far, " : "This charge, ") + (min < 60 ? min + " min" : min / 60 + " h " + min % 60 + " min"), "about " + Format.money(x.hours() * payHour), q, z, y);
+            float to = now && s != null && s.minutesLeft > 0 ? s.targetForState() : 0;
+            if (to > x.soc1) y = sum("At your " + Math.round(to) + "% limit", "about " + Format.money((x.hours() + s.minutesLeft / 60f) * payHour), q, z, y);
+            else if (!Float.isNaN(is)) y = sum("That's", Format.money(is) + " per kWh", q, z, y);
+        } else if (payKind == TOTAL && !Float.isNaN(is)) y = sum("That's", Format.money(is) + " per kWh", q, z, y);
+        if (usual > 0) {
+            if (payKind == FREE) sum("Saved, at your usual price", "about " + Format.money(got * wall * usual), q, z, y);
+            else {
+                String say = Format.money(usual) + " per kWh";
+                sum(dc ? "Your usual fast charge" : "Your usual AC charge", say, q, z, y);
+                int pc = Float.isNaN(is) ? 0 : Math.round((is / usual - 1) * 100);
+                if (Math.abs(pc) >= 8) { p.setTextSize(28); p.setTypeface(regular); mark(z - p.measureText(say) - 28, y - 9, pc); }
+            }
+        }
+
+        if (asked) button("Don't ask again", 420, 596, 680, 660, false, true, new Runnable() { public void run() {
+            ChargeCost.never(ctx, x); costOf = null; payFor = 0;
+            show("No more questions about cost", java.util.Arrays.asList("Settings > Rates and battery turns it back on."), 6000);
+        } });
+        button(asked ? "Not now" : "Cancel", 1080, 596, 1270, 660, false, true, close);
+        button("Save", 1290, 596, 1500, 660, true, true, new Runnable() { public void run() {
+            if (payKind == TOTAL) ChargeCost.total(ctx, x, payTotal); else if (payKind == PER_HOUR) ChargeCost.perHour(ctx, x, payHour); else ChargeCost.perKwh(ctx, x, payKind == FREE ? 0 : payRate);
+            priced(x, close);
+        } });
+    }
+
+    /** a line of the cost sheet: what it is, and how much; returns the next one's place */
+    private float sum(String name, String v, float l, float rr, float y) {
+        text(name, l, y, 26, DIM, regular, Paint.Align.LEFT);
+        text(v, rr, y, 28, TEXT, regular, Paint.Align.RIGHT);
+        hair(l, rr, y + 17);
+        return y + 50;
+    }
+
+    /** "$0.48", with a third decimal only when there is one */
+    private static String cents(float rate) { String t = rateText(rate); return t.endsWith("/kWh") ? t.substring(0, t.length() - 4) : t; }
+
+    private void typePrice(final int kind) {
+        // never an empty box: the head unit's number keys only had a decimal point with one already there (#54)
+        if (kind == PER_KWH) ask("Price, $ per kWh (0.48, or 48 for 48 cents)", num(payRate), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, new Answer() { public void got(String v) {
+            float f = TimeOfUse.typedRate(v);
+            if (f == 0) payKind = FREE; else if (!Float.isNaN(f)) payRate = f;
+        } });
+        else if (kind == PER_HOUR) ask("Price an hour, in dollars", String.format(java.util.Locale.US, "%.2f", payHour), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, new Answer() { public void got(String v) {
+            float f = ChargeCost.typedTotal(v);
+            if (f == 0) payKind = FREE; else if (f <= 199) payHour = f;
+        } });
+        else ask("Paid for this charge, in dollars", String.format(java.util.Locale.US, "%.2f", payTotal), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, new Answer() { public void got(String v) {
+            float f = ChargeCost.typedTotal(v);
+            if (f == 0) payKind = FREE; else if (!Float.isNaN(f)) payTotal = f;
+        } });
+    }
+
+    /** the price is in: the charge's page and the last session show it from here on */
+    private void priced(Sessions.Session x, Runnable close) {
+        close.run();
+        if (session != null && session.start == x.start && Monitor.sessions != null) session = Monitor.sessions.find(x.start);
+        if (Monitor.awaySession != null && Monitor.awaySession.start == x.start) Monitor.awaySession = null;
+        pricedN = -1;
     }
 
     /** the What's new card: once after an update (WhatsNew), or from Settings > Help */
