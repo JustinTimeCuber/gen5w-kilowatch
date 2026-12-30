@@ -66,14 +66,21 @@ public final class TimeOfUse {
         return at(c);
     }
 
+    private int[] asked;   // the day, the holidays, and whether it and the day before are one
+
     private TimeOfUse at(Calendar c) {
         int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), d = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7;   // Monday 0 .. Sunday 6
         int before = (d + 6) % 7;
         if (holidays != 0) {   // a holiday goes by Sunday's hours, also for what began on it and runs on past midnight
-            if (Holidays.on(holidays, c)) d = 6;
-            Calendar y = (Calendar) c.clone();
-            y.add(Calendar.DATE, -1);
-            if (Holidays.on(holidays, y)) before = 6;
+            int key = c.get(Calendar.YEAR) * 400 + c.get(Calendar.DAY_OF_YEAR);
+            int[] k = asked;   // asked for every minute of a charge while off: worked out once a day
+            if (k == null || k[0] != key || k[1] != holidays) {
+                Calendar y = (Calendar) c.clone();
+                y.add(Calendar.DATE, -1);
+                asked = k = new int[] { key, holidays, Holidays.on(holidays, c) ? 1 : 0, Holidays.on(holidays, y) ? 1 : 0 };
+            }
+            if (k[2] == 1) d = 6;
+            if (k[3] == 1) before = 6;
         }
         if (covers(d, before, m)) return this;
         for (int i = 0; i < more.size(); i++) if (more.get(i).covers(d, before, m)) return more.get(i);
