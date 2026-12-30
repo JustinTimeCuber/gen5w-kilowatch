@@ -381,6 +381,9 @@ public final class Preview {
             tapOn(v, "Winter"); v.edit.winter.rate = 0.11f; v.edit.winter.tou.on = false; shot(v, out, "5l-cost-winter"); tapOn(v, "Summer"); shot(v, out, "5m-cost-summer");
             v.costEdit = false; shot(v, out, "5n-place-seasons"); v.costEdit = true;
             boolean cold = v.edit.winter.at(System.currentTimeMillis());
+            tapOn(v, "Holidays"); shot(v, out, "5o-holidays-off"); v.edit.tou.holidays = v.edit.winter.tou.holidays = com.nemesis.kilowatch.core.Holidays.USUAL; shot(v, out, "5p-holidays");
+            tapOn(v, "Juneteenth"); say("holidays: ticked in both seasons", v.edit.tou.holidays == (com.nemesis.kilowatch.core.Holidays.USUAL | 16) && v.edit.winter.tou.holidays == v.edit.tou.holidays);
+            tapOn(v, "Done"); say("holidays: back to the times", !v.holidaysOpen && v.costEdit); shot(v, out, "5q-cost-holidays");
             tapOn(v, "Dates"); tapOn(v, "Same all year"); say("seasons: off, today's prices stay", !v.edit.winter.on && v.edit.rate == (cold ? 0.11f : place0.rate) && v.costTab == 0);
             v.costEdit = false; v.edit = place0;
         }

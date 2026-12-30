@@ -46,7 +46,7 @@
 - While it charges: drag the limit on the bar, tap the kW for the charging speed, or tap the time left to pick when it should be ready
 - One-tap presets, and *100% once* for a trip
 - Settings and prices for each place you charge, sent automatically when you arrive
-- Up to six time-of-use rates per place, with separate summer and winter prices if your plan has them
+- Up to six time-of-use rates per place, with separate summer and winter prices and holidays if your plan has them
 - V2L: choose the battery level it stops at (20–80%)
 - Utility Mode: run the climate and electronics from the main battery while parked, until you press the power button
 
