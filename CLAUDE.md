@@ -119,7 +119,8 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   or the switch going off. Logged in commands.log. The Charging page's waiting state reads
   "Smart charging · Starts ... · ready by ...". Not yet on a car.
   A plug-in counts 10 s later (`plugWait`, `smartPlugAt`), and hours the car leaves unanswered are sent again (`notTaken`; an EV6 ignored four
-  sent in the second it was plugged in, `notes/vehicle-commands.md`). A plan the car doesn't have is never shown for long. Test: `SmartSim.plugIn`.
+  sent in the second it was plugged in, `notes/vehicle-commands.md`). A plan the car doesn't have is never shown for long. The same car reads "unplugged" for a second as its schedule goes back: within 2 min of our sending one, an unplug counts
+  from 3 s and a second reading (`wroteAt`, `unplugAt`), else "Skip tonight" undid itself. Test: `SmartSim.plugIn`.
   Not leaving the car short (2026-12-21, edge-case review; aim: a minimum charge first, at the lowest
   cost, battery health after): with the owner's "only" window the charge must be done by its end
   (`JustInTime`: ready = min(ready, owner's end)); a limit above the one planned for (`smartFor`,
