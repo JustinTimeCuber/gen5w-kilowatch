@@ -85,14 +85,26 @@ class SelfHosted(unittest.TestCase):
         k, base = self.k, self.base
         b = Browser(base)
         self.assertIn("Create the owner account", b.get("/"))
-        st, _ = b.post("/signup", {"email": "nick@example.com", "password": "short"})
+        st, _ = b.post("/signup", {"username": "nick", "password": "short"})
         self.assertIn("10 characters", _)
-        b.post("/signup", {"email": "Nick@Example.com", "password": "correct horse battery"})
+        st, txt = b.post("/signup", {"username": "  ", "password": "correct horse battery"})
+        self.assertIn("Use a user name", txt)
+        self.assertNotIn("mail", b.get("/signup"))
+        b.post("/signup", {"username": "Nick", "password": "correct horse battery"})
         self.assertIn("Link a car", b.get("/"))
+        # sign in again, whatever the capitals; an account made with an email, before user names, still works
+        b3 = Browser(base)
+        self.assertIn("Wrong user name", b3.post("/login", {"username": "nik", "password": "correct horse battery"})[1])
+        b3.post("/login", {"username": "nick", "password": "correct horse battery"})
+        self.assertIn("Link a car", b3.get("/"))
+        k.q("UPDATE accounts SET email='nick@example.com'")
+        b3 = Browser(base)
+        b3.post("/login", {"username": "Nick@Example.com", "password": "correct horse battery"})
+        self.assertIn("Link a car", b3.get("/"))
         # a second sign-up is closed when self-hosted
         b2 = Browser(base)
         self.assertIn("Sign in", b2.get("/signup"))
-        st, txt = b2.post("/signup", {"email": "x@example.com", "password": "another long one"})
+        st, txt = b2.post("/signup", {"username": "x", "password": "another long one"})
         self.assertEqual(k.q1("SELECT COUNT(*) n FROM accounts")["n"], 1)
 
         # link the car

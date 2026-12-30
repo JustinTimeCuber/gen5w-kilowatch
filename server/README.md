@@ -53,7 +53,7 @@ To check it's running, open <http://localhost:8080/healthz> on the same computer
 
 ## 2. Create your account
 
-Open <http://localhost:8080> and choose an email and a password of 10 characters or more. The email is only your user name: nothing is sent to it. There is one account, so do this right away; after that, nobody else can sign up.
+Open <http://localhost:8080> and choose a user name and a password of 10 characters or more. Any user name will do. If you signed up with an email on an earlier version, keep signing in with that. There is one account, so do this right away; after that, nobody else can sign up.
 
 ## 3. Link the car
 

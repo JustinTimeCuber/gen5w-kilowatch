@@ -646,24 +646,30 @@ class Handler(BaseHTTPRequestHandler):
         other = ("<p class=m>New here? <a href=/signup>Create an account</a></p>" if kind == "login" and HOSTED else
                  "<p class=m>Have an account? <a href=/login>Sign in</a></p>" if kind == "signup" and HOSTED else "")
         self.send(200, page(title, "<div class=c><div class=l>%s</div>%s<form method=post action=/%s>"
-                            "<input name=email type=email placeholder=Email required autocomplete=username>"
+                            "%s"
                             "<input name=password type=password placeholder='Password (10+ characters)' required "
                             "autocomplete=%s><button>%s</button></form></div>%s" % (
                                 e(title), "<p style='color:#E8A33A'>%s</p>" % e(msg) if msg else "", kind,
+                                # self-hosted, it's any name the owner likes; it's kept in the "email" column
+                                "<input name=email type=email placeholder=Email required autocomplete=username>"
+                                if HOSTED else
+                                "<input name=username placeholder='User name' required maxlength=200 "
+                                "autocomplete=username autocapitalize=none autocorrect=off spellcheck=false>",
                                 "new-password" if kind == "signup" else "current-password",
                                 "Create" if kind == "signup" else "Sign in", other)))
 
     def auth(self, kind):
         f = self.form()
-        email = f.get("email", "").strip().lower()
+        email = (f.get("email" if HOSTED else "username") or f.get("email", "")).strip().lower()
         pw = f.get("password", "")
         if self.limited("auth:" + self.ip()):
             return self.auth_page(kind, "Too many tries. Wait a few minutes.")
         if kind == "signup":
             if not HOSTED and q1("SELECT id FROM accounts"):
                 return self.redirect("/login")
-            if "@" not in email or len(email) > 200 or len(pw) < 10:
-                return self.auth_page(kind, "Use an email address and a password of 10 characters or more.")
+            if not email or (HOSTED and "@" not in email) or len(email) > 200 or len(pw) < 10:
+                return self.auth_page(kind, "Use %s and a password of 10 characters or more."
+                                      % ("an email address" if HOSTED else "a user name"))
             if q1("SELECT id FROM accounts WHERE email=?", email):
                 return self.auth_page(kind, "That email already has an account.")
             q("INSERT INTO accounts (email, pw, created) VALUES (?,?,?)", email, hash_pw(pw), now())
@@ -671,7 +677,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect("/", self.login_cookie(acct["id"]))
         acct = q1("SELECT * FROM accounts WHERE email=?", email)
         if not acct or not check_pw(pw, acct["pw"]):
-            return self.auth_page(kind, "Wrong email or password.")
+            return self.auth_page(kind, "Wrong %s or password." % ("email" if HOSTED else "user name"))
         self.redirect("/", self.login_cookie(acct["id"]))
 
     # --- car API
