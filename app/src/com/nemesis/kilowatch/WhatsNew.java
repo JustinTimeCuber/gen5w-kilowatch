@@ -4,23 +4,29 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * A card with what's new, shown once after an update (DashView, over the Charging page), and
+ * A screen with what's new, shown once after an update (DashView.news), and
  * again from Settings > About. ID changes whenever LINES do, so each set is shown once. Not
  * shown on a fresh install: nothing there is "new" to its owner.
  */
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.3-6";
-    /** the few that most owners notice, each on a line; everything is in the release notes, a scan away (Nick, 2026-12-30) */
-    static final String[] LINES = {
-        "Tap your limits to change them",
-        "Charging away: enter the price once",
-        "Summer and winter prices, and holidays",
-        "Can open by itself when you park at home",
-        "More reliable Smart charging",
-        "Your own server? Update it too",
+    static final String ID = "0.2.3-7";
+    /** the six that most owners notice: a picture (DashView.newsPicture), what it is, and a few words. Everything is in the release notes, a scan away (Nick, 2026-12-30) */
+    static final String[][] LINES = {
+        { "limit", "Tap your limits", "Change them where you see them" },
+        { "price", "Charging away", "Enter the price once, it's kept" },
+        { "seasons", "Summer and winter", "Prices for each, and holidays" },
+        { "home", "Open at home", "Settings > Keys and pop-ups" },
+        { "smart", "Smart charging", "Tries again if the car missed it" },
+        { "server", "Your own server", "Update it too: it's safer" },
     };
+
+    /** "0.2.3" and "Test build 366" of "0.2.3-beta.366"; the second empty for a release */
+    static String[] parts(String version) {
+        String[] v = version.split("-beta\\.", 2);
+        return new String[] { v[0], v.length > 1 ? "Test build " + v[1] : "" };
+    }
 
     /** this version's release notes; a test build has none of its own, so the list */
     static String link(String version) {
