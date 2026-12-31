@@ -11,7 +11,7 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.3-4";
+    static final String ID = "0.2.3-5";
     static final String[] LINES = {
         "Change your limits with one tap on them: Charging or Plan page.",
         "Charging away from home: enter the price, and it's remembered.",
@@ -22,7 +22,7 @@ final class WhatsNew {
         "Smart charging sends its hours again if the car missed them.",
         "Turning changes off puts back limits from 100% once or a stop.",
         "With HMG-API, both star keys are set in the car's button settings.",
-        "Battery size by your drives, to compare: Settings > Rates and battery.",
+        "Your own server? Update it too: it's much better protected.",
         "Ioniq 6: the charge port can be closed too, since 0.2.2.",
     };
 
