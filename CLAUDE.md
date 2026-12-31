@@ -175,6 +175,8 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   (`tonightOpen`, `tonightSheet`: each night as the battery level, waiting flat, an eased rise while charging, flat at the end level; the night 9 PM-6 AM shaded; figures: time less waiting charged, tonight's limit, warm-up; gradients kept in `sheetShaders`) from the Charging page's headline chip and Settings > Smart
   charging. Test: `tests/test_smart.sh` (a week of nights against a stand-in car,
   `tests/smart`; CI).
+- Keep battery conditioning on (branch `keep-conditioning`, for 0.2.4; Nick, 2026-12-30; Settings > Changing settings, `keepConditioning`, off by default): Bluelink can leave the car's setting off; `core/KeepConditioning` puts it back at
+  the next drive, only if it went off with nobody at the screen (`keepWanted`). Never undoes the owner's own off. Rules in `notes/vehicle-commands.md`. Test: `CoreTest.keepConditioning`. Not on a car.
 - Battery size (`core/PackSize`, 2026-12-22, an EV6 owner's report: 43.3 kWh shown, 35.4 on OBD): `BMS_EVENERGYCAPA`
   is the size when new (77.4 whatever the wear). Every kWh uses `Snapshot.capacityKwh`: the owner's own size
   (`packOwn`, Settings > Rates and battery), else new x the car's battery health (`HS_BMS_SOH`, the telematics CAN

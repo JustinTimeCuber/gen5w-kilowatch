@@ -194,6 +194,7 @@ public final class Monitor extends Service {
         if (CarWriter.goesOn(this, s)) StarKey.toast(this, "Kilowatch: Charging started again after the stop.");
         resumeAfterStop(s);
         chargeEnded(s);
+        keepConditioning(s);
         geofence(previous, s);
         if (clock) {   // after the place is known
             try { ChargeCost.step(this, s, a, fixAge() < 120000, lat, lon, accuracy, Plans.all(this)); }
@@ -355,6 +356,33 @@ public final class Monitor extends Service {
         CarWriter.log(this, "plug-in reminder: " + msg);
         // a toast lasts about 3.5 s; three in a row keep it up about 10 s, long enough to see while parking
         for (int i = 0; i < 3; i++) StarKey.toast(this, "Kilowatch: " + msg);
+    }
+
+    private com.nemesis.kilowatch.core.KeepConditioning keep;
+    private boolean keepOn;
+
+    /** Settings > Changing settings: battery conditioning back on if it went off while nobody was in the car (core/KeepConditioning) */
+    private void keepConditioning(Snapshot s) {
+        final SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        boolean on = p.getBoolean("keepConditioning", false) && CarWriter.allowed(this);
+        // switched on just now: that's asking for it, also if it's off at the moment
+        if (on && !keepOn) keep = new com.nemesis.kilowatch.core.KeepConditioning(p.getBoolean("keepWanted", true));
+        keepOn = on;
+        if (!on) { if (!p.getBoolean("keepConditioning", false) && p.contains("keepWanted")) p.edit().remove("keepWanted").apply(); return; }
+        ChargePlan now = ChargePlan.fromCar(s), want = new ChargePlan();
+        boolean send = keep.step(now.conditioning, s.carOn, s.carOn || screenOn(this), android.os.SystemClock.elapsedRealtime());
+        if (keep.wanted != p.getBoolean("keepWanted", true) || !p.contains("keepWanted")) p.edit().putBoolean("keepWanted", keep.wanted).apply();
+        if (!send) return;
+        want.conditioning = 1;
+        final Changes ch = Changes.between(now, want);
+        final Context ctx = this;
+        new Thread(new Runnable() {
+            public void run() {
+                CarWriter.log(ctx, "battery conditioning went off while the car was off: turning it back on");
+                List<String> r = CarWriter.send(ctx, new HevSource(), ch);
+                if (r.contains("Battery conditioning on")) StarKey.toast(ctx, "Kilowatch: Battery conditioning was off. It's back on.");
+            }
+        }, "kilowatch-conditioning").start();
     }
 
     /** every line of CarWriter.send's read-back says the car took it */
