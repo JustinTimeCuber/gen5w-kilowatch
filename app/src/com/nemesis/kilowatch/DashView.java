@@ -5235,6 +5235,8 @@ final class DashView extends View {
         return newsDue;
     }
 
+    boolean[][] newsQr;   // package-visible for the preview
+
     private void news() {
         final Runnable done = new Runnable() { public void run() {
             newsDue = false;
@@ -5244,17 +5246,20 @@ final class DashView extends View {
         dim(0xB8040A0E);
         hit(-E / 2, 0, lw - E / 2, H, done);
         float h = 0;
-        for (String line : WhatsNew.LINES) h += wrapHeight(line, 850, 26) + 8;
-        float top = Math.max(16, (H - (250 + h)) / 2), bottom = Math.min(H - 16, top + 250 + h);
+        for (String line : WhatsNew.LINES) h += wrapHeight(line, 520, 28) + 14;
+        float high = Math.max(480, 250 + h), top = Math.max(16, (H - high) / 2), bottom = Math.min(H - 16, top + high);
         r.set(480, top, 1440, bottom); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(480, top, 1440, bottom);
         text("What's new", 520, top + 64, 34, TEXT, light, Paint.Align.LEFT);
         text("Kilowatch " + Cloud.version(getContext()), 520, top + 100, 26, DIM, regular, Paint.Align.LEFT);
-        float y = top + 150;
+        float y = top + 160;
         for (String line : WhatsNew.LINES) {
-            p.setColor(CYAN); c.drawCircle(530, y - 7, 4, p);
-            y = wrap(line, 548, y, 850, 26, TEXT) + 8;
+            p.setColor(CYAN); c.drawCircle(530, y - 9, 4, p);
+            y = wrap(line, 548, y, 520, 28, TEXT) + 14;
         }
+        if (newsQr == null) newsQr = Qr.encode(WhatsNew.link(Cloud.version(getContext())).getBytes(), -1);
+        if (words == null) qrCode(c, newsQr, 1140, top + 40, 260);   // in pixel mode there's no reading it
+        text(words == null ? "Scan for all of it" : "More on GitHub", 1270, top + 340, 26, DIM, regular, Paint.Align.CENTER);
         button("OK", 1230, bottom - 84, 1400, bottom - 20, true, true, done);
     }
 

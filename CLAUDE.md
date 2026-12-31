@@ -103,7 +103,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   Settings > Keys and pop-ups, `chargeEndPopup`, on by default). `core/PlugReminder` +
   `Monitor.plugReminder`: on a geofence arrival at an own place (not "Anywhere else"), unplugged
   and below `plugBelow` (default 50 %), the car's toast says so; read-only; `plugReminder`, off
-  by default, same section. `WhatsNew`: a card over the Charging page once after an update
+  by default, same section. `WhatsNew`: a card over the Charging page once after an update: about six short lines and a code for that version's release notes on GitHub, which have the rest (Nick, 2026-12-30)
   (`seenNews` = `WhatsNew.ID`; not on a fresh install), again from Settings > Help; change `ID`
   with `LINES` for each beta. The battery card's energy line (`core/Energy`: level x pack size,
   "≈", hidden while warming).

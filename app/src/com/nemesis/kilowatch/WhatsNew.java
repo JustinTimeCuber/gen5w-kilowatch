@@ -11,20 +11,22 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.3-5";
+    static final String ID = "0.2.3-6";
+    /** the few that most owners notice, each on a line; everything is in the release notes, a scan away (Nick, 2026-12-30) */
     static final String[] LINES = {
-        "Change your limits with one tap on them: Charging or Plan page.",
-        "Charging away from home: enter the price, and it's remembered.",
-        "Summer and winter prices, and holidays: Plan, Edit, a place, Cost.",
-        "Off-peak hours can be filled in from the hours in Cost.",
-        "Open Kilowatch when you park at home: Settings > Keys and pop-ups.",
-        "Energy page: power coming back shows with a minus.",
-        "Smart charging sends its hours again if the car missed them.",
-        "Turning changes off puts back limits from 100% once or a stop.",
-        "With HMG-API, both star keys are set in the car's button settings.",
-        "Your own server? Update it too: it's much better protected.",
-        "Ioniq 6: the charge port can be closed too, since 0.2.2.",
+        "Tap your limits to change them",
+        "Charging away: enter the price once",
+        "Summer and winter prices, and holidays",
+        "Can open by itself when you park at home",
+        "More reliable Smart charging",
+        "Your own server? Update it too",
     };
+
+    /** this version's release notes; a test build has none of its own, so the list */
+    static String link(String version) {
+        String all = "https://github.com/zpoon/gen5w-kilowatch/releases";
+        return version != null && version.matches("[0-9]+(\\.[0-9]+)+") ? all + "/tag/v" + version : all;
+    }
 
     /** true once after an update that brought new LINES */
     static boolean due(Context c) {
