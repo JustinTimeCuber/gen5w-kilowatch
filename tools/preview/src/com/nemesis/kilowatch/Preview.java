@@ -124,7 +124,7 @@ public final class Preview {
                 String[][] w = { { "Kilowatch: Charging started again after the stop." }, { "Charge limits set: AC 80%, DC 100%", "Off-peak hours set" }, { "Sent charge limits AC 87%, DC 80%; the car now shows AC 90%, DC 80%" }, { "The EV service isn't answering: nothing sent." } };
                 Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.INFO, w[0][0] }; shot(v, out, "29-pop-info"); say("said while Kilowatch is open: its own pop-up", "Charging started again after the stop.".equals(v.popupTitle) && Monitor.said == null); v.popupTitle = null;
                 for (int i = 1; i < 4; i++) { v.show(i == 1 ? "Home" : "Charge limits", java.util.Arrays.asList(w[i]), 5000); shot(v, out, "29-pop-" + (i == 1 ? "done" : i == 2 ? "notice" : "error")); say("pop-up kind " + i, v.popupKind == i); v.popupTitle = null; }
-                Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The car's Battery Conditioning setting was turned off, maybe by a Bluelink or Kia Connect bug. You can turn it back on when you park." }; shot(v, out, "29-pop-notice-long"); v.popupTitle = null;
+                Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The Battery Conditioning setting was turned off. You can turn it back on when you park." }; shot(v, out, "29-pop-notice-long"); v.popupTitle = null;
             }
             {   // battery conditioning found off at a start (KeepConditioning)
                 long was = Monitor.latest.time; Monitor.latest.time = System.currentTimeMillis();

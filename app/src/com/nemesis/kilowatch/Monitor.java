@@ -374,7 +374,7 @@ public final class Monitor extends Service {
             CarWriter.log(this, "battery conditioning went off with nobody at the screen: asking");
             try { if (!fast && screenOn(this)) StarKey.open(this, true); } catch (Throwable t) { CarWriter.log(this, "asking about conditioning: " + HevSource.root(t)); }
         } else if (what == com.nemesis.kilowatch.core.KeepConditioning.TELL)
-            StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The car's Battery Conditioning setting was turned off, maybe by a Bluelink or Kia Connect bug. You can turn it back on when you park.", 2);
+            StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The Battery Conditioning setting was turned off. You can turn it back on when you park.", 2);
         if (what != com.nemesis.kilowatch.core.KeepConditioning.SEND) return;
         want.conditioning = 1;
         final Changes ch = Changes.between(now, want);
@@ -383,7 +383,7 @@ public final class Monitor extends Service {
             public void run() {
                 CarWriter.log(ctx, "battery conditioning went off with nobody at the screen: turning it back on");
                 List<String> r = CarWriter.send(ctx, new HevSource(), ch);
-                if (r.contains("Battery Conditioning setting on")) StarKey.say(ctx, com.nemesis.kilowatch.core.Say.DONE, "Kilowatch: The car's Battery Conditioning setting was off, maybe by a Bluelink or Kia Connect bug. It's back on.", 1);
+                if (r.contains("Battery Conditioning setting on")) StarKey.say(ctx, com.nemesis.kilowatch.core.Say.DONE, "Kilowatch: The Battery Conditioning setting was off. It's back on.", 1);
             }
         }, "kilowatch-conditioning").start();
     }

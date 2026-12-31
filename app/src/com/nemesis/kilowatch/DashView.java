@@ -5170,16 +5170,15 @@ final class DashView extends View {
         wayBack = leave;
         dim(0xB8040A0E);
         hit(-E / 2, 0, lw - E / 2, H, null);
-        r.set(440, 130, 1480, 590); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
-        card(440, 130, 1480, 590);
-        sign(com.nemesis.kilowatch.core.Say.ASK, 520, 196, 30);
-        text("Did you turn off a car setting?", 576, 190, 38, TEXT, light, Paint.Align.LEFT);
-        text("Battery Conditioning, the checkbox in the car's EV settings", 576, 230, 28, DIM, regular, Paint.Align.LEFT);
-        float y = wrap("The setting was on the last time you used the car, and now it's off. If that wasn't you, it may be a bug: sending a command from Bluelink or Kia Connect may turn it off.", 490, 298, 940, 28, TEXT);
-        wrap("While it's off, the car won't warm the battery for a fast charge. Turning it on doesn't start warming now.", 490, y + 14, 940, 28, DIM);
-        button("Yes, leave it off", 490, 490, 760, 554, false, true, leave);
-        button("Turn it on", 780, 490, 990, 554, false, true, new Runnable() { public void run() { condOn(); } });
-        button("Turn it on and keep it on", 1010, 490, 1430, 554, true, true, new Runnable() { public void run() { Monitor.keepSwitch(ctx, true); condOn(); } });
+        r.set(440, 180, 1480, 536); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(440, 180, 1480, 536);
+        sign(com.nemesis.kilowatch.core.Say.ASK, 520, 246, 30);
+        text("Did you turn off this setting?", 576, 240, 38, TEXT, light, Paint.Align.LEFT);
+        text("EV settings > Battery Conditioning", 576, 280, 28, DIM, regular, Paint.Align.LEFT);
+        wrap("If not, it may be a bug from sending a Bluelink or Kia Connect command.", 490, 348, 940, 28, TEXT);
+        button("Yes, leave it off", 490, 436, 760, 500, false, true, leave);
+        button("Turn it on", 780, 436, 990, 500, false, true, new Runnable() { public void run() { condOn(); } });
+        button("Turn it on and keep it on", 1010, 436, 1430, 500, true, true, new Runnable() { public void run() { Monitor.keepSwitch(ctx, true); condOn(); } });
     }
 
     private void condOn() {
