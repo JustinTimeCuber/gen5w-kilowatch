@@ -2,6 +2,16 @@
 
 Kilowatch is licensed under the GNU AGPL-3.0 (`LICENSE`).
 
+## Ioniq5_CAN and Electroniq Buttons
+
+Starting battery preconditioning by hand on these cars was worked out by the Ioniq5_CAN project,
+https://github.com/tylerharvey/Ioniq5_CAN (MIT): Tyler Harvey and Roy (dragz) isolated the CAN messages
+in March 2026, and Liz (L1Z3) wrote most of the firmware for their hardware button,
+https://github.com/L1Z3/wicant-i-precondition (GPL-3.0), with the other contributors named in their README.
+The button is sold at https://electroniqbuttons.com/. Launchpad, below, credits the project for those messages.
+Kilowatch takes the battery's lowest level (20 %) for preconditioning, and Utility Mode as a reason
+the car won't, from the project's manual. No code of either is in Kilowatch.
+
 ## Launchpad
 
 The Precondition button's car requests (`PrecondControl`: which of the car's route-conditioning

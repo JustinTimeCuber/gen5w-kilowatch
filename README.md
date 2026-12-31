@@ -162,7 +162,9 @@ Something wrong? [Open an issue](../../issues) with an export from Settings > He
 ## Credits and licences
 
 - Kilowatch is made by Nicholas Torkos ([zpoon](https://github.com/zpoon)). Copyright (C) 2026 Nicholas Torkos. If it helps you, you can support it on [Ko-fi](https://ko-fi.com/zpoon) or [GitHub Sponsors](https://github.com/sponsors/zpoon).
-- Preconditioning follows paytondev's [Launchpad](https://github.com/paytondevs/gen5w-preconditioning) (GPL-3.0); the charge port button follows eclipseempire's [hkmc-chargeport-button](https://github.com/eclipseempire/hkmc-chargeport-button) (MIT); see `NOTICE.md`.
+- Manual preconditioning on these cars exists thanks to the [Ioniq5_CAN](https://github.com/tylerharvey/Ioniq5_CAN) project: Tyler Harvey and Roy ([dragz](https://github.com/dragz)) found the messages that start it, and Liz ([L1Z3](https://github.com/L1Z3)) wrote most of the [firmware](https://github.com/L1Z3/wicant-i-precondition) for their hardware button, with help from others listed there. Prefer a button that doesn't change your head unit? It's sold at [electroniqbuttons.com](https://electroniqbuttons.com/).
+- Kilowatch's own way of asking the car follows paytondev's [Launchpad](https://github.com/paytondevs/gen5w-preconditioning) (GPL-3.0), which credits Ioniq5_CAN too.
+- The charge port button follows eclipseempire's [hkmc-chargeport-button](https://github.com/eclipseempire/hkmc-chargeport-button) (MIT); see `NOTICE.md`.
 - Runs through [NEMESIS](https://github.com/xwtk/hmg_nemesis) by xwtk, or as an [HMG-API](https://github.com/Open-HMG/HMG-API) mod.
 - Kilowatch is AGPL-3.0 (see `LICENSE`). The Ioniq 5, EV6 and Ioniq 6 pictures on the charging screen (`app/assets/car_top.png`, `car_top_ev6.png`, `car_top_ioniq6.png`) are used under a license held by the maintainer and aren't covered by the AGPL; see `app/assets/NOTICE.md`.
 - Not affiliated with Hyundai, Kia or Genesis. Changing your car's settings is at your own risk.
