@@ -15,7 +15,8 @@ import java.util.concurrent.Executors;
  * Starting is the car's own route conditioning, the request its navigation app makes with a
  * route to a fast charger: a route distance and time left, then the charging-station event.
  * The values and timing are the ones paytondev's Launchpad (gen5w-preconditioning, GPL-3.0,
- * NOTICE.md) sends and has seen the car confirm: distance 9 km, 18 minutes, station (2, 3);
+ * NOTICE.md) sends and has seen the car confirm; the messages behind them were found by the
+ * Ioniq5_CAN project (Tyler Harvey, dragz, L1Z3 and others, NOTICE.md): distance 9 km, 18 minutes, station (2, 3);
  * the distance and time again every 5 s to keep it alive; cancel with 2047 km, 1023 minutes
  * and station (0, 0). Reviewed in notes/vehicle-commands.md. The car's battery management
  * decides whether it heats; nothing here heats anything itself.
