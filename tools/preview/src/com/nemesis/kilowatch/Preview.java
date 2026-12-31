@@ -497,6 +497,7 @@ public final class Preview {
                 k.add(java.util.Calendar.MONTH, 1);
             }
             if (all != null) fs.write(Sessions.LOG, fs.read(Sessions.LOG) + all);
+            Monitor.sessions.reload();   // written from outside
             tap(v, 460, 404); shot(v, out, "6b-history-efficiency");
             tap(v, 370, 404);
         }
