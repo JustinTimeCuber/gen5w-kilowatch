@@ -140,6 +140,8 @@ public final class Preview {
                 Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.INFO, w[0][0] }; shot(v, out, "29-pop-info"); say("said while Kilowatch is open: its own pop-up", "Charging started again after the stop.".equals(v.popupTitle) && Monitor.said == null); v.popupTitle = null;
                 for (int i = 1; i < 4; i++) { v.show(i == 1 ? "Home" : "Charge limits", java.util.Arrays.asList(w[i]), 5000); shot(v, out, "29-pop-" + (i == 1 ? "done" : i == 2 ? "notice" : "error")); say("pop-up kind " + i, v.popupKind == i); v.popupTitle = null; }
                 Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The Battery Conditioning setting was turned off. You can turn it back on when you park." }; shot(v, out, "29-pop-notice-long"); v.popupTitle = null;
+                Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.INFO, "Kilowatch: Cold battery (43\u00b0F): this charge may be slow. Next time, precondition 20 to 30 minutes before." }; shot(v, out, "31-cold-fast-charge"); v.popupTitle = null;
+                Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.INFO, "Kilowatch: Cold battery (43\u00b0F): this charge may be slow. Next time, turn on the Battery Conditioning setting and precondition first." }; shot(v, out, "31-cold-setting-off"); v.popupTitle = null;
             }
             {   // battery conditioning found off at a start (KeepConditioning)
                 long was = Monitor.latest.time; Monitor.latest.time = System.currentTimeMillis();

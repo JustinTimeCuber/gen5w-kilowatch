@@ -195,6 +195,7 @@ public final class Monitor extends Service {
         if (CarWriter.goesOn(this, s)) StarKey.say(this, com.nemesis.kilowatch.core.Say.INFO, "Kilowatch: Charging started again after the stop.", 1);
         resumeAfterStop(s);
         chargeEnded(s);
+        if (clock) coldCharge(s);
         keepConditioning(s);
         geofence(previous, s);
         if (clock) {   // after the place is known
@@ -561,6 +562,18 @@ public final class Monitor extends Service {
      * complete, or stopped short of the limit. Not after a stop asked for from Kilowatch, which
      * says so itself; off with Settings > Keys and pop-ups.
      */
+    private final com.nemesis.kilowatch.core.ColdCharge cold = new com.nemesis.kilowatch.core.ColdCharge();
+
+    private void coldCharge(Snapshot s) {
+        SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        if (PrecondControl.state.phase != com.nemesis.kilowatch.core.Precondition.Phase.OFF) cold.tried(s.time);
+        String msg = cold.step(s, p.getLong("coldSaid", 0), Format.temp(s, s.battTempC));
+        if (msg == null) return;
+        p.edit().putLong("coldSaid", s.time).apply();
+        CarWriter.log(this, "fast charging began on a cold battery (" + s.battTempC + " \u00b0C)");
+        StarKey.say(this, com.nemesis.kilowatch.core.Say.INFO, "Kilowatch: " + msg, 3);
+    }
+
     private void chargeEnded(Snapshot s) {
         String msg = chargeEnd.step(s);
         if (msg == null) return;
