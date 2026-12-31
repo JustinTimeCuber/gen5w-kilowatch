@@ -287,11 +287,26 @@ public final class ChargePlan {
             if (p.length > 10) c.tou = TimeOfUse.decode(p[10]);
             if (p.length > 11 && !p[11].isEmpty()) { int m = Integer.parseInt(p[11]); c.offPeakMode = modeOn(m) ? m : -1; }
             if (p.length > 12) c.winter = Winter.decode(p[12]);
-            return c;
+            return c.sane();
         } catch (RuntimeException e) {
             return null;
         }
     }
+
+    /** a line from a file (a backup, the setup page): nothing the car or a screen can't take, whatever is in it */
+    private ChargePlan sane() {
+        acLimit = limit(acLimit); dcLimit = limit(dcLimit);
+        if (current < 0 || current >= CURRENT.length) current = -1;
+        if (weekday != null && !day(weekday) || weekend != null && !day(weekend)) weekday = weekend = null;   // both or neither: left as the car has them
+        for (Departure d : deps) if (d.minutes < 0 || d.minutes >= 1440) d.minutes = -1;
+        if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) lat = lon = Double.NaN;
+        radius = Math.max(50, Math.min(1000, radius));
+        return this;
+    }
+
+    private static int limit(int v) { return v < 0 ? -1 : Math.max(50, Math.min(100, v)); }
+
+    private static boolean day(int[] w) { return w[0] >= 0 && w[0] < 1440 && w[1] >= 0 && w[1] < 1440; }
 
     private static String win(int[] w) {
         return w == null ? "" : w[0] + "," + w[1];

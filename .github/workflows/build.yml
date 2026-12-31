@@ -135,6 +135,9 @@ jobs:
       - name: Test backups, the app against a real server and a stand-in USB drive
         run: sh tests/test_backup.sh
 
+      - name: Test the setup page's files against the app's own code
+        run: sh tests/test_setup.sh
+
       - name: Draw every screen (preview)
         run: tools/preview/run.sh build/preview
 

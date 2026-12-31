@@ -5053,7 +5053,8 @@ final class DashView extends View {
             text(w[i][0], x, 324, 48, TEXT, light, Paint.Align.LEFT);
             text(w[i][1], x, 358, 26, DIM, regular, Paint.Align.LEFT);
         }
-        wrap("History: adds the charges and drives this car doesn't have. With settings: your places, presets, prices and choices become the backup's.", 468, 412, 990, 26, DIM);
+        if (b.newerThan(Cloud.version(ctx))) wrap("Some of its settings need Kilowatch " + b.needs + ". Update first, or restore the rest now.", 468, 412, 990, 26, AMBER);
+        else wrap("History: adds the charges and drives this car doesn't have. With settings: your places, presets, prices and choices become the backup's.", 468, 412, 990, 26, DIM);
         button("Cancel", 468, 502, 650, 566, false, true, new Runnable() { public void run() { Backups.found = null; Backups.said = null; } });
         button("History only", 880, 502, 1110, 566, false, true, new Runnable() { public void run() { Backups.restore(ctx, false); } });
         button("History and settings", 1126, 502, 1460, 566, true, true, new Runnable() { public void run() { Backups.restore(ctx, true); } });
