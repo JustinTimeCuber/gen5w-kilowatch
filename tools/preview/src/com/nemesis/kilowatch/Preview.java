@@ -120,6 +120,12 @@ public final class Preview {
             { float km = Monitor.latest.rangeKm; Monitor.latest.rangeKm = Float.NaN; Monitor.notice("Away from your places \u00b7 nothing to change"); shot(v, out, "11c-fast-charging-no-range"); Monitor.notice = null; Monitor.latest.rangeKm = km; }
             { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); SmartCharge.showTonight(com.nemesis.kilowatch.core.Tonight.build("Home", now - 3600000L, 38, 80, 65, 77.4f, 10.3f, now + 9 * 3600000L, null, null, java.util.TimeZone.getDefault())); shot(v, out, "11j-charging-with-a-plan"); SmartCharge.showTonight(null); android.os.SystemClock.now = k; }
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 637; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            {   // the kinds of pop-up (core/Say), each as it comes
+                String[][] w = { { "Kilowatch: Charging started again after the stop." }, { "Charge limits set: AC 80%, DC 100%", "Off-peak hours set" }, { "Sent charge limits AC 87%, DC 80%; the car now shows AC 90%, DC 80%" }, { "The EV service isn't answering: nothing sent." } };
+                Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.INFO, w[0][0] }; shot(v, out, "29-pop-info"); say("said while Kilowatch is open: its own pop-up", "Charging started again after the stop.".equals(v.popupTitle) && Monitor.said == null); v.popupTitle = null;
+                for (int i = 1; i < 4; i++) { v.show(i == 1 ? "Home" : "Charge limits", java.util.Arrays.asList(w[i]), 5000); shot(v, out, "29-pop-" + (i == 1 ? "done" : i == 2 ? "notice" : "error")); say("pop-up kind " + i, v.popupKind == i); v.popupTitle = null; }
+                Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The car's Battery Conditioning setting was turned off, maybe by a Bluelink or Kia Connect bug. You can turn it back on when you park." }; shot(v, out, "29-pop-notice-long"); v.popupTitle = null;
+            }
             {   // battery conditioning found off at a start (KeepConditioning)
                 long was = Monitor.latest.time; Monitor.latest.time = System.currentTimeMillis();
                 Monitor.keep = new com.nemesis.kilowatch.core.KeepConditioning(true); Monitor.keep.open = true;
@@ -1098,7 +1104,7 @@ public final class Preview {
     private static final java.util.Set<String> SAVE = !"main".equals(System.getProperty("kw.save")) ? null : new java.util.HashSet<String>(java.util.Arrays.asList(
         "0-with-top-bar", "1-charging", "1d-smart-charging-waiting", "1e-tonight-plan", "2-plan", "3-sent-popup", "4-places", "5-places-editing", "6-history", "7-session",
         "8a-settings-changes", "8b3-smart-charging-tonight", "8c-settings-keys-and-pop-ups", "8d-settings-rates", "8e-settings-remote-access", "8f-settings-backup", "8g-settings-help",
-        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "27-cost-ask", "27-price-saved", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
+        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "28-conditioning-off", "29-pop-info", "29-pop-done", "29-pop-notice", "29-pop-error", "15-whats-new", "27-cost-ask", "27-price-saved", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
         "look-nebula-1-charging", "look-nebula-2-plan", "look-nebula-6-history", "look-nebula-8a-settings-changes", "look-nebula-16-energy",
         "look-day-1-charging", "look-day-2-plan", "look-day-6-history", "look-day-8a-settings-changes", "look-day-16-energy"));
 }

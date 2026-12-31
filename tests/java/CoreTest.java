@@ -622,6 +622,27 @@ public class CoreTest {
         check(asks == 1, "ask conditioning: turned off by someone in the car: no question");
     }
 
+    /** what kind of pop-up each sentence is (Say): the ones CarWriter, ChargePort and the star keys say */
+    static void said() {
+        String[] done = { "Charge limits set: AC 80%, DC 100%", "Charging current set: 60%", "Off-peak hours set", "Departures set", "Battery Conditioning setting on", "Battery Conditioning setting off",
+            "Charging stopped at 61%. Your limits stay as they are.", "Limit lowered to 50%, so the car ends the charge. Charge limits set: AC 50%, DC 80%", "Limits back to AC 80%, DC 100%. Charge limits set: AC 80%, DC 100%",
+            "Charging again, to 80%.", "The charge port is open.", "Charge port: The charge port is closed.", "Sent. The car reports the door changed." };
+        String[] notice = { "Sent charge limits AC 87%, DC 80%; the car now shows AC 90%, DC 80%", "Sent charging current 60%; the car shows nothing yet", "Sent off-peak hours; the car took 11 PM\u20137 AM, but shows none for weekends",
+            "Sent the Battery Conditioning setting: on; the car shows off", "Sent departures; the car shows off / off", "Changing settings is switched off (Settings).", "Not sent: the battery is past that by now.", "Can't stop: the battery is below 50%.",
+            "The car didn't stop charging, and lowering its limit can't: the battery is below 50%.", "The car hasn't started charging. Try again, or unplug and plug back in.", "Can't start: unplugged.", "Put the car in Park first.",
+            "Unplug the charger first: nothing sent.", "The car doesn't report the door open: nothing sent.", "Sent. If the port didn't open, unlock the car's doors and try again.", "Left out: departure 1.",
+            "Charging again, to 80%. The car now shows limits of AC 90%, DC 80%.", "Kilowatch is starting: press the star key again in a moment.", "Kilowatch: no reading from the car yet", "Kilowatch: changing charge settings is off" };
+        String[] error = { "Stopped: SecurityException", "Couldn't send: x", "Couldn't send it: x", "The EV service isn't answering: nothing sent.", "Can't read the gear: nothing sent.", "Kilowatch: couldn't do that (x)" };
+        String[] info = { "The car already has these settings.", "The charge has ended.", "Nothing to change.", "Nothing to put back.", "Your limits go back when you unplug, or with \u201cPut limits back\u201d.", "Settings > Rates and battery turns it back on." };
+        for (String x : done) check(Say.of(x) == Say.DONE, "pop-up, done: " + x);
+        for (String x : notice) check(Say.of(x) == Say.NOTICE, "pop-up, notice: " + x);
+        for (String x : error) check(Say.of(x) == Say.ERROR, "pop-up, error: " + x);
+        for (String x : info) check(Say.of(x) == Say.INFO, "pop-up, info: " + x);
+        check(Say.of(java.util.Arrays.asList(done[0], notice[1])) == Say.NOTICE && Say.of(java.util.Arrays.asList(done[7], info[4])) == Say.DONE, "pop-up: the line that matters most");
+        check(Say.parts("Charge port: The charge port is open.")[0].equals("Charge port") && Say.parts("Kilowatch: no reading")[0].equals("No reading") && Say.parts("Kilowatch is starting: press the star key again")[1].isEmpty()
+            || Say.parts("Kilowatch is starting: press")[0].equals("Kilowatch is starting"), "pop-up: title and line");
+    }
+
     static void plugReminder() {
         check("At Home with 34% (below 50%): plug in?".equals(PlugReminder.message("Home", false, 34.4f, false, 50)), "plug reminder: below the level");
         check(PlugReminder.message("Home", false, 50f, false, 50) == null, "plug reminder: at the level, nothing");
@@ -2480,6 +2501,7 @@ public class CoreTest {
         plugReminder();
         keepConditioning();
         askConditioning();
+        said();
         energy();
         portDoor();
         habits();

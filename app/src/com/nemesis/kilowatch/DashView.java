@@ -349,7 +349,7 @@ final class DashView extends View {
         if (pixelMode) {
             List<String> l = new ArrayList<String>();
             l.add("Tap the car to race it. Seven more taps go back.");
-            show("Insert coin", l, 5000);
+            show(com.nemesis.kilowatch.core.Say.INFO, "Insert coin", l, 5000);
         }
     }
 
@@ -740,6 +740,12 @@ final class DashView extends View {
         // sheets and the popup: centred over the pages
         inSheet = true;
         shift(E / 2);
+        Object[] said = Monitor.said;
+        if (said != null && popupTitle == null) {
+            Monitor.said = null;
+            String[] w = com.nemesis.kilowatch.core.Say.parts((String) said[1]);
+            show(((Integer) said[0]).intValue(), w[0], w[1].isEmpty() ? new ArrayList<String>() : one(w[1]), 8000);
+        }
         if (popupTitle != null) { popup(); wayBack = new Runnable() { public void run() { popupTitle = null; } }; }
         if (costEdit && edit != null && page == 1 && editing) costSheet();
         if (placeSheet > 0 && edit != null && page == 1 && editing && s != null) placeSheet(ChargePlan.fromCar(s), s.fahrenheit);
@@ -1458,11 +1464,11 @@ final class DashView extends View {
         text(car.hasDepartures() ? fitW(Changes.dep(car.deps[0]), 520, 28) : Format.DASH, rr, at(310), 28, TEXT, medium, Paint.Align.RIGHT);
         if (car.hasDepartures()) text(car.deps[1].on ? fitW(Changes.dep(car.deps[1]), 520, 28) : "Second one off", rr, at(344), 28, car.deps[1].on ? TEXT : DIM, car.deps[1].on ? medium : regular, Paint.Align.RIGHT);
         hair(l, rr, at(364));
-        text("Battery conditioning", l, at(412), 28, DIM, regular, Paint.Align.LEFT);
+        text("Battery Conditioning setting", l, at(412), 28, DIM, regular, Paint.Align.LEFT);
         if (car.conditioning < 0) text(Format.DASH, rr, at(412), 28, TEXT, medium, Paint.Align.RIGHT);
         else toggle(rr - 56, at(402) - 16, car.conditioning == 1, new Runnable() { public void run() {
                 ChargePlan w = new ChargePlan();
-                w.name = car.conditioning == 1 ? "Battery conditioning off" : "Battery conditioning on";
+                w.name = "Battery Conditioning setting";
                 w.conditioning = car.conditioning == 1 ? 0 : 1;
                 open(car, w);
             } });
@@ -2435,6 +2441,7 @@ final class DashView extends View {
     String popupTitle;                 // null: no popup (package-visible for the preview)
     private List<String> popupLines;
     private boolean popupBusy;
+    int popupKind;                     // core/Say (package-visible for the preview)
     private long popupUntil, popupAt;
     private int placeIdx;
     private int deleteArmed = -1;   // a place's Delete tapped once
@@ -2584,7 +2591,14 @@ final class DashView extends View {
         }, "kilowatch-send").start();
     }
 
+    /** sorted by what it says (core/Say); a notice or an error stays long enough to read */
     void show(String title, List<String> lines, long ms) {
+        int k = com.nemesis.kilowatch.core.Say.of(lines);
+        show(k, title, lines, k >= com.nemesis.kilowatch.core.Say.NOTICE ? Math.max(ms, 9000) : ms);
+    }
+
+    void show(int kind, String title, List<String> lines, long ms) {
+        popupKind = kind;
         if (popupTitle == null) popupAt = SystemClock.uptimeMillis();
         popupTitle = title;
         popupLines = lines;
@@ -2594,27 +2608,74 @@ final class DashView extends View {
         postInvalidateDelayed(ms + 50);
     }
 
+    /** a kind's colour (core/Say): never the only difference, each has a sign of its own */
+    static int kindColor(int kind) {
+        return kind == com.nemesis.kilowatch.core.Say.DONE ? GREEN : kind == com.nemesis.kilowatch.core.Say.NOTICE ? AMBER : kind == com.nemesis.kilowatch.core.Say.ERROR ? BAD
+            : kind == com.nemesis.kilowatch.core.Say.ASK ? CYAN : BLUE;
+    }
+
+    /** a kind's sign: a tick, an i, a ! in a triangle, a cross, a question mark. The one place they're drawn, for pop-ups and cards alike */
+    void sign(int kind, float x, float y, float z) {
+        int col = kindColor(kind);
+        boolean tri = kind == com.nemesis.kilowatch.core.Say.NOTICE;
+        path.reset();
+        if (tri) { path.moveTo(x, y - z); path.lineTo(x + z * 1.08f, y + z * 0.84f); path.lineTo(x - z * 1.08f, y + z * 0.84f); path.close(); }
+        else { r.set(x - z, y - z, x + z, y + z); path.arcTo(r, 0, 359.9f, true); path.close(); }
+        p.setStyle(Paint.Style.FILL); p.setColor(tint(col, 0x30)); c.drawPath(path, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(z * 0.09f); p.setColor(col); c.drawPath(path, p);
+        p.setStrokeWidth(z * 0.15f);
+        float u = z / 26;
+        path.reset();
+        if (kind == com.nemesis.kilowatch.core.Say.DONE) { path.moveTo(x - 11 * u, y + u); path.lineTo(x - 3 * u, y + 9 * u); path.lineTo(x + 12 * u, y - 8 * u); }
+        else if (kind == com.nemesis.kilowatch.core.Say.ERROR) { path.moveTo(x - 8 * u, y - 8 * u); path.lineTo(x + 8 * u, y + 8 * u); path.moveTo(x + 8 * u, y - 8 * u); path.lineTo(x - 8 * u, y + 8 * u); }
+        else if (tri) { path.moveTo(x, y - 9 * u); path.lineTo(x, y + 5 * u); }
+        else if (kind == com.nemesis.kilowatch.core.Say.ASK) {
+            r.set(x - 8 * u, y - 14 * u, x + 8 * u, y + 2 * u); path.arcTo(r, 190, 240, true); path.lineTo(x, y + 6 * u);
+        } else { path.moveTo(x, y - 2 * u); path.lineTo(x, y + 12 * u); }
+        c.drawPath(path, p);
+        p.setStrokeCap(Paint.Cap.BUTT); p.setStrokeJoin(Paint.Join.MITER); p.setStyle(Paint.Style.FILL);
+        if (kind == com.nemesis.kilowatch.core.Say.INFO) c.drawCircle(x, y - 11 * u, 2.6f * u, p);
+        else if (kind == com.nemesis.kilowatch.core.Say.ASK) c.drawCircle(x, y + 13 * u, 2.6f * u, p);
+        else if (tri) c.drawCircle(x, y + 13 * u, 2.6f * u, p);
+    }
+
+    /** the same place while something is being sent: a ring going round */
+    private void working(float x, float y) {
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(tint(CYAN, 0x30)); c.drawCircle(x, y, 22, p);
+        p.setColor(CYAN); r.set(x - 22, y - 22, x + 22, y + 22); c.drawArc(r, SystemClock.uptimeMillis() % 1200 * 0.3f, 90, false, p);
+        p.setStyle(Paint.Style.FILL);
+        if (animations) postInvalidateDelayed(40);
+    }
+
     /** the popup: top centre, over the page, gone after a few seconds or on a tap */
     private void popup() {
         if (!popupBusy && System.currentTimeMillis() > popupUntil) { popupTitle = null; return; }
         List<String> lines = popupLines == null ? new ArrayList<String>() : popupLines;
-        float h = 76 + (popupBusy ? 34 : 0);
-        p.setTextSize(26); p.setTypeface(regular);
-        for (String l : lines) h += wrapHeight(l, 740, 26) + 4;
+        int A = popupBusy ? CYAN : kindColor(popupKind);
+        String title = popupBusy ? popupTitle + "\u2026" : popupTitle;
+        p.setTextSize(30); p.setTypeface(regular);
+        float th = wrapHeight(title, 670, 30), h = popupBusy ? 110 : th + 40;
+        p.setTextSize(26);
+        for (String l : lines) h += wrapHeight(l, 670, 26) + 4;
+        h = Math.max(h, 92);
         float k = animations ? Math.min(1, (SystemClock.uptimeMillis() - popupAt) / 180f) : 1;
         if (k < 1) postInvalidateDelayed(16);
         c.save();
         c.translate(0, -18 * (1 - k) * (1 - k));
         cover(560, 24, 1360, 24 + h);
         r.set(560, 24, 1360, 24 + h);
+        p.setStyle(Paint.Style.FILL);
         p.setColor(0x66000000); r.offset(0, 6); c.drawRoundRect(r, 18, 18, p); r.offset(0, -6);   // shadow
         p.setColor(0xFF131D27); c.drawRoundRect(r, 18, 18, p);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(popupBusy ? 0xFF2A4A57 : tint(CYAN, 0x90));
+        p.setColor(tint(A, 0x14)); c.drawRoundRect(r, 18, 18, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(tint(A, popupBusy ? 0x50 : 0x90));
         c.drawRoundRect(r, 18, 18, p); p.setStyle(Paint.Style.FILL);
-        text(popupBusy ? popupTitle + "…" : popupTitle, 592, 66, 30, TEXT, regular, Paint.Align.LEFT);
-        float y = 104;
-        if (popupBusy) text("Sending, then reading back what the car took", 592, y, 24, DIM, regular, Paint.Align.LEFT);
-        for (String l : lines) y = wrap(l, 592, y, 740, 26, CYAN) + 4;
+        boolean alone = lines.isEmpty() && !popupBusy;
+        if (popupBusy) working(610, 24 + h / 2); else sign(popupKind, 610, alone || h < 130 ? 24 + h / 2 : 72, 26);
+        float y = wrap(title, 662, alone ? 24 + (h - th) / 2 + 28 : 66, 670, 30, TEXT) + 2;
+        if (popupBusy) text("Sending, then reading back what the car took", 662, 104, 26, DIM, regular, Paint.Align.LEFT);
+        for (String l : lines) y = wrap(l, 662, y, 670, 26, DIM) + 4;
         c.restore();
         if (!popupBusy) hit(560, 24, 1360, 24 + h, new Runnable() { public void run() { popupTitle = null; } });
     }
@@ -4362,7 +4423,7 @@ final class DashView extends View {
         boolean allow = sp.getBoolean("allowChanges", true);
         check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting the car's settings back first, then off"
             : allow ? "Each change is sent when you tap it, and read back" : "Off: Kilowatch only reads", allow, new Runnable() { public void run() { switchChanges(); } });
-        if (allow) check("Keep battery conditioning on", "Back on if Bluelink or Kia Connect turned it off",
+        if (allow) check("Keep the Battery Conditioning setting on", "Bluelink or Kia Connect commands may turn it off by mistake",
             sp.getBoolean("keepConditioning", false), new Runnable() { public void run() { Monitor.keepSwitch(getContext(), !prefs().getBoolean("keepConditioning", false)); } });
         heading("On screen");
         opens("Car color", paints()[com.nemesis.kilowatch.core.CarPaint.index(paints(), sp.getString("carColor", null))].name, sub(1));
@@ -4979,8 +5040,9 @@ final class DashView extends View {
         hit(-E / 2, 0, lw - E / 2, H, null);
         r.set(420, 130, 1500, 590); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(420, 130, 1500, 590);
-        text("Restore this backup?", 468, 198, 36, TEXT, light, Paint.Align.LEFT);
-        text("From " + Backups.foundOn + ", made " + Format.day(b.made) + ", " + Format.clock(b.made), 468, 242, 26, DIM, regular, Paint.Align.LEFT);
+        sign(com.nemesis.kilowatch.core.Say.ASK, 496, 206, 28);
+        text("Restore this backup?", 548, 198, 36, TEXT, light, Paint.Align.LEFT);
+        text("From " + Backups.foundOn + ", made " + Format.day(b.made) + ", " + Format.clock(b.made), 548, 242, 26, DIM, regular, Paint.Align.LEFT);
         String[][] w = { { String.valueOf(b.count(Sessions.LOG)), "charges" }, { String.valueOf(b.count(Drives.LOG)), "drives" }, { String.valueOf(b.places()), "places" } };
         for (int i = 0; i < 3; i++) {
             float x = 468 + i * 240;
@@ -5003,7 +5065,7 @@ final class DashView extends View {
         if (!StarKey.asMod(ctx)) new Monitor.FileStore(ctx.getFilesDir()).write("forget-drives", System.currentTimeMillis() + "\n");
         // the owner's server deletes them too, with the backups they're in
         if (Cloud.linked(ctx)) prefs().edit().putBoolean("cloudForget", true).putLong("cloudDrivesUpTo", 0).putLong("cloudBackupAt", 0).apply();
-        show("Drives deleted", one(n + (n == 1 ? " drive" : " drives") + " deleted" + (Cloud.linked(ctx) ? ", on your server too" : "") + ". Backups on USB stay."), 5000);
+        show(com.nemesis.kilowatch.core.Say.DONE, "Drives deleted", one(n + (n == 1 ? " drive" : " drives") + " deleted" + (Cloud.linked(ctx) ? ", on your server too" : "") + ". Backups on USB stay."), 5000);
     }
 
     private void saveLogs(final boolean with) {
@@ -5075,8 +5137,9 @@ final class DashView extends View {
         hit(-E / 2, 0, lw - E / 2, H, new Runnable() { public void run() { Monitor.awaySession = null; } });
         r.set(560, 120, 1360, 600); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(560, 120, 1360, 600);
-        text("While the car was off", 600, 184, 34, TEXT, light, Paint.Align.LEFT);
-        text(Format.span(a.start, a.end), 600, 220, 26, DIM, regular, Paint.Align.LEFT);
+        sign(com.nemesis.kilowatch.core.Say.INFO, 626, 190, 26);
+        text("While the car was off", 676, 184, 34, TEXT, light, Paint.Align.LEFT);
+        text(Format.span(a.start, a.end), 676, 220, 26, DIM, regular, Paint.Align.LEFT);
         text(Format.pct(a.soc0) + "% → " + Format.pct(a.soc1) + "%", 600, 310, 56, CYAN, light, Paint.Align.LEFT);
         text("about " + Format.num(a.kwh, 1) + " kWh · about " + Format.money(a.cost), 600, 366, 30, TEXT, regular, Paint.Align.LEFT);
         if (s != null) text("Range now " + Format.dist(s, s.rangeKm) + " " + Format.unit(s), 600, 406, 26, DIM, regular, Paint.Align.LEFT);
@@ -5109,12 +5172,14 @@ final class DashView extends View {
         hit(-E / 2, 0, lw - E / 2, H, null);
         r.set(440, 130, 1480, 590); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(440, 130, 1480, 590);
-        text("Did you turn off battery conditioning?", 490, 208, 38, TEXT, light, Paint.Align.LEFT);
-        float y = wrap("It was on the last time you used the car. Changing preconditioning in Bluelink or Kia Connect can turn it off.", 490, 268, 940, 28, TEXT);
-        wrap("While it's off, the car won't warm the battery for a fast charge.", 490, y + 14, 940, 28, DIM);
+        sign(com.nemesis.kilowatch.core.Say.ASK, 520, 196, 30);
+        text("Did you turn off a car setting?", 576, 190, 38, TEXT, light, Paint.Align.LEFT);
+        text("Battery Conditioning, the checkbox in the car's EV settings", 576, 230, 28, DIM, regular, Paint.Align.LEFT);
+        float y = wrap("The setting was on the last time you used the car, and now it's off. If that wasn't you, it may be a bug: sending a command from Bluelink or Kia Connect may turn it off.", 490, 298, 940, 28, TEXT);
+        wrap("While it's off, the car won't warm the battery for a fast charge. Turning it on doesn't start warming now.", 490, y + 14, 940, 28, DIM);
         button("Yes, leave it off", 490, 490, 760, 554, false, true, leave);
-        button("Turn it on", 780, 490, 980, 554, false, true, new Runnable() { public void run() { condOn(); } });
-        button("Turn it on and keep it on", 1000, 490, 1430, 554, true, true, new Runnable() { public void run() { Monitor.keepSwitch(ctx, true); condOn(); } });
+        button("Turn it on", 780, 490, 990, 554, false, true, new Runnable() { public void run() { condOn(); } });
+        button("Turn it on and keep it on", 1010, 490, 1430, 554, true, true, new Runnable() { public void run() { Monitor.keepSwitch(ctx, true); condOn(); } });
     }
 
     private void condOn() {
@@ -5122,7 +5187,7 @@ final class DashView extends View {
         if (s == null) return;
         if (Monitor.keep != null) Monitor.keep.open = false;   // the answer; if the car doesn't take it, it's asked again
         ChargePlan w = new ChargePlan();
-        w.name = "Battery conditioning on"; w.conditioning = 1;
+        w.name = "Battery Conditioning setting"; w.conditioning = 1;
         open(ChargePlan.fromCar(s), w);
     }
 
@@ -5145,8 +5210,7 @@ final class DashView extends View {
         r.set(380, 36, 1540, 684); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
         card(380, 36, 1540, 684);
         int A = dc ? AMBER : CYAN;
-        p.setStyle(Paint.Style.FILL); p.setColor(tint(A, 0x26)); c.drawCircle(454, 104, 34, p);
-        bolt(454, 104, 1.6f, A);
+        sign(com.nemesis.kilowatch.core.Say.ASK, 454, 104, 32);
         text(now ? "What does it cost here?" : "What did this charge cost?", 510, 98, 36, TEXT, light, Paint.Align.LEFT);
         text((dc ? "DC fast charging" : "AC charging") + " \u00b7 " + (now ? "since " + Format.clock(x.start) : Format.span(x.start, x.end)), 510, 136, 26, DIM, regular, Paint.Align.LEFT);
 

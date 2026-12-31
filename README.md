@@ -38,7 +38,7 @@
 **Preconditioning**
 - Warm the battery for a fast charge with one tap, no route needed
 - Shows the battery temperature and time left
-- Notices if Bluelink or Kia Connect turned off the car's Battery conditioning setting: asks you, or turns it back on by itself if you like
+- Notices when the car's Battery Conditioning setting has turned itself off, which may be a bug when sending Bluelink or Kia Connect commands: asks you, or turns it back on by itself if you like
 
 ![Warming the battery](docs/mockups/conditioning.gif)
 
@@ -133,7 +133,7 @@ Limits, hours and departures you chose yourself, or that a place set, stay as th
 ## Tips
 
 - **Save each place's spot while parked there:** Plan > *Edit*, tap the place, then *Save this spot*. Automatic settings and Smart charging need it.
-- **Preconditioning** needs the car on (READY), *Battery conditioning* switched on, and at least 20% battery.
+- **Preconditioning** needs the car on (READY), the car's *Battery Conditioning* setting on, and at least 20% battery.
 - **The phone page, Home Assistant and your server** need the head unit's Wi-Fi, which can make wireless CarPlay drop every minute or two.
 
 > [!CAUTION]

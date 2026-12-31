@@ -56,7 +56,7 @@ public final class Precondition {
         if (starter == null) return "Switch on “Let Kilowatch change charge settings” (Settings) first.";
         if (s == null) return "No reading from the car yet.";
         if (!s.carOn) return "Switch the car on (READY) first.";
-        if (!s.conditioning) return "Turn Battery conditioning on in the charge plan first.";
+        if (!s.conditioning) return "Turn the Battery Conditioning setting on in Plan first.";
         if (s.condActive < 0) return "The car isn't reporting its conditioning status.";
         if (s.condActive == 1) return null;   // already running: the switch just shows it
         if (s.battTempC != Integer.MIN_VALUE && s.battTempC >= WARM_C) return "The battery is already warm; the car won't heat it.";
@@ -87,7 +87,7 @@ public final class Precondition {
         boolean on = running(s);
         if ((phase == Phase.STARTING || phase == Phase.ON) && s != null) {
             if (!s.carOn) { set(Phase.STOPPING, now, "The car was switched off: conditioning cancelled."); return 'x'; }
-            if (!s.conditioning) { set(Phase.STOPPING, now, "Battery conditioning was turned off: request cancelled."); return 'x'; }
+            if (!s.conditioning) { set(Phase.STOPPING, now, "The Battery Conditioning setting was turned off: request cancelled."); return 'x'; }
         }
         switch (phase) {
             case STARTING:
