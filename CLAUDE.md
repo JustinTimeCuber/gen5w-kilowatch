@@ -374,6 +374,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   through a listener registered for one reply at a time (`notes/vehicle-commands.md`). Also the
   temperature unit: the climate service's own °C/°F setting (`getTemperatureUnit`, 1 C, 2 F),
   else the head unit's region (`.USA.` °F), else miles = °F (`Decoder`, `Snapshot.fahrenheit`).
+- Time left while preconditioning (an owner, 2026-12-31: 75 min shown at first, it took 46): the first degree takes about twice as long as the rest, so the rate counts from its end, next to what a degree usually takes (`perC`, 2.5 min to begin with, then learned from this car's warm-ups of 5 C or more, `warmPerC`). Test `CoreTest.warmUp`. Not on a car.
 - `core/Precondition` + `PrecondControl`: the "Precondition" button on the Charging page
   (not offered while fast charging, nor while AC charging unless the car is READY). Starts the
   car's route conditioning as paytondev's Launchpad does (GPL-3.0 since 2026-12-08, `NOTICE.md`):

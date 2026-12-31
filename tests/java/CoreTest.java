@@ -417,7 +417,37 @@ public class CoreTest {
         check(pc.progress(warming) == 0f && pc.minutesLeft() == -1, "precondition: warming from 2 C: bar empty, no estimate yet");
         Snapshot w6 = Decoder.decode(driving().set("EV_BATTERYCONDITIONING", 2).set("BCM_BATTCONDINDSTA", 1).set("XEV_MIN_BATT_TEMP", 6), 0);
         pc.step(w6, 8 * 60000);
-        check(Math.abs(pc.progress(w6) - 4 / 19f) < 0.001 && pc.minutesLeft() == 30, "precondition: 2 -> 6 C in 8 min: 21% there, about 30 min left");
+        check(Math.abs(pc.progress(w6) - 4 / 19f) < 0.001 && pc.minutesLeft() == 34, "precondition: 2 -> 6 C in 8 min: 21% there, about 34 min left (" + pc.minutesLeft() + ")");
+        warmUp();
+    }
+
+    /** a warm-up from c0 C: the first degree takes lag min, the others per min; what's shown when, against what it was. The worst error in minutes, from the first estimate on */
+    static double warmed(Precondition pc, int c0, double lag, double per, boolean print) {
+        Precondition.Starter none = null; double worst = 0, end = lag + (Precondition.WARM_C - c0 - 1) * per; long t0 = 7000000; int first = -1;
+        for (double m = 0; m < end; m += 1 / 6.0) {
+            int c = m < lag ? c0 : c0 + 1 + (int) ((m - lag) / per);
+            Snapshot s = new Snapshot(); s.carOn = s.conditioning = true; s.condActive = 1; s.battTempC = c;
+            pc.step(s, t0 + (long) (m * 60000));
+            int left = pc.minutesLeft();
+            if (left < 0) continue;
+            if (first < 0) { first = left; if (print) System.out.println("     from " + c0 + " C, " + Math.round(end) + " min: first shown at " + Math.round(m) + " min: " + left + " left, was " + Math.round(end - m)); }
+            worst = Math.max(worst, Math.abs(left - (end - m)));
+        }
+        Snapshot off = new Snapshot(); off.carOn = true; off.condActive = 0; pc.step(off, t0 + (long) (end * 60000));
+        return worst;
+    }
+
+    /** the time left while preconditioning (an owner, 2026-12-31: 75 min shown at first, it took 46) */
+    static void warmUp() {
+        double w = warmed(new Precondition(), 2, 4.2, 2.32, true);
+        check(w < 6, "warming: the owner's 46 min, never off by more than 6 (" + Math.round(w) + ")");
+        for (double per = 1.5; per <= 4; per += .5) {
+            Precondition pc = new Precondition(); double a = warmed(pc, 2, per * 2, per, true), b = 0;
+            for (int i = 0; i < 4; i++) b = warmed(pc, 2, per * 2, per, false);
+            check(b <= a + 1 && b < 5, "warming: " + per + " min a degree: off by " + Math.round(a) + " min at worst, by the fifth time " + Math.round(b));
+        }
+        Precondition pc = new Precondition(); warmed(pc, 18, 5, 9, false);
+        check(pc.perC == 2.5f, "warming: a short one teaches nothing");
     }
 
     static void mqtt() {
