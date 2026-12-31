@@ -177,6 +177,9 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   `tests/smart`; CI).
 - Keep battery conditioning on (0.2.3; Nick, 2026-12-30; Settings > Changing settings, `keepConditioning`, off by default): Bluelink can leave the car's setting off; `core/KeepConditioning` puts it back at
   the next drive, only if it went off with nobody at the screen (`keepWanted`). Never undoes the owner's own off. Without the switch it asks, in Park (`condSheet`). Rules in `notes/vehicle-commands.md`. Tests: `CoreTest.keepConditioning`, `askConditioning`; preview `28-*`. Not on a car.
+- Pop-ups (0.2.3; Nick, 2026-12-30): five kinds, `core/Say`: INFO (blue i), DONE (green tick), NOTICE (amber triangle, !), ERROR (red cross), ASK (accent ?). `DashView.sign` and `kindColor` are the only place they're drawn: the pop-up at the top (`show`, sorted by
+  `Say.of` from what it says; a notice or error stays 9 s) and the cards that inform or ask (`away`, `condSheet`, `paidSheet`, `restoreSheet`); editors and pages have none. Anything said from outside the screen goes through `StarKey.say`: our pop-up while Kilowatch is open, else the car's own, which can't be styled.
+  A new sentence goes in `CoreTest.said`. Say "Battery Conditioning setting" for the car's checkbox, "preconditioning" or "warming" for the battery being warmed: owners mixed them up. Preview `28-*`, `29-*`.
 - Battery size (`core/PackSize`, 2026-12-22, an EV6 owner's report: 43.3 kWh shown, 35.4 on OBD): `BMS_EVENERGYCAPA`
   is the size when new (77.4 whatever the wear). Every kWh uses `Snapshot.capacityKwh`: the owner's own size
   (`packOwn`, Settings > Rates and battery), else new x the car's battery health (`HS_BMS_SOH`, the telematics CAN
@@ -273,7 +276,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   (the accent as it is, other colours 3:1): set `inked` for a fill with text on it, `plain` for what no theme may touch (QR codes, the car's cells).
   On the Charging page the car, battery bar and glow keep Kilowatch's own state colours in every theme (`unthemed`; Nick, 2026-12-26); the theme's accent is for the tabs and controls.
   An accent picked over the theme's own isn't used for now (`CcncLook.CUSTOM_ACCENT`). Little text on that page: say only what the title and numbers don't.
-  The look (`CcncLook`; Jacob's request and Nick's, 2026-12-25; on by default, only with ccNC Home installed): full screen between ccNC's bars (`CcncBar`, drawn in screen pixels, under a sheet's shade;
+  The look (`CcncLook`; Jacob's request and Nick's, 2026-12-25; on by default, only with ccNC Home installed: its checkbox is only there then, `present`; Nick, 2026-12-30): full screen between ccNC's bars (`CcncBar`, drawn in screen pixels, under a sheet's shade;
   `CcncMedia` is now playing, memory only), its wallpaper, font and icons read on the unit from the installed ccNC Home, never copied here. The full-screen flag is only ever set, in `onCreate`: Hyundai's window code leaves no room for the car's top bar once an app has touched it, clearing included (beta.262 on Nick's car, 2026-12-26: the top 95 px hidden on every page), so another look reopens the activity (`MainActivity.frame`; confirmed on his car, beta.268, 2026-12-27). `DashView.framed`: no rail, the page scaled to fit between
   the bars, cards see-through (`glassy`), on-screen "Back" buttons left out (`wayBack`, which the bar's back and the car's Back use: a new page or sheet needs a "Back"/"Done"/"Cancel" `button`
   or its own `wayBack`). ccNC's font is wider: `squeeze`. The Charging, Energy and Plan pages have layouts of their own there (`roomy`: `chargingCcnc`, `energyCcnc`, `planCcnc`; Nick, 2026-12-26): in the screen's own

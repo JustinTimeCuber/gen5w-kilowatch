@@ -91,8 +91,8 @@ final class CarWriter {
             out.add(Changes.offPeakSaid(to, got));
         }
         if ((ch.commands & Changes.CONDITIONING) != 0) {
-            out.add(got.conditioning == to.conditioning ? "Battery conditioning " + (to.conditioning == 1 ? "on" : "off")
-                : "Sent battery conditioning " + (to.conditioning == 1 ? "on" : "off") + "; the car shows " + (got.conditioning < 0 ? "nothing yet" : got.conditioning == 1 ? "on" : "off"));
+            out.add(got.conditioning == to.conditioning ? "Battery Conditioning setting " + (to.conditioning == 1 ? "on" : "off")
+                : "Sent the Battery Conditioning setting: " + (to.conditioning == 1 ? "on" : "off") + "; the car shows " + (got.conditioning < 0 ? "nothing yet" : got.conditioning == 1 ? "on" : "off"));
         }
         if ((ch.commands & Changes.DEPARTURE) != 0) {
             boolean ok = got.deps[0].same(to.deps[0]) && got.deps[1].same(to.deps[1]);

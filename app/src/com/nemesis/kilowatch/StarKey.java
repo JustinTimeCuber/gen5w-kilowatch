@@ -53,6 +53,12 @@ public final class StarKey extends BroadcastReceiver {
         final int code;
         final String say;   // a full sentence, for the pop-up or for the app that asked
         Answer(boolean ok, String say) { code = ok ? DONE : FAILED; this.say = say; }
+        /** its pop-up: a failed one never looks like a done one, and what was so already is only worth knowing */
+        int kind() {
+            int k = com.nemesis.kilowatch.core.Say.of(say);
+            return code == FAILED ? Math.max(k, com.nemesis.kilowatch.core.Say.NOTICE) : say.contains("already") || say.contains("nothing") || say.contains("isn't being") ? com.nemesis.kilowatch.core.Say.INFO
+                : Math.max(k, com.nemesis.kilowatch.core.Say.DONE);
+        }
     }
 
     @Override
@@ -68,7 +74,7 @@ public final class StarKey extends BroadcastReceiver {
             catch (Throwable t) { a = new Answer(false, "Kilowatch: couldn't do that (" + HevSource.root(t) + ")"); }
             finally {
                 try {
-                    if (a != null && !a.say.isEmpty() && !quiet) toast(app, a.say);
+                    if (a != null && !a.say.isEmpty() && !quiet) say(app, a.kind(), a.say, 1);
                     if (a != null && waits) done.setResult(a.code, a.say, null);
                 } finally { done.finish(); }
             }
@@ -465,6 +471,12 @@ public final class StarKey extends BroadcastReceiver {
     }
 
     /** the car's own toast (automotive-service shows it over whatever is on the screen) */
+    /** something to say, wherever the owner is: Kilowatch's own pop-up when it's on screen, else the car's (plain, 3.5 s; more in a row stay up longer) */
+    static void say(Context c, int kind, String text, int times) {
+        if (Monitor.fast) { Monitor.said = new Object[] { kind, text }; return; }
+        for (int i = 0; i < times; i++) toast(c, text);
+    }
+
     static void toast(Context c, String text) {
         c.sendBroadcast(new Intent("com.hkmc.intent.action.TOAST")
             .putExtra("com.hkmc.intent.extra.TOAST_MESSAGE", text)

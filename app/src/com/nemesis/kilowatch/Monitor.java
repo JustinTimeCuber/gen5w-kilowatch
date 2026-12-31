@@ -191,7 +191,7 @@ public final class Monitor extends Service {
         PrecondControl.step(this, s);
         FullChargeControl.step(this, s);   // before places, so a place sent now keeps a full charge's 100 %
         CarWriter.releaseLeft(this);
-        if (CarWriter.goesOn(this, s)) StarKey.toast(this, "Kilowatch: Charging started again after the stop.");
+        if (CarWriter.goesOn(this, s)) StarKey.say(this, com.nemesis.kilowatch.core.Say.INFO, "Kilowatch: Charging started again after the stop.", 1);
         resumeAfterStop(s);
         chargeEnded(s);
         keepConditioning(s);
@@ -355,7 +355,7 @@ public final class Monitor extends Service {
         if (msg == null) return;
         CarWriter.log(this, "plug-in reminder: " + msg);
         // a toast lasts about 3.5 s; three in a row keep it up about 10 s, long enough to see while parking
-        for (int i = 0; i < 3; i++) StarKey.toast(this, "Kilowatch: " + msg);
+        StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: " + msg, 3);
     }
 
     /** the battery conditioning setting, watched (core/KeepConditioning); null: not yet, or changes are off */
@@ -374,7 +374,7 @@ public final class Monitor extends Service {
             CarWriter.log(this, "battery conditioning went off with nobody at the screen: asking");
             try { if (!fast && screenOn(this)) StarKey.open(this, true); } catch (Throwable t) { CarWriter.log(this, "asking about conditioning: " + HevSource.root(t)); }
         } else if (what == com.nemesis.kilowatch.core.KeepConditioning.TELL)
-            StarKey.toast(this, "Kilowatch: Battery conditioning was turned off. You can turn it back on when you park.");
+            StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: The Battery Conditioning setting was turned off. You can turn it back on when you park.", 2);
         if (what != com.nemesis.kilowatch.core.KeepConditioning.SEND) return;
         want.conditioning = 1;
         final Changes ch = Changes.between(now, want);
@@ -383,7 +383,7 @@ public final class Monitor extends Service {
             public void run() {
                 CarWriter.log(ctx, "battery conditioning went off with nobody at the screen: turning it back on");
                 List<String> r = CarWriter.send(ctx, new HevSource(), ch);
-                if (r.contains("Battery conditioning on")) StarKey.toast(ctx, "Kilowatch: Battery conditioning was off. It's back on.");
+                if (r.contains("Battery Conditioning setting on")) StarKey.say(ctx, com.nemesis.kilowatch.core.Say.DONE, "Kilowatch: The Battery Conditioning setting was off. It's back on.", 1);
             }
         }, "kilowatch-conditioning").start();
     }
@@ -401,7 +401,7 @@ public final class Monitor extends Service {
 
     /** every line of CarWriter.send's read-back says the car took it */
     static boolean took(List<String> r) {
-        for (String x : r) if (!x.matches("(Charge limits|Charging current|Off-peak hours|Departures) set.*|Battery conditioning (on|off).*")) return false;
+        for (String x : r) if (!x.matches("(Charge limits|Charging current|Off-peak hours|Departures) set.*|Battery Conditioning setting (on|off).*")) return false;
         return !r.isEmpty();
     }
 
@@ -410,6 +410,9 @@ public final class Monitor extends Service {
         for (String x : r) if (!took(java.util.Collections.singletonList(x))) b.append(b.length() > 0 ? ". " : "").append(x);
         return b.toString();
     }
+
+    /** for the screen to show as a pop-up (StarKey.say): { kind, text } */
+    static volatile Object[] said;
 
     static void notice(String text) {
         notice = text;
@@ -547,8 +550,7 @@ public final class Monitor extends Service {
         if (!getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("chargeEndPopup", true)) return;
         notice(msg);
         // a toast lasts about 3.5 s; sent twice in a row it stays up about 7 s
-        StarKey.toast(this, "Kilowatch: " + msg);
-        StarKey.toast(this, "Kilowatch: " + msg);
+        StarKey.say(this, chargeEnd.complete ? com.nemesis.kilowatch.core.Say.DONE : com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: " + msg, 2);
     }
     /**
      * Once: sessions logged on a car showing miles before 2026-12-18 kept the odometer 1.609×
