@@ -149,6 +149,15 @@ public final class Preview {
                 Monitor.keep.open = true; draw(v); tapOn(v, "Turn it on and keep it on"); say("kept on: the switch is on", ctx.getSharedPreferences("settings", 0).getBoolean("keepConditioning", false) && Monitor.keep.wanted && !Monitor.keep.open);
                 ctx.getSharedPreferences("settings", 0).edit().remove("keepConditioning").remove("keepWanted").apply(); Monitor.keep = null; v.popupTitle = null; if (bc == null) Monitor.latest.raw.remove("EV_BATTERYCONDITIONING"); else Monitor.latest.raw.put("EV_BATTERYCONDITIONING", bc); Monitor.latest.time = was;
             }
+            {   // the parked car woken again and again (Wakes)
+                long was = Monitor.latest.time; Monitor.latest.time = System.currentTimeMillis();
+                long n = Monitor.latest.time;
+                Monitor.wakes = new com.nemesis.kilowatch.core.Wakes((n - 9 * 3600000L) + ";" + n + ";0;58;1;1;");
+                shot(v, out, "30-woken"); tapOn(v, "OK"); draw(v); say("woken: seen", Monitor.wakes != null && !Monitor.wakes.open);
+                Monitor.wakes = new com.nemesis.kilowatch.core.Wakes((n - 9 * 3600000L) + ";" + n + ";0;58;1;1;"); draw(v); tapOn(v, "Don't warn me again");
+                say("woken: not again", Monitor.wakes == null && !ctx.getSharedPreferences("settings", 0).getBoolean("wakeWarn", true));
+                ctx.getSharedPreferences("settings", 0).edit().remove("wakeWarn").remove("wakes").apply(); Monitor.latest.time = was;
+            }
             {   // what this charge costs, asked at the charger: the running charge itself, as on a car, so the sheet and the page agree
                 Sessions.Session x = Monitor.sessions.current(); long was = Monitor.latest.time;
                 Monitor.latest.time = System.currentTimeMillis(); ChargeCost.reload();
@@ -1126,7 +1135,7 @@ public final class Preview {
     private static final java.util.Set<String> SAVE = !"main".equals(System.getProperty("kw.save")) ? null : new java.util.HashSet<String>(java.util.Arrays.asList(
         "0-with-top-bar", "1-charging", "1d-smart-charging-waiting", "1e-tonight-plan", "2-plan", "3-sent-popup", "4-places", "5-places-editing", "6-history", "7-session",
         "8a-settings-changes", "8b3-smart-charging-tonight", "8c-settings-keys-and-pop-ups", "8d-settings-rates", "8e-settings-remote-access", "8f-settings-backup", "8g-settings-help",
-        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "28-conditioning-off", "29-pop-info", "29-pop-done", "29-pop-notice", "29-pop-error", "15-whats-new", "27-cost-ask", "27-price-saved", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
+        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "28-conditioning-off", "30-woken", "29-pop-info", "29-pop-done", "29-pop-notice", "29-pop-error", "15-whats-new", "27-cost-ask", "27-price-saved", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
         "look-nebula-1-charging", "look-nebula-2-plan", "look-nebula-6-history", "look-nebula-8a-settings-changes", "look-nebula-16-energy",
         "look-day-1-charging", "look-day-2-plan", "look-day-6-history", "look-day-8a-settings-changes", "look-day-16-energy"));
 }

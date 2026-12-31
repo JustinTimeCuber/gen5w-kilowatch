@@ -598,6 +598,46 @@ public class CoreTest {
         for (int i = 0; i < 20; i++) check(!keepOn(k, 0, true, true, t += 5000), "keep conditioning: the choice to have it off survives a restart");
     }
 
+    /** parked from t0 for so many hours, woken every so many minutes for 4 min each; says if a warning came */
+    static boolean parked(Wakes[] w, long t0, double hours, int every, boolean restarts) {
+        for (long t = t0 + 5000; t < t0 + (long) (hours * 3600000L); t += every * 60000L) {
+            if (restarts) { String s = w[0].save(); if (s != null) keptWakes = s; w[0] = new Wakes(keptWakes); }   // the head unit starts anew
+            for (long x = 0; x < 240000 && x < every * 60000L - 100000; x += 5000) if (w[0].step(t + x, false)) check(false, "woken: nothing said to an empty car");
+        }
+        return w[0].open;
+    }
+    static String keptWakes = "";
+    static long driven(Wakes w, long t, int min) { for (int i = 0; i < min * 12; i++) w.step(t += 5000, true); return t; }
+
+    /** a parked car woken again and again (Wakes): the owner's openHAB, not the head unit's own wake-ups */
+    static void wakes() {
+        long t0 = 1798000000000L;
+        for (int k = 0; k < 2; k++) {
+            Wakes[] w = { new Wakes("") }; keptWakes = "";
+            check(!parked(w, t0, 24, 5, k == 1), "woken: the car never seen on: nothing to go by");
+            long t = driven(w[0], t0 + 25 * 3600000L, 20); keptWakes = String.valueOf(w[0].save());
+            check(!parked(w, t, 2.9, 5, k == 1), "woken: the first hours after parking don't count");
+            check(parked(w, t + 3 * 3600000L, 3, 5, k == 1) && w[0].count >= Wakes.MANY, "woken: every 5 minutes: noticed (" + w[0].count + ")");
+            check(w[0].step(t + 7 * 3600000L, true) && !w[0].step(t + 7 * 3600000L + 5000, true), "woken: said once, with the car on");
+            check(!new Wakes(w[0].save()).step(t + 7 * 3600000L + 9000, true), "woken: not said again after a restart");
+            check(w[0].open, "woken: open until it's seen");
+            w[0].seen(t + 7 * 3600000L); keptWakes = String.valueOf(w[0].save());
+            check(!parked(w, t + 11 * 3600000L, 24, 5, k == 1), "woken: not again within a week");
+            t = driven(w[0], t + 8 * 24 * 3600000L, 5); String s = w[0].save(); if (s != null) keptWakes = s;
+            check(parked(w, t + 4 * 3600000L, 9, 30, k == 1), "woken: again after a week, every half hour");
+        }
+        Wakes[] w = { new Wakes("") };
+        long t = t0;
+        for (int d = 0; d < 30; d++) {   // a usual month: three drives a day, half-hourly wake-ups for 2 h after each, a few in the night
+            for (int i = 0; i < 3; i++) { t = driven(w[0], t0 + d * 86400000L + (8 + i * 5) * 3600000L, 30); if (parked(w, t, 2.2, 30, false)) check(false, "woken: the head unit's own wake-ups"); }
+            if (parked(w, t + 4 * 3600000L, 7, 100, false)) check(false, "woken: a few in the night are fine");
+        }
+        check(!w[0].open && w[0].count == 0, "woken: a usual month, no warning");
+        w[0] = new Wakes(""); t = driven(w[0], t0, 10); parked(w, t + 3 * 3600000L, 3, 5, false);
+        check(!w[0].step(t + 5 * 86400000L, true) && !w[0].open, "woken: long over: not said any more");
+        check(!new Wakes("x;y").open && !new Wakes("1;2;3;4;1;0;z").open, "woken: a broken note is no warning");
+    }
+
     /** without the switch: asked once, in Park, and only about a change nobody made at the screen */
     static void askConditioning() {
         KeepConditioning k = new KeepConditioning(false);
@@ -631,7 +671,7 @@ public class CoreTest {
             "Sent the Battery Conditioning setting: on; the car shows off", "Sent departures; the car shows off / off", "Changing settings is switched off (Settings).", "Not sent: the battery is past that by now.", "Can't stop: the battery is below 50%.",
             "The car didn't stop charging, and lowering its limit can't: the battery is below 50%.", "The car hasn't started charging. Try again, or unplug and plug back in.", "Can't start: unplugged.", "Put the car in Park first.",
             "Unplug the charger first: nothing sent.", "The car doesn't report the door open: nothing sent.", "Sent. If the port didn't open, unlock the car's doors and try again.", "Left out: departure 1.",
-            "Charging again, to 80%. The car now shows limits of AC 90%, DC 80%.", "Kilowatch is starting: press the star key again in a moment.", "Kilowatch: no reading from the car yet", "Kilowatch: changing charge settings is off" };
+            "Charging again, to 80%. The car now shows limits of AC 90%, DC 80%.", "Kilowatch is starting: press the star key again in a moment.", "Kilowatch: no reading from the car yet", "Kilowatch: changing charge settings is off", "Kilowatch: Something keeps waking your car while it's parked. Open Kilowatch to see more." };
         String[] error = { "Stopped: SecurityException", "Couldn't send: x", "Couldn't send it: x", "The EV service isn't answering: nothing sent.", "Can't read the gear: nothing sent.", "Kilowatch: couldn't do that (x)" };
         String[] info = { "The car already has these settings.", "The charge has ended.", "Nothing to change.", "Nothing to put back.", "Your limits go back when you unplug, or with \u201cPut limits back\u201d.", "Settings > Rates and battery turns it back on." };
         for (String x : done) check(Say.of(x) == Say.DONE, "pop-up, done: " + x);
@@ -2500,6 +2540,7 @@ public class CoreTest {
         dcRate();
         plugReminder();
         keepConditioning();
+        wakes();
         askConditioning();
         said();
         energy();
