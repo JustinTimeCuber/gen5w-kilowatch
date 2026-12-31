@@ -5,6 +5,15 @@ EV charging dashboard for Gen5W head units (Android 4.4, Dalvik), as a NEMESIS p
 334060c0-79ea-8420-8fec-9cd56190e9f0). One app for both: `com.nemesis.kilowatch`.
 Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 
+## Before adding anything (Nick, 2026-12-29)
+
+For every request, new option or screen, in this order:
+1. Can Kilowatch do this already, even if it's called something else? Then make that easier to find, or name it better. No second way to do the same thing.
+2. Can the app work it out itself, from what it knows or the owner already typed? Then no option. Nothing is ever typed in twice.
+3. If it still needs an option: simple, everyday changes are front and center; the rest is a level down, out of the way but there for who wants it.
+
+Adding something is also the time to look for what it makes unnecessary. A request says what an owner is after, not how to build it.
+
 ## Rules
 
 - Only the reviewed setters in `Signals.SETTERS` (`setTargetSOC`, `setVCMSCurrent` (owner's OK 2026-12-26, in place of `setOBCCurrent`, which his car ignored),
@@ -19,7 +28,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `setChgStopSta`, DC power, route conditioning, ...) needs its own review first; the notes
   say what is known about each (from the car's own EV app, `HKMC_TAppEV3`). With HMG-API, commands go through `hmgapid vehicle-do`
   once HMG-API offers them.
-- Remote viewing shows the status behind a PIN, never on the CarPlay hotspot (192.168.0.1).
+- Remote viewing shows the status behind a PIN, never on the CarPlay hotspot, wherever it is (`core/HomeNet`, 0.2.3: HMG-API 2.0 moves it; only `wlan0`'s home address, IPv4).
   Its one action is stop/resume a charge (owner's call, 2026-12-07): POST `/api/stop` and
   `/api/resume`, logged in, with our `X-Kilowatch` header and same origin, only with its own
   switch (`remoteStop`) and "allow changes" both on (off by default). AC is stopped with the car's
@@ -35,6 +44,8 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   only known status keys. Off until the owner links a car.
 - Location (owner's call 2026-12-07): read for geofenced places only (`core/Geofence`,
   `Monitor`); kept in memory, never logged, exported or sent (the cloud gets the place name).
+  Since 2026-12-29 (Nick's OK) also a charger away from the places, only once its owner types a price there (`ChargeCost`, setting `chargers`): on the head unit only,
+  never in a log, export, backup or on the server; Settings > Rates and battery forgets them.
   Arriving at a saved spot sends that place's settings automatically (owner's choice), only
   with "allow changes" on. Waking the head unit by SMS is allowed in principle by the owner;
   not built (needs the car's number and a test that an SMS wakes it).
@@ -42,13 +53,13 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.1 released 2026-12-27; the next is 0.2.2: star keys, car color, the Energy page (one release: Nick, 2026-12-28; `notes/energy-page.md`), the charge port on an Ioniq 6 (left out of What's new until an Ioniq 6 owner confirms it closes). Bump once per release, not per change (`VERSION`, the manifest,
-  `kilowatch/mod.json`), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
+- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3, all of it on the branch `test-0.2.3` to try first (Nick, 2026-12-29; no hurry to release): the HMG-API review's follow-ups (`notes/hmg-api-review.md`), Smart charging's resend, the cost of a charge, seasonal prices, Open at Home, power with its direction (#88). Bump once per release, not per change (`VERSION`, the manifest,
+  `kilowatch/mod.json`, and the server's own in `server/kilowatch_cloud.py`: nodiaque's Unraid image is built from `main` only when that one changes, so a bump goes in with the last of a release's server changes; `server/test_cloud.py` checks it), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
   the hand-made test1-test13, codes 1-13); a pre-release tagged `v<VERSION>-beta.<k>` builds
   that name; a release tagged `v<VERSION>` builds plain VERSION (code ...999, above every beta).
-  The release's files are attached by CI. Secrets: `KWT_KEYSTORE_B64` (base64 of
+  The release's files are attached by CI, once: it refuses a release that has them already, as HMG-API's catalogue pins the mod's zip by SHA-256. Secrets: `KWT_KEYSTORE_B64` (base64 of
   `kilowatch.jks`), `HMGAPI_MOD_KEY` (`kilowatch-mod.key`). Don't hand out builds made here.
 - Commits authored as Nick (`Nick <n.torkos@gmail.com>`); Claude only as co-author; no links to Claude sessions.
 
@@ -78,7 +89,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   Still missed: a charge between drives the app didn't see, if the level ended up no higher;
   nothing is logged while the clock is still in 2015) and raw signal and group changes (`signals.csv`); starts
   `Remote` (web page, port 8080) and `HomeAssistant` (MQTT) when on. `CarWriter`: the only
-  writer. `Plans`: four quick presets (limits and current only; the Plan page's Edit button turns on edit mode, `planEdit`, where a tap on a preset opens its sheet, `presetSheet`, and on a place the places editor, instead of sending it; "+ Add place" there; per-card Edit buttons were too small to hit on a car; sheet: name, AC/DC limit, current, Reset to the one it came with; saved as `preset<i>`, removed when back as it came) and places (Home, Work and up to `MAX_OWN` = 7 of the owner's
+  writer. `Plans`: three quick presets (a fourth, Road trip, only shows once its owner has changed it, `Plans.shown`: as it came it did what "Charge to 100% once" does, without putting the limits back; limits and current only; the Plan page's Edit button turns on edit mode, `planEdit`, where a tap on a preset opens its sheet, `presetSheet`, and on a place the places editor, instead of sending it; "+ Add place" there; per-card Edit buttons were too small to hit on a car; sheet: name, AC/DC limit, current, Reset to the one it came with; saved as `preset<i>`, removed when back as it came) and places (Home, Work and up to `MAX_OWN` = 7 of the owner's
   own, then "Anywhere else" always last; each with an optional cost per kWh, `ChargePlan.rate`,
   used for sessions logged while the car is at its spot: `Session.where`/`rate`; and optional
   time-of-use hours, `core/TimeOfUse`: up to `MAX` = 6 windows (the object is the first, `more` the rest; first match wins; #54) on chosen days, each with its own rate, e.g. free
@@ -108,7 +119,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   (`smartFloor`, 30-80 % in 5 % steps, default and lowest 30): plugged in below it, "Ready just in time" sends nothing and the car's own schedule decides (at once, or the owner's off-peak hours; the car's
   schedule can't "charge to the floor, then wait" without the head unit awake mid-charge); the other parts still apply. With the owner's own
   off-peak schedule on it only starts later inside it (never outside; the owner's end kept with
-  "only"). `SmartCharge` carries it out through the car's own off-peak schedule
+  "only"), and since 0.2.3 it's planned to be done by the end of those hours with "Prioritize off-peak" too, as it would go on at a dearer rate. `SmartCharge` carries it out through the car's own off-peak schedule
   (`setEconomicChargeTime`, mode 3 "charge only during off-peak", both windows; `ChargePlan.exactMode`
   lets it set and later put back any mode 0-3, plans and places never do), 30 s after arriving
   at an own place or on plugging in there, so the car waits by itself while the head unit sleeps.
@@ -116,6 +127,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   set stays, unused with the mode back off) goes back on unplugging, leaving the place unplugged,
   or the switch going off. Logged in commands.log. The Charging page's waiting state reads
   "Smart charging · Starts ... · ready by ...". Not yet on a car.
+  A plug-in counts 10 s later (`plugWait`, `smartPlugAt`), and hours the car leaves unanswered are sent again (`notTaken`; an EV6 ignored four
+  sent in the second it was plugged in, `notes/vehicle-commands.md`). A plan the car doesn't have is never shown for long. The same car reads "unplugged" for a second as its schedule goes back: within 2 min of our sending one, an unplug counts
+  from 3 s and a second reading (`wroteAt`, `unplugAt`), else "Skip tonight" undid itself. Test: `SmartSim.plugIn`.
   Not leaving the car short (2026-12-21, edge-case review; aim: a minimum charge first, at the lowest
   cost, battery health after): with the owner's "only" window the charge must be done by its end
   (`JustInTime`: ready = min(ready, owner's end)); a limit above the one planned for (`smartFor`,
@@ -127,6 +141,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   `MISS_MARGIN` (5) under its limit (or a lower limit since, e.g. a stop) pauses "Ready just in time"
   at that place (`smartPaused:<place>`, Settings shows it with Resume); switching "allow changes" off
   with anything pending puts it all back first (`putBackThenOff`, `smartOffAfter`), then goes off;
+  since 0.2.3 a stop's and a full charge's limits go back first too (`putBackOthers`, `CarWriter.stopBack`, `FullChargeControl.putBack`: whichever is in the car first, forgotten only once the car shows the owner's; test `SmartSim.changesOff`), so that switch is what an owner turns off before uninstalling (README);
   the warm-up only while plugged in or at `WARM_UNPLUGGED_MIN` (50 %) or more, else it waits for the
   plug (`smartWarmLater`, planned with `plan(..., DEP)` at plug-in). Not handled yet: cold nights
   (speed learned in milder weather, more use per day), a lower charging current than when the speed
@@ -166,6 +181,11 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   service's `getXEV_Bms_GDS_SOH`, whole %, only while on, the last kept in `packHealth`; 0 on a 2022 EV6, Battery
   Watchdog #31), else new. Logged sessions keep their kWh; Smart charging's learned speed is worked out from the
   level's rise at the size now, so a new size doesn't make it start late.
+- Battery size by the owner's drives (`core/PackMeasure`, 0.2.3; Nick, 2026-12-28, after an owner's 76 kWh here and 69.5 in Car Scanner): the car's own energy total over the level's drop, from one step of the total
+  (whole kWh) to a later one, only between 80 and 20 % (each percent holds more near the top: owners' logs gave 84-86 kWh from 98 and 90 % down to 77 and 80, 73-76 from 77 to 50, 70 +-3.5 from 44 to 34 on a car at 95 % health), stretches of
+  4 % or more, a figure from 30 % driven, looking back over 150 %. Settings > Rates and battery, "By your drives": only shown, nothing uses it. `pack.csv` (exported): from and to %, kWh, battery temperature, health; no time or place, keep it so.
+  These logs fit the size when new x health; Car Scanner's "Remaining Energy" at 100 % (the battery's own estimate, about 73 kWh on new 77.4 kWh packs by owners' posts) comes out lower, not known why. Compare more owners' `pack.csv` with their Remaining Energy
+  before using either. Test: `CoreTest.packMeasure`.
 - Charging losses (`core/Wall`, 2026-12-23): AC sessions cost what came from the wall (`Session.wallKwh`, CSV column 17), `kwh`
   stays what the battery gained. Measured by adding up the car's AC power (`OBC_ACPWRDIS`) between two steps of the level at least
   5 points apart, with no reading missing for over a minute; kept per session as kWh for a full battery (`wallFull`, column 18, so a changed pack
@@ -199,7 +219,8 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
 - Energy page's layout (0.2.2; Nick, 2026-12-28; `notes/energy-page.md`): this drive's mi/kWh is the big number (from 2 mi, `Ride.ENOUGH_KM`, also in ccNC's widget; before, the kWh it used), units are in the table's headings, a part with nothing now and all
   drive is grey. The chart: blue over its line, green under it, no gradient along it. A tap anywhere on it goes from the last 10 minutes to this drive (kW over its time) to its mi/kWh
   (over its distance, dotted: the usual), kept in `energyView`; beside each part's name its own last 10 minutes on its own scale (`trends`; back on 2026-12-28, Nick missed them); the last two from `core/Ride`, in memory. Range is the car's own; ours only as a warning (`Ride.atRate`: under 90 % of the
-  car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`.
+  car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`. The efficiency chart's top moves in steps (`Power.top`) and its dotted line is on whole pixels: it shimmered (an owner, 2026-12-30).
+  What it uses now is "Total power" and the drivetrain keeps its name; what comes back is a minus and green (JustinTimeCuber's #88, 2026-12-29; it was "Going back in" and "Regen"): `Format.signed`, never "-0.0".
 - Energy page's motion (`core/Glide`, 0.2.2; Nick, 2026-12-28): a new reading's ribbons, battery colour and chart (scale and newest point) glide there in 0.7 s,
   never past it, done before the next reading. The ribbons' thickness glides with its sign (`flows`), not the kW: that would swell the other three on the way through
   nothing. Numbers and words are never animated (he tried it: distracting). Their paths are made per frame only while something moves. At once when the page
@@ -274,11 +295,14 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   plugged in above 90 % (`careHigh`: 80/85/90, the chip on the chart; worked out again from the logs) and the average level while plugged in, from `trips.csv` and the
   sessions in between (waiting at the plug-in level, charging as a steady rise, then resting at
   the unplug level). Only from when trips.csv started; time unplugged isn't seen.
+- Less of the same (0.2.3; Nick, 2026-12-29, the rule at the top): the limits and the current are changed where they're shown (Plan's two rows, the Charging page's Limits row: `changeNow`, the presets' sheet with `NOW`), not
+  through a preset or a place. Home has one price: its Cost sheet, which Settings > Rates and battery opens; other AC places without a price go by it (`Plans.homeRate`). A place's off-peak hours can be filled in from the hours in Cost
+  (`TimeOfUse.cheapest`; one window for weekdays, one for weekends, as the car has; super off-peak needs no option of its own). "Open at Home" is on or off. Tests: `CoreTest.cheapest`; preview `2n`, `5s`, `5t`.
 - Keep it clean (Nick, 2026-12-26: a pass over every screen without ccNC). Charging, Energy, Plan and Settings have one layout for both looks (`charging`, `energy`, `plan`, `settings`), made for the space
   between ccNC's bars; in Kilowatch's own look `lay` puts it beside the rail, and `at`/`low` spread it over the taller page (`roomy` is false there; a charge has one large bar across the screen in both looks, `chargeBar`, flat and simple (Nick: no cells, gloss or glow): from where it started to now to the limit, the % and the range added taking turns in it,
   whose handle can be dragged (`dragLimit`: steps of 1 %, 80 % always marked on the bar, never to or under the level now; the panel on the right follows, `limitPanel`; letting go only asks, "Set to 90%" sends the limit in use once,
   `setLimit`; unanswered for 15 s, another page or the charge over: as it was). While a stop or a resume is under way (`CarWriter.doing`, until read back, about 15 s) the button is off and says so, there, on Plan and on the phone page: a tap then was lost (Nick's car, 2026-12-26; the fix confirmed there 2026-12-27). In the same place (`livePanel`, `ask`): tapped on the kW, the AC speed (`setVCMSCurrent`, sent on the choice; not on DC);
-  tapped on Time left, "Ready by" (`core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a
+  tapped on Time left, "Finish by" (it was "Ready by", which Smart charging says about departures; `core/ReadyBy`, `CoreTest.readyBy`: a finish time in clock steps, by the stepper or the handle, turned into a limit once, when it's set, not kept to afterwards); and a list opened from a
   row starts with `back`). No boxes on a page, only on what's tapped (`tile`, `button`) and on sheets; panels are parted by a thin line (`flat`), rows end in one (`hair`). The accent only for what's on or picked,
   never for a sentence. A line of explanation only where the title doesn't say it; no hint that something can be tapped. Not too bare either (Nick, the same day): in Kilowatch's own look the Charging page keeps the
   limit by the bar, the range at it, what's in the battery, when the last session was and a line under the button; ccNC's stays shorter. While charging, both looks show the charge's power so
@@ -333,6 +357,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   current charge (`Racer.size`). Rules in `core/Racer` (`CoreTest.racer`: 400 seeded runs by a careful driver, never forced into a cone); drawing in `DashView.race`. Only in Park
   or with the car off, on a reading of the last 10 s (`parkedNow`, checked every frame): otherwise it's gone at once. Reads nothing new, sends nothing; only the best distance is
   kept (`racerBest`). Preview `19*`. Not yet on a car.
+- Light on the head unit (performance pass, 2026-12-29): `Sessions.history()` is kept in memory (the Energy page asked for it with every frame, and each read parsed the whole log); whoever writes `sessions.csv`
+  from outside calls `reload()`, and its sessions are only to be read. `signals.csv` holds whole lines only now and then, in between just what changed (`core/RawLog`, a `+` line; about 5 % of the size on Nick's export, so it
+  goes back some twenty times further): make it whole again with `tools/expand_signals.py` before reading it. The star-wheel service looks every 5 s with the shell's own read. Nothing on a page may read a file with every frame. Test: `CoreTest.lighter`.
 - `BatteryInfo`: read-only conditioning status from two other stock services: the BCM
   indicator (`getBattCondIndSta`) and the cluster's battery info (lowest cell temperature),
   through a listener registered for one reply at a time (`notes/vehicle-commands.md`). Also the
@@ -365,7 +392,7 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   key changed later in the car's settings stays. preun.sh puts a key that points at either
   action back to None and notes the action (`star.head`/`star.wheel` in the state folder; an
   empty note from before the charge port means Precondition), so an update's post.sh points it
-  back. Test: `tests/test_star.sh`. The Star keys page changes each key on its own thread (`StarKey.change`, no shared lock: #36, where 15-second waits of the wheel's setter for a root service that never answered held a class lock both setters shared, so taps did nothing); the choice shows at once, then how it ended (`headSaid`/`wheelSaid`) or that it isn't going through (6 s head unit, 20 s wheel). With HMG-API (`/system/framework/hmgapi-hook.jar`) the wheel's row is read-only and points at the car's button settings. The head unit's key set from the app and the charge port action are confirmed on a car (#36).
+  back. Test: `tests/test_star.sh`. The Star keys page changes each key on its own thread (`StarKey.change`, no shared lock: #36, where 15-second waits of the wheel's setter for a root service that never answered held a class lock both setters shared, so taps did nothing); the choice shows at once, then how it ended (`headSaid`/`wheelSaid`) or that it isn't going through (6 s head unit, 20 s wheel). As the HMG-API mod (`StarKey.asMod`: `hmgapid whoami` answers `kilowatch`; not just HMG-API being there, as the NEMESIS package can run beside it) both keys' short press is set in the car's button settings only (0.2.3): HMG-API keeps and cleans up just its own names, `hmgapi.star.kilowatch.<mod.json id>`. A key still on our own action (0.2.2 offered that for the head unit's) is handed over under that name at the next start (`StarKey.save`; `Mod.IDS` = mod.json's `star_key` ids, tested); nothing is saved until whoami has answered. Not yet on a car. The head unit's key set from the app and the charge port action are confirmed on a car (#36).
 - `ChargePort` (2026-12-21): the charge port button under the car on the Charging page,
   shown only in Park (`MICOM_GEAR_P`, the system service's `getGearPStatus`) and not plugged in:
   Open, or Close while the door reads open (`Snapshot.portDoor`; out of Park an amber "Charge port open" instead).
@@ -403,6 +430,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   defaults (Caddy) refuses it: the guide's Caddyfile adds two (checked off-car with openssl).
   `HomeAssistant` sends nothing before the first reading (it replaced the kept values with
   "unknown", and miles read as km) and connects again when its settings change.
+- The server's safety (0.2.3; Nick, 2026-12-30, as people began to use it; test class `Safe`): tries are counted by address, never by a header a visitor can make up: `X-Forwarded-For`'s last entry, only from a peer at a home address (`Handler.ip`), and
+  `TRIES_PEER` for all through one proxy; `Fly-Client-IP` only when hosted (until 0.2.3 anyone could send it and guess on). The owner account is only made from home (`at_home`). What a car sends goes through `plain`; anything new in the page through `e`, `fmt` or `number`.
+  The page runs one script (`SCRIPT`, by its hash in `CSP`): no `on...=` attributes, no second script. The link code isn't in the address. Passwords: scrypt with p=5, older ones stored again at the next sign-in. Not done: a second factor, an encrypted database.
 - Keep the checks quick (Nick, 2026-12-26: a build had grown to 8 min): the Smart charging test shortens the car's read-back wait (`CarWriter.readBack`, 4 s on the car) and `settle()` waits for our threads, not a fixed time;
   frames nobody looks at are worked out, not painted (`Preview.draw`, `Canvas.dry`); pictures are saved beside the drawing, so never draw on an image after `save`.
 - A build keeps some 40 screens for 14 days (Nick, 2026-12-28: it was 1,000 pictures, 308 MB): the main ones (`Preview.SAVE`) and any that failed a check; all are still drawn and checked. A new page's main picture goes on that list; `KW_SAVE=all`, or a run outside GitHub, saves every one. An AUDIT line fails the build since then; GitHub's machine needs Roboto for that (it had none, and 101 checks failed there unseen).
@@ -445,6 +475,9 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   (2026-12-08: the geofence had a fix on plug-in). That plug-in sent the untouched default
   "Anywhere else" (80/80) at home over the owner's 100 %: it now needs another place with a
   spot and a fix clearly outside every spot.
+- Cost of a charge (2026-12-29, Nick; after 0.2.3; not yet on a car): `core/CostAsk` asks once per charge, in Park, only when a position says the car is clearly away from every spot and Home has one;
+  `core/Chargers` remembers a price per kWh (AC and DC apart, 150 m) and fills it in next time, a total is for that charge only (`Session.total`, CSV 21). A price an hour (`Session.hourly`, CSV 22; Nick, 2026-12-29) counts from the start to the last time it charged, not the time plugged in after that, and is remembered like one per kWh. `Sessions.price` prices a running or a logged charge
+  (a charge's page, Change cost) and has the server take it again. "Don't ask again" is `costAsk`. Tests: `CoreTest.chargeCost`, `SmartSim.cost`; preview `27-*`. The sheet (`paidSheet`): the charge on the left, the price on the right with - and + (1 cent, held goes on), a tap on it types; nothing is set before Save. While such a charge runs, a button under the car says "Price saved · $0.56/kWh" (or the bill, or "Add the price here" after "Not now") and opens the sheet again (`ChargeCost.here`, `says`); a price changed there is the one filled in next time.
 - Odometer (`ODOMETER`): tenths of a km whatever the car shows (2026-12-18: the car's EV app
   converts its distances to miles only for display, `utils.j.b(F, 2)` × 0.6214; an owner's
   report had it nearly double, as it had been read in the shown unit). Sessions logged before
@@ -465,14 +498,17 @@ Maintainer: zpoon (Nick). Reference car: 2023 Ioniq 5 SEL, US, 260903.
   firmware since (`notes/dc-charging.md`): the telematics CAN service (`tm_hscan_service`) has the
   charger power the car's telematics app reports live (`ChargeInfo`, read only; `Decoder.dcPower`
   uses it first), and the body control service a derating flag ("power held back by the car").
-  Unit and whether an app may call the service: TO CHECK on AC at home (Help's "Charging
-  readings" line). The battery's own current and voltage may be in its diagnosis answers (the DC log stick). Range added (range now
+  An owner's photo (a US 2023 Ioniq 5 SEL, 2026-12-30): 234 kW at 34 %, 77 °F, without "Estimated", so read from the car, in kW, by the app. Which of the two readings, and against the charger's own screen: not known yet. The battery's own current and voltage may be in its diagnosis answers (the DC log stick). Range added (range now
   minus at plug-in, `Session.range0/range1`, in memory only) is shown with the energy added.
 - Lifetime AC/DC charge counts (a user's question, 2026-12-26): in the battery controller, `22 01 11`; no stock service has them and the car doesn't ask for them. Review in `notes/charge-counts.md`, the wider picture and next steps in `notes/diagnostic-reads-carryover.md`; asking ourselves isn't approved.
 - Long-term goal (Nick, 2026-12-27): suggestions from the owner's own history, `notes/suggestions.md`. Two rules come first: never leave the owner short of charge, never cost them more; unsure means
   saying nothing. Milestones there; nothing is shown before the replay and the silent run.
-- Planned, after 0.2.2 (Nick, 2026-12-27): seasonal rates. A place's prices and time-of-use hours for summer and for winter, with the dates they change (`core/TimeOfUse`, `ChargePlan.rate`; `Sessions.price` takes the
-  season of the time each bit went in; saved places without seasons stay as they are; holidays with it if simple). Useful by itself, and needed before loading utility rates (`notes/suggestions.md`).
+- Seasonal prices (`core/Winter`, `ChargePlan.winter`; Nick, 2026-12-27; built 2026-12-29 after #93; not yet on a car): a place's own `rate` and `tou` are summer's, `winter` holds winter's and the first day of each (steps:
+  the 1st and the 16th), saved as a 13th field only while on. `ChargePlan.pricedAt(time)` is the place with that day's prices, to show or go by, never to save. `Sessions.takePrices` picks them when a charge starts and again when a running
+  one crosses midnight into the other season (`Session.season`; 0: one set, or the owner gave the price, which stays); one found afterwards goes by the season most of it was in. Logged charges are never priced again.
+  The cost sheet's tabs: Summer, Winter, Dates (`costTab`, `costDates`). "Same all year" keeps the prices in use now. Not in it: tiers (by the house's use, which the car can't know). Tests: `CoreTest.seasons`; preview `5k-cost-dates` to `5n-place-seasons`.
+  Holidays (`core/Holidays`, `TimeOfUse.holidays`, bits kept with the first window; #93): the ticked ones, of a US or a Canadian list, go by Sunday's hours, the same set in both seasons (`setHolidays`). US: one on a Sunday counts on the Monday. Canada, as the Ontario Energy Board: one on a weekend counts on the next weekday that isn't a holiday
+  (tested against its lists). A Canadian head unit starts with that list and Ontario's dates, May 1 and November 1. Test `CoreTest.holidays`; preview `5o`-`5q`.
 - Planned (owner, 2026-12-23; first meant for 0.1.3, which became a crash fix): stop and resume a charge from Home Assistant, `notes/home-assistant-stop.md`.
 - HMG-API side: named readings for charging (power, time left, limits, inlet, V2L) in
   HMG-API core, then reviewed commands; the mod reads the EV service directly until then.

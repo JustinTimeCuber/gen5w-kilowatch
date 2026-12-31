@@ -59,13 +59,12 @@ public final class JustInTime {
         if (ownerWindow != null && ownerWindow[0] >= 0 && ownerWindow[1] >= 0) {
             oStart = occurrence(ownerWindow[0], now, departure, tz);   // the window's start before this departure
             if (oStart < 0) { why = "your off-peak hours don't start before you leave"; return null; }
-            if (ownerOnly) {
-                // "only during off-peak": the car stops at the owner's end, so the charge has to be done by then
-                long oEnd = occurrence(ownerWindow[1], oStart, oStart + 24 * 3600000L, tz);
-                if (oEnd > 0) {
-                    end = oEnd;
-                    if (oEnd < ready) ready = oEnd;
-                }
+            // done by the end of the owner's hours: with "only during off-peak" the car stops there, and with "prioritize"
+            // it would go on at a dearer rate (until 0.2.3 it was planned that way)
+            long oEnd = occurrence(ownerWindow[1], oStart, oStart + 24 * 3600000L, tz);
+            if (oEnd > 0) {
+                if (ownerOnly) end = oEnd;
+                if (oEnd < ready) ready = oEnd;
             }
         }
         long start = floor10(ready - (long) (hours * 3600000L) - WAKE_MS, tz);

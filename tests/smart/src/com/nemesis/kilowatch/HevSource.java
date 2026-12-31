@@ -12,6 +12,9 @@ final class HevSource implements CarSource {
     /** the car takes the V2L limit and Utility Mode requests but does nothing with them */
     static boolean deaf;
 
+    /** off-peak hours it leaves unanswered from now on (an EV6 does, in the second it's plugged in) */
+    static int ignore;
+
     String error = "";
     boolean connect() { return true; }
     public Integer flag(String name) { return f.get(name); }
@@ -20,6 +23,7 @@ final class HevSource implements CarSource {
     void set(String name, Class<?>[] types, Object[] args) {
         synchronized (f) {
             if (name.equals("setTargetSOC")) { if ((Integer) args[0] != 255) f.put("TARGET_SOC_SLOW", (Integer) args[0]); if ((Integer) args[1] != 255) f.put("TARGET_SOC_QUICK", (Integer) args[1]); sent.add(name + " " + args[0] + "/" + args[1]); }
+            else if (name.equals("setEconomicChargeTime") && ignore > 0) { ignore--; sent.add("ignored " + Arrays.toString((int[]) args[0])); }
             else if (name.equals("setEconomicChargeTime")) { int[] e = (int[]) args[0]; int[] o = g.get("getLastEconomicChargeTime"); int[] n = o.clone(); System.arraycopy(e, 0, n, 0, e.length); g.put("getLastEconomicChargeTime", n); sent.add(name + " " + Arrays.toString(e)); }
             else if (name.equals("setDepartTimeNClimateSet")) { g.put("getLastDepartTimeNClimateSet", ((int[]) args[0]).clone()); sent.add(name + " " + Arrays.toString((int[]) args[0])); }
             else if (name.equals("setV2XDischrgLimSocVal")) { sent.add(name + " " + args[0]); if (!deaf) f.put("CHRG_V2XDISCHRGLIMSOCVAL_SYNC", (Integer) args[0]); }

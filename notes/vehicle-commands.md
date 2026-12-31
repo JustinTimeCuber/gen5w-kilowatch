@@ -432,6 +432,14 @@ First car (#36, 2026-12-21): `requestChargeLockDoor(false)` from the button and 
   Kilowatch puts it back at the first chance (the next sample unplugged or away from the place,
   retried every minute), and the Smart charging section says when it can't.
 
+- Hours left unanswered (Rsslone's EV6, #81, his export of 2026-12-29): four schedules sent in the second it was plugged in, with
+  off-peak off, changed nothing; the car went on showing what it had. All sent 10 s or more after a plug change were taken, charging
+  or not. Three sent at a plug-in were taken too (two after 5 s unplugged, one with off-peak on already), so it isn't every time. Since then: nothing goes
+  out in the first 10 s after a plug-in (`SmartCharge.plugWait`), and hours the car doesn't show are sent again 15 s later, three
+  times in all (`notTaken`), only while it still shows exactly what it had. Then the plan is dropped and said so.
+  The settings of a place sent at a plug-in ("Anywhere else") don't wait yet.
+- That EV6's head unit came on by itself as its hours began (1:01, hours from 1:00) and stayed on for the 7 h of the charge.
+
 ### setTargetSOC and setDepartTimeNClimateSet for Smart charging (2026-12-21)
 
 - "Just enough for tomorrow" lowers only the AC limit (DC as the car has it), through the same

@@ -117,8 +117,23 @@ public final class Preview {
                     .set("VCRM_QCHCHRGRMNTIMEVALCUSTOM", 6).set("ELECTRIC_DTE", 109 + i * 2).set("DTE_QUICK_CHARGER_SOC", 370).set("XEV_MIN_BATT_TEMP", 31), now - (28 - i) * 30000L);
                 q.powerKw = kw; q.powerEstimated = false; Monitor.sessions.update(q); Monitor.latest = q;
             }
+            { float km = Monitor.latest.rangeKm; Monitor.latest.rangeKm = Float.NaN; Monitor.notice("Away from your places \u00b7 nothing to change"); shot(v, out, "11c-fast-charging-no-range"); Monitor.notice = null; Monitor.latest.rangeKm = km; }
             { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); SmartCharge.showTonight(com.nemesis.kilowatch.core.Tonight.build("Home", now - 3600000L, 38, 80, 65, 77.4f, 10.3f, now + 9 * 3600000L, null, null, java.util.TimeZone.getDefault())); shot(v, out, "11j-charging-with-a-plan"); SmartCharge.showTonight(null); android.os.SystemClock.now = k; }
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 637; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            {   // what this charge costs, asked at the charger: the running charge itself, as on a car, so the sheet and the page agree
+                Sessions.Session x = Monitor.sessions.current(); long was = Monitor.latest.time;
+                Monitor.latest.time = System.currentTimeMillis(); ChargeCost.reload();
+                com.nemesis.kilowatch.core.CostAsk q = ChargeCost.ask(v.getContext()); q.asking = q.at = x.start; q.lat = q.lon = 1;
+                shot(v, out, "27-cost-ask"); say("the question is there for the charge that's running, a fast one", v.costOf == x && x.fast() && Monitor.latest.state == Snapshot.State.DC);
+                tapOn(v, "Per hour"); shot(v, out, "27-cost-hour"); tapOn(v, "Total paid"); shot(v, out, "27-cost-total"); tapOn(v, "Free"); shot(v, out, "27-cost-free"); say("choosing changes nothing yet", Float.isNaN(x.rate) && v.costOf == x);
+                tapOn(v, "Save"); say("saved: priced, and gone", x.rate == 0 && x.cost == 0 && v.costOf == null);
+                ChargeCost.perKwh(ctx, x, 0.56f); shot(v, out, "27-price-saved");
+                tapOn(v, "Price saved \u00b7 $0.56/kWh"); draw(v); say("a saved price opens again to change it", v.costOf == x && v.payRate == 0.56f);
+                v.payRate = 0.61f; tapOn(v, "Save"); say("and is saved anew for next time", v.costOf == null && ChargeCost.says(ctx, x).equals("Price saved \u00b7 $0.61/kWh"));
+                ChargeCost.perHour(ctx, x, 20); shot(v, out, "27-price-hour"); say("an hour's price is saved too", ChargeCost.says(ctx, x).equals("Price saved \u00b7 $20.00/hour"));
+                ChargeCost.total(ctx, x, 12.5f); shot(v, out, "27-price-paid"); Monitor.sessions.price(x.start, Float.NaN, Float.NaN); shot(v, out, "27-price-add");
+                ChargeCost.forget(v.getContext()); ChargeCost.reload(); v.costOf = null; Monitor.latest.time = was; Monitor.sessions.price(x.start, Float.NaN, Float.NaN);
+            }
             {   // the limit dragged: 80 % is at 148 + 17.2 x 80
                 android.content.SharedPreferences sp = ctx.getSharedPreferences("settings", 0); boolean may = sp.getBoolean("allowChanges", true); sp.edit().putBoolean("allowChanges", true).apply();
                 float at80 = 1524, z = 17.2f; Snapshot q = Monitor.latest;
@@ -275,6 +290,8 @@ public final class Preview {
             if (!d.joined()) System.out.println("FAIL joined");
             Monitor.drives = d; shot(v, out, "16h-energy-joined"); v.height = 637; shot(v, out, "tb-energy-joined"); v.height = 720; themed(v, out, "energy-joined"); Monitor.drives = keepD;
         }
+        Monitor.latest = energy(-150, 62, 0, 125, now); shot(v, out, "16b-energy-regen-hard");
+        say("power with its direction, never a minus nothing", Format.signed(-32.46f, 1).equals("\u221232.5") && Format.signed(-0.04f, 1).equals("0.0") && Format.signed(-0.05f, 1).equals("\u22120.1") && Format.signed(0.04f, 1).equals("0.0") && Format.signed(-1, 0).equals("\u22121") && Format.signed(7.25f, 1).equals("7.3") && Format.signed(Float.NaN, 1).equals(Format.DASH));
         Monitor.latest = energy(-34, 62, 0, 125, now); shot(v, out, "16b-energy-regen");
         Monitor.latest = energy(0, 62, 38, 125, now); shot(v, out, "16c-energy-parked");
         { long k = android.os.SystemClock.now; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "16f-energy-charging"); android.os.SystemClock.now += 800; shot(v, out, "16g-energy-charging-later"); android.os.SystemClock.now = k; }
@@ -308,6 +325,9 @@ public final class Preview {
             pw.utilityState = 0; pw.utility = false; pw.v2lStopSoc = -1; v.powerOpen = true; shot(v, out, "2m-power-not-reported"); v.powerOpen = false;
             Monitor.latest = before;
         }
+        // the car's own limits, tapped where they're shown
+        v.page = 1; tapOn(v, "Charge limits"); say("a tap on the limits opens them", v.presetIdx > 90); tap(v, 1040, 268); shot(v, out, "2n-limits-now");
+        say("one step up", v.presetEdit.dcLimit == Math.min(100, com.nemesis.kilowatch.core.ChargePlan.fromCar(Monitor.latest).dcLimit + 1)); tapOn(v, "Cancel"); say("Cancel leaves them", v.presetIdx < 0);
         // a quick preset edited: its sheet, then the card with the owner's values
         v.presetIdx = 2; v.presetEdit = Plans.preset(ctx, 2).copy();
         v.presetEdit.name = "Long stay"; v.presetEdit.acLimit = 70; v.presetEdit.current = 1;
@@ -360,6 +380,26 @@ public final class Preview {
         tap(v, 300, 116 + 20);   // Home
         shot(v, out, "5c-home-cost");
         v.costEdit = true; shot(v, out, "5d-cost-sheet"); v.costEdit = false;
+        {   // the hours typed for the cost, used to charge in
+            ChargePlan was = v.edit; v.edit = was.copy(); v.edit.rate = 0.31f; com.nemesis.kilowatch.core.TimeOfUse q = v.edit.tou; q.more.clear(); q.on = true; q.start = 60; q.end = 300; q.rate = 0.09f;
+            q.days = new boolean[] { true, true, true, true, true, false, false }; v.edit.weekday = new int[] { 1380, 420 }; v.edit.weekend = new int[] { 1380, 420 };
+            v.placeSheet = 1; shot(v, out, "5s-cheapest-hours"); tapOn(v, "Use the cheapest hours"); say("cheapest hours: taken from the cost", v.edit.weekday[0] == 60 && v.edit.weekend[1] == 300);
+            shot(v, out, "5t-cheapest-hours-used"); v.placeSheet = 0; v.edit = was;
+        }
+        {   // other prices in winter: switched on, the dates, and back to one price
+            ChargePlan place0 = v.edit; v.edit = place0.copy(); v.costEdit = true;
+            tapOn(v, "Different in winter"); shot(v, out, "5k-cost-dates");
+            say("seasons: on, both as they were", v.edit.winter.on && v.edit.winter.rate == place0.rate && v.edit.winter.tou.encode().equals(place0.tou.encode()));
+            tapOn(v, "Winter"); v.edit.winter.rate = 0.11f; v.edit.winter.tou.on = false; shot(v, out, "5l-cost-winter"); tapOn(v, "Summer"); shot(v, out, "5m-cost-summer");
+            v.costEdit = false; shot(v, out, "5n-place-seasons"); v.costEdit = true;
+            boolean cold = v.edit.winter.at(System.currentTimeMillis());
+            tapOn(v, "Holidays"); shot(v, out, "5o-holidays-off"); v.edit.tou.holidays = v.edit.winter.tou.holidays = com.nemesis.kilowatch.core.Holidays.US_USUAL; shot(v, out, "5p-holidays");
+            tapOn(v, "Juneteenth"); say("holidays: ticked in both seasons", v.edit.tou.holidays == (com.nemesis.kilowatch.core.Holidays.US_USUAL | 16) && v.edit.winter.tou.holidays == v.edit.tou.holidays);
+            tapOn(v, "Canada"); shot(v, out, "5r-holidays-canada"); say("holidays: Canada's", v.edit.tou.holidays == com.nemesis.kilowatch.core.Holidays.CA_USUAL); tapOn(v, "US");
+            tapOn(v, "Done"); say("holidays: back to the times", !v.holidaysOpen && v.costEdit); shot(v, out, "5q-cost-holidays");
+            tapOn(v, "Dates"); tapOn(v, "Same all year"); say("seasons: off, today's prices stay", !v.edit.winter.on && v.edit.rate == (cold ? 0.11f : place0.rate) && v.costTab == 0);
+            v.costEdit = false; v.edit = place0;
+        }
         {   // a plan with a usual rate and five others, shown and put back
             com.nemesis.kilowatch.core.TimeOfUse one = v.edit.tou.copy(), t = v.edit.tou;
             int[][] h = { { 990, 1290, 45 }, { 1290, 1410, 25 }, { 1410, 330, 8 }, { 330, 450, 12 }, { 450, 510, 21 } };
@@ -376,8 +416,8 @@ public final class Preview {
         tap(v, 1640, 68); tap(v, 240, 656); tap(v, 1780, 72); shot(v, out, "17c-drives-older"); tap(v, 760, 72);
         ChargePlan editWas = v.edit;
         // near misses, held steppers, and a sheet keeping taps off what's under it
-        v.page = 1; v.planEdit = false; tap(v, 1793, 417); say("a tap 11 px under Edit opens edit mode", v.planEdit); v.planEdit = false;
-        tap(v, 1793, 338); say("and one above it", v.planEdit);
+        v.page = 1; v.planEdit = false; tap(v, 1793, 361); say("a tap 11 px under Edit opens edit mode", v.planEdit); v.planEdit = false;
+        tap(v, 1793, 282); say("and one above it", v.planEdit);
         v.planEdit = true; tapOn(v, "Home"); v.planEdit = false; shot(v, null, null);
         int ac = v.edit.acLimit;
         v.onTouchEvent(new MotionEvent(694, 188, MotionEvent.ACTION_DOWN));
@@ -450,8 +490,22 @@ public final class Preview {
         String[] sec = { "changes", "smart-charging", "keys-and-pop-ups", "rates", "remote-access", "backup", "help" };
         for (int i = 0; i < sec.length; i++) { v.section = i; shot(v, out, "8" + (char) ('a' + i) + "-settings-" + sec[i]); if (i == 0) themed(v, out, "settings"); }
         lists(v, out, "8z-list-"); v.page = 3;
+        v.section = 2;
+        tapOn(v, "When a charge ends");
+        say("the charge-end pop-up can be switched off", !ctx.getSharedPreferences("settings", 0).getBoolean("chargeEndPopup", true));
+        ctx.getSharedPreferences("settings", 0).edit().remove("chargeEndPopup").apply();
+        tapOn(v, "Open at Home");
+        say("parking launch toggles independently of plug-in", ctx.getSharedPreferences("settings", 0).getBoolean("openAtHome", false)
+            && !ctx.getSharedPreferences("settings", 0).getBoolean("openOnPlug", false));
+        draw(v); // The missing-spot warning can wrap to a second line.
+        v.listY = v.listMax;
+        shot(v, out, "8c4-open-at-home");
+        v.go(3); v.section = 2;
+        tapOn(v, "Open at Home");
+        say("parking launch switches back off", !ctx.getSharedPreferences("settings", 0).getBoolean("openAtHome", false));
         com.nemesis.kilowatch.core.PackSize.health = 93; v.section = 3; Monitor.latest = Decoder.decode(ac(), now); shot(v, out, "8d1-battery-health");
         ctx.getSharedPreferences("settings", 0).edit().putFloat("packOwn", 65f).apply(); shot(v, out, "8d2-battery-own-size");
+        { Monitor.FileStore ps = new Monitor.FileStore(ctx.getFilesDir()); ps.write("pack.csv", "80.0,51.0,22,18,98\n66.5,48.0,14,9,98\n"); Monitor.pack = new com.nemesis.kilowatch.core.PackMeasure(ps); shot(v, out, "8d3-battery-by-drives"); Monitor.pack = null; ps.delete("pack.csv"); }
         ctx.getSharedPreferences("settings", 0).edit().remove("packOwn").apply(); com.nemesis.kilowatch.core.PackSize.health = 0;
         String[] rem = { "phone", "home-assistant", "server" };
         v.section = 4;
@@ -468,13 +522,14 @@ public final class Preview {
         v.section = 2; shot(v, out, "8c2-star-keys-not-answering");
         StarKey.headPending = null; StarKey.wheelPending = null;
         // the wheel key's root service didn't answer (#36)
-        StarKey.wheelSaid = "No answer: this needs the NEMESIS package, or HMG-API.";
+        StarKey.wheelSaid = "No answer. Restart the head unit, then try again.";
         StarKey.wheelSaidAt = System.currentTimeMillis();
         shot(v, out, "8c3-star-keys-wheel-no-answer");
         StarKey.wheelSaid = null;
         ctx.getSharedPreferences("settings", 0).edit().putInt("headHold", StarKey.PORT).putInt("wheelHold", StarKey.PRECONDITION).apply();
         shot(v, out, "8c4-star-keys-held");
         v.menuSub = 2; shot(v, out, "8c5-star-key-press-and-hold"); v.menuSub = 0;
+        StarKey.Mod.is = StarKey.Mod.YES; shot(v, out, "8c6-star-keys-hmg-api"); v.menuSub = 1; shot(v, out, "8c7-star-key-hmg-api"); v.menuSub = 0; StarKey.Mod.is = StarKey.Mod.UNKNOWN;
         ctx.getSharedPreferences("settings", 0).edit().remove("headHold").remove("wheelHold").apply();
         // Smart charging after three weeks at Home: leaves 7:40 on weekdays, 9:30 at weekends; tonight's plan
         {
@@ -606,6 +661,11 @@ public final class Preview {
         v.page = 3; v.section = 2; tap(v, 52, 54); say("the bolt goes home", v.page == 0 && !v.pixelMode);
         for (int i = 0; i < 3; i++) android.os.SystemClock.now += 1000;
         // the bolt, seven times
+        {   // what a charge costs, changed from its page
+            Sessions.Session x = ss.history().get(0); int pg27 = v.page;
+            v.page = 2; v.session = x; v.costOf = x; shot(v, out, "27-cost-change");
+            ChargeCost.reload(); v.costOf = null; v.page = pg27;
+        }
         v.page = 0; v.editing = false; v.session = null; v.drive = null; v.tonightOpen = false; Monitor.awaySession = null;
         Monitor.latest = Decoder.decode(ac(), now);
         for (int i = 0; i < 6; i++) tap(v, 52, 54);
@@ -714,6 +774,7 @@ public final class Preview {
             android.graphics.Audit.start();
             v.onDraw(new Canvas(new BufferedImage(v.width, v.height, BufferedImage.TYPE_INT_ARGB)));
             float[] at = android.graphics.Audit.where(text);
+            if (at != null && v.page == 3 && y < v.listMax && at[1] > v.height * 0.85f) at = null;   // half off the list: scroll on
             if (at != null) { v.onTouchEvent(new MotionEvent(at[0], at[1])); return; }
             if (v.page != 3 || y >= v.listMax) break;
             v.listY = y + 200;
@@ -1008,13 +1069,16 @@ public final class Preview {
         if (SAVE == null || audit > was || SAVE.contains(name)) save(img, new File(dir, name + ".png"));
         // a car's colours have their own dark and light themes (26-day-*, 26-nebula-*)
         if (LOOK == null || name.startsWith("26-") || CcncLook.now != null || v.pixelMode || v.height != 720 || v.width != 1920 || name.startsWith("0")) return;
+        boolean atEnd = v.page == 3 && v.listMax > 0 && v.listY >= v.listMax;
         for (String id : LOOK.split(",")) {   // every screen in ccNC's look too, then as it was: the taps that follow use this frame's targets
             CcncLook.Theme l = CcncLook.builtIn(id, 0);
             if (l.wall != null) l.picture = sky(false);
             CcncLook.use(l); v.restyle();
+            if (atEnd) { draw(v); v.listY = v.listMax; } // ccNC's bars leave less room for the list
             shot(v, dir, "look-" + id + "-" + name);
         }
         CcncLook.use(null); v.restyle();
+        if (atEnd) { draw(v); v.listY = v.listMax; }
         draw(v);   // never on img again: it's still being written
     }
 
@@ -1025,7 +1089,7 @@ public final class Preview {
     private static final java.util.Set<String> SAVE = !"main".equals(System.getProperty("kw.save")) ? null : new java.util.HashSet<String>(java.util.Arrays.asList(
         "0-with-top-bar", "1-charging", "1d-smart-charging-waiting", "1e-tonight-plan", "2-plan", "3-sent-popup", "4-places", "5-places-editing", "6-history", "7-session",
         "8a-settings-changes", "8b3-smart-charging-tonight", "8c-settings-keys-and-pop-ups", "8d-settings-rates", "8e-settings-remote-access", "8f-settings-backup", "8g-settings-help",
-        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
+        "11-fast-charging", "12-conditioning", "14-parked-charge-port", "15-whats-new", "27-cost-ask", "27-price-saved", "16-energy", "16j-energy-this-drive", "17-drives", "17b-drive", "17d-driving", "22b-trip", "26-colors",
         "look-nebula-1-charging", "look-nebula-2-plan", "look-nebula-6-history", "look-nebula-8a-settings-changes", "look-nebula-16-energy",
         "look-day-1-charging", "look-day-2-plan", "look-day-6-history", "look-day-8a-settings-changes", "look-day-16-energy"));
 }

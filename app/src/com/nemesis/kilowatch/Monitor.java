@@ -50,6 +50,7 @@ public final class Monitor extends Service {
     static volatile String notice;          // what an automatic send did, for the Charging page
     static volatile long noticeTime;
     static com.nemesis.kilowatch.core.Power power = new com.nemesis.kilowatch.core.Power();   // for the Energy page
+    static com.nemesis.kilowatch.core.PackMeasure pack;   // the battery's size by the owner's drives, for Settings > Rates and battery
     static com.nemesis.kilowatch.core.Ride ride = new com.nemesis.kilowatch.core.Ride();      // and the drive under way there
     static volatile com.nemesis.kilowatch.core.Drives drives;
     private Geofence fence;
@@ -57,7 +58,7 @@ public final class Monitor extends Service {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final HevSource car = new HevSource();
-    private String lastRaw = "";
+    private final com.nemesis.kilowatch.core.RawLog raw = new com.nemesis.kilowatch.core.RawLog();
     private boolean first = true;
 
     public static final class Boot extends BroadcastReceiver {
@@ -74,7 +75,7 @@ public final class Monitor extends Service {
         SharedPreferences p = c.getSharedPreferences("settings", MODE_PRIVATE);
         com.nemesis.kilowatch.core.PackSize.own = p.getFloat("packOwn", Float.NaN);
         if (com.nemesis.kilowatch.core.PackSize.health == 0) com.nemesis.kilowatch.core.PackSize.health = savedHealth = p.getInt("packHealth", 0);
-        sessions.homeRate = p.getFloat("homeRate", 0.17f);
+        sessions.homeRate = Plans.homeRate(c);
         sessions.publicRate = p.getFloat("publicRate", 0.48f);
         sessions.place = p.getString("lastPlan", "");
         return sessions;
@@ -156,7 +157,7 @@ public final class Monitor extends Service {
         if (first && clock && !Float.isNaN(s.soc)) {
             first = false;
             Sessions.Session left = sessions.recover();   // left open when the head unit went off: goes on if it's the same charge
-            if (left != null && !left.where.isEmpty()) for (ChargePlan p : Plans.all(this)) if (p.name.equals(left.where)) { sessions.resumeHours(p.tou); break; }
+            if (left != null && !left.where.isEmpty()) for (ChargePlan p : Plans.all(this)) if (p.name.equals(left.where)) { sessions.resumePrices(p); break; }
             int n = sessions.dropFromZero();
             if (n > 0) CarWriter.log(this, "history: " + n + " charge from 0% taken out (the car was asleep and read 0)");
         }
@@ -174,12 +175,15 @@ public final class Monitor extends Service {
         } else {
             dcRate.kw(s, 0);   // forgets
         }
+        Sessions.Session a = null;
         if (clock) {
             sessions.update(s);
-            Sessions.Session a = sessions.missed();   // charged while the head unit was off or asleep
+            a = sessions.missed();   // charged while the head unit was off or asleep
             if (a != null) awaySession = a;
         }
-        openOnPlug(latest, s);
+        Snapshot previous = latest;
+        if (pack == null) pack = new com.nemesis.kilowatch.core.PackMeasure(new FileStore(getFilesDir()));
+        pack.update(s);
         latest = s;
         power.add(s);
         Awake.tick(this, s);
@@ -190,8 +194,10 @@ public final class Monitor extends Service {
         if (CarWriter.goesOn(this, s)) StarKey.toast(this, "Kilowatch: Charging started again after the stop.");
         resumeAfterStop(s);
         chargeEnded(s);
-        geofence(s);
+        geofence(previous, s);
         if (clock) {   // after the place is known
+            try { ChargeCost.step(this, s, a, fixAge() < 120000, lat, lon, accuracy, Plans.all(this)); }
+            catch (RuntimeException e) { CarWriter.log(this, "charge cost: " + HevSource.root(e)); }
             if (drives == null) drives = new com.nemesis.kilowatch.core.Drives(new FileStore(getFilesDir()));
             drives.keep = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("driveLog", true);
             drives.update(s, place, com.nemesis.kilowatch.core.Drives.rate(sessions.history(),
@@ -205,17 +211,23 @@ public final class Monitor extends Service {
     }
 
     /**
-     * "Open Kilowatch when you plug in" (off by default): on the change from unplugged to plugged in, seen
-     * between two readings in a row, with the head unit's screen on. A plug already in at a start doesn't count.
+     * "Open at Home" (the first place only) and "Open on plug-in" (both off by default), with the head unit's screen on; once when
+     * both come on the same reading. A plug already in at a start doesn't count, and one not read is no plug-out.
      */
-    private void openOnPlug(Snapshot last, Snapshot s) {
-        if (last == null || last.raw.get("STD_CHA") == null) return;   // a plug not read is no plug-out: a dropped reading would open it
-        if (last.plugged || !s.plugged || fast || s.time - last.time > 60000 || s.time < last.time) return;
-        if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("openOnPlug", false)) return;
+    private void autoOpen(SharedPreferences p, Snapshot last, Snapshot s, boolean parked) {
+        if (fast) return;
+        boolean pluggedIn = last != null && last.raw.get("STD_CHA") != null && !last.plugged && s.plugged
+            && s.time >= last.time && s.time - last.time <= 60000;
+        boolean arrival = parked && fence.at == 0 && p.getBoolean("openAtHome", false);
+        if (!arrival && !(pluggedIn && p.getBoolean("openOnPlug", false))) return;
         try {
-            if (((android.os.PowerManager) getSystemService(POWER_SERVICE)).isScreenOn()) StarKey.open(this, true);
-        } catch (Throwable t) { CarWriter.log(this, "open on plug-in: " + HevSource.root(t)); }
+            if (!screenOn(this)) return;
+            if (arrival) StarKey.openOnArrival(this);
+            else StarKey.open(this, true);
+        } catch (Throwable t) { CarWriter.log(this, "automatic open: " + HevSource.root(t)); }
     }
+
+    static boolean screenOn(Context c) { return ((android.os.PowerManager) c.getSystemService(POWER_SERVICE)).isScreenOn(); }
 
     // ------------------------------------------------------------ places by position
 
@@ -279,6 +291,7 @@ public final class Monitor extends Service {
         sessions.where = ok ? places[at].name : "";
         sessions.whereRate = ok ? places[at].rate : Float.NaN;
         sessions.whereTou = ok && places[at].tou.on ? places[at].tou : null;
+        sessions.whereWinter = ok && places[at].winter.on ? places[at].winter : null;
     }
 
     /** the geofence as of this reading: made if needed, and out of a place the car has driven away from */
@@ -293,18 +306,20 @@ public final class Monitor extends Service {
         return fence;
     }
 
-    private void geofence(final Snapshot s) {
+    private void geofence(Snapshot previous, final Snapshot s) {
         final SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
         final ChargePlan[] places = Plans.all(this);
         fence(p, s, places);
         if (fixAge() > 15000) {
             try { lastKnown((LocationManager) getSystemService(LOCATION_SERVICE)); } catch (Throwable ignored) { }
         }
-        boolean fresh = fixAge() < 120000;
+        long age = fixAge();
+        boolean fresh = age < 120000;
         final int k = fence.update(fresh ? lat : Double.NaN, fresh ? lon : Double.NaN, accuracy, s.plugged, places);
         if (fence.at != p.getInt("fenceAt", -1) || Float.compare(fence.atKm, p.getFloat("fenceKm", Float.NaN)) != 0)
             p.edit().putInt("fenceAt", fence.at).putFloat("fenceKm", fence.atKm).apply();
         place = fence.at >= 0 ? places[fence.at].name : "";
+        autoOpen(p, previous, s, fence.parkedOnArrival(k, places, s.time, s.raw.get("MICOM_GEAR_P"), age, accuracy));
         if (k < 0) return;
         plugReminder(p, s, places[k].name, k == places.length - 1);
         final ChargePlan want = FullChargeControl.keep(this, places[k]);
@@ -315,7 +330,7 @@ public final class Monitor extends Service {
         }
         final Changes ch = Changes.between(ChargePlan.fromCar(s), want);
         if (ch.none()) {
-            notice(here + ": the car already has " + want.name + "'s settings");
+            notice(here + " \u00b7 nothing to change");
             return;
         }
         final Context ctx = this;
@@ -375,21 +390,19 @@ public final class Monitor extends Service {
     }
 
     private void logRaw(Snapshot s) {
-        StringBuilder b = new StringBuilder();
-        for (Map.Entry<String, Integer> e : s.raw.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append(' ');
+        Map<String, String> now = new java.util.LinkedHashMap<String, String>();
+        for (Map.Entry<String, Integer> e : s.raw.entrySet()) now.put(e.getKey(), String.valueOf(e.getValue()));
         // groups as name=a:b:c, so the charge settings' raw values can be checked too
         for (Map.Entry<String, int[]> e : s.groups.entrySet()) {
-            b.append(e.getKey()).append('=');
+            StringBuilder b = new StringBuilder();
             int[] v = e.getValue();
             for (int i = 0; i < v.length; i++) b.append(i > 0 ? ":" : "").append(v[i]);
-            b.append(' ');
+            now.put(e.getKey(), b.toString());
         }
-        String now = b.toString();
-        if (now.equals(lastRaw)) return;
-        lastRaw = now;
         File f = new File(getFilesDir(), "signals.csv");
-        if (f.length() > 2_000_000) f.renameTo(new File(getFilesDir(), "signals.1.csv"));
-        new FileStore(getFilesDir()).append("signals.csv", s.time + "," + s.state + "," + now.trim());
+        boolean newFile = f.length() > 2_000_000 && f.renameTo(new File(getFilesDir(), "signals.1.csv")) || f.length() == 0;
+        String line = raw.line(s.time, String.valueOf(s.state), now, newFile);
+        if (line != null) new FileStore(getFilesDir()).append("signals.csv", line);
     }
 
     /** files in the app's own data folder */

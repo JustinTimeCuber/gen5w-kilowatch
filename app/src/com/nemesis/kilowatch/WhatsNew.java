@@ -11,15 +11,19 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.2";
+    static final String ID = "0.2.3-4";
     static final String[] LINES = {
-        "The Energy page has a new layout, and moves smoothly.",
-        "Tap its chart for this drive, or for mi/kWh along the way.",
-        "Its range turns amber if you're using more than the car expects.",
-        "Your car in its own color: Settings > Changing settings.",
-        "A star key can open the Energy page, and a long press can do more.",
-        "Fixed: star keys were reset by a restart or a long press.",
-        "If yours were reset, set them again: Settings > Keys and pop-ups.",
+        "Change your limits with one tap on them: Charging or Plan page.",
+        "Charging away from home: enter the price, and it's remembered.",
+        "Summer and winter prices, and holidays: Plan, Edit, a place, Cost.",
+        "Off-peak hours can be filled in from the hours in Cost.",
+        "Open Kilowatch when you park at home: Settings > Keys and pop-ups.",
+        "Energy page: power coming back shows with a minus.",
+        "Smart charging sends its hours again if the car missed them.",
+        "Turning changes off puts back limits from 100% once or a stop.",
+        "With HMG-API, both star keys are set in the car's button settings.",
+        "Battery size by your drives, to compare: Settings > Rates and battery.",
+        "Ioniq 6: the charge port can be closed too, since 0.2.2.",
     };
 
     /** true once after an update that brought new LINES */
