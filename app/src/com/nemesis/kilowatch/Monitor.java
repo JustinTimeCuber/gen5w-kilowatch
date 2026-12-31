@@ -367,7 +367,7 @@ public final class Monitor extends Service {
         if (!p.getBoolean("wakeWarn", true)) { wakes = null; return; }
         if (wakes == null) wakes = new com.nemesis.kilowatch.core.Wakes(p.getString("wakes", ""));
         boolean was = wakes.open;
-        boolean tell = wakes.step(s.time, s.carOn);
+        boolean tell = wakes.step(s.time, s.carOn, s.asleep ? Float.NaN : s.soc);
         if (wakes.open && !was) CarWriter.log(this, "the head unit was woken " + wakes.count + " times in 24 hours while parked");
         saveWakes(this);
         if (tell) StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: Something keeps waking your car while it's parked. Open Kilowatch to see more.", 2);

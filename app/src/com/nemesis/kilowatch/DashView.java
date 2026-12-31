@@ -5201,7 +5201,8 @@ final class DashView extends View {
         card(440, 150, 1480, 582);
         sign(com.nemesis.kilowatch.core.Say.NOTICE, 520, 216, 30);
         text("Something keeps waking your car", 576, 210, 38, TEXT, light, Paint.Align.LEFT);
-        text(Monitor.wakes.count + " times in 24 hours while parked", 576, 250, 28, DIM, regular, Paint.Align.LEFT);
+        int drop = (int) Monitor.wakes.drop;
+        text(Monitor.wakes.count + " times in 24 hours while parked" + (drop >= com.nemesis.kilowatch.core.Wakes.MUCH ? " \u00b7 the main battery dropped " + drop + "%" : ""), 576, 250, 28, DIM, regular, Paint.Align.LEFT);
         wrap("This could strain the 12V battery. It's often a home automation or app checking the car through Bluelink or Kia Connect: set it to check less often. It could also be another mod or package you installed.", 490, 318, 940, 28, TEXT);
         text("Kilowatch doesn't wake the head unit.", 490, 446, 26, DIM, regular, Paint.Align.LEFT);
         button("Don't warn me again", 490, 482, 830, 546, false, true, new Runnable() { public void run() {

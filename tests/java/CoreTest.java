@@ -602,12 +602,12 @@ public class CoreTest {
     static boolean parked(Wakes[] w, long t0, double hours, int every, boolean restarts) {
         for (long t = t0 + 5000; t < t0 + (long) (hours * 3600000L); t += every * 60000L) {
             if (restarts) { String s = w[0].save(); if (s != null) keptWakes = s; w[0] = new Wakes(keptWakes); }   // the head unit starts anew
-            for (long x = 0; x < 240000 && x < every * 60000L - 100000; x += 5000) if (w[0].step(t + x, false)) check(false, "woken: nothing said to an empty car");
+            for (long x = 0; x < 240000 && x < every * 60000L - 100000; x += 5000) if (w[0].step(t + x, false, Float.NaN)) check(false, "woken: nothing said to an empty car");
         }
         return w[0].open;
     }
     static String keptWakes = "";
-    static long driven(Wakes w, long t, int min) { for (int i = 0; i < min * 12; i++) w.step(t += 5000, true); return t; }
+    static long driven(Wakes w, long t, int min) { for (int i = 0; i < min * 12; i++) w.step(t += 5000, true, Float.NaN); return t; }
 
     /** a parked car woken again and again (Wakes): the owner's openHAB, not the head unit's own wake-ups */
     static void wakes() {
@@ -618,8 +618,8 @@ public class CoreTest {
             long t = driven(w[0], t0 + 25 * 3600000L, 20); keptWakes = String.valueOf(w[0].save());
             check(!parked(w, t, 2.9, 5, k == 1), "woken: the first hours after parking don't count");
             check(parked(w, t + 3 * 3600000L, 3, 5, k == 1) && w[0].count >= Wakes.MANY, "woken: every 5 minutes: noticed (" + w[0].count + ")");
-            check(w[0].step(t + 7 * 3600000L, true) && !w[0].step(t + 7 * 3600000L + 5000, true), "woken: said once, with the car on");
-            check(!new Wakes(w[0].save()).step(t + 7 * 3600000L + 9000, true), "woken: not said again after a restart");
+            check(w[0].step(t + 7 * 3600000L, true, Float.NaN) && !w[0].step(t + 7 * 3600000L + 5000, true, Float.NaN), "woken: said once, with the car on");
+            check(!new Wakes(w[0].save()).step(t + 7 * 3600000L + 9000, true, Float.NaN), "woken: not said again after a restart");
             check(w[0].open, "woken: open until it's seen");
             w[0].seen(t + 7 * 3600000L); keptWakes = String.valueOf(w[0].save());
             check(!parked(w, t + 11 * 3600000L, 24, 5, k == 1), "woken: not again within a week");
@@ -634,8 +634,18 @@ public class CoreTest {
         }
         check(!w[0].open && w[0].count == 0, "woken: a usual month, no warning");
         w[0] = new Wakes(""); t = driven(w[0], t0, 10); parked(w, t + 3 * 3600000L, 3, 5, false);
-        check(!w[0].step(t + 5 * 86400000L, true) && !w[0].open, "woken: long over: not said any more");
-        check(!new Wakes("x;y").open && !new Wakes("1;2;3;4;1;0;z").open, "woken: a broken note is no warning");
+        check(!w[0].step(t + 5 * 86400000L, true, Float.NaN) && !w[0].open, "woken: long over: not said any more");
+        w[0] = new Wakes(""); t = t0;   // 59 % at parking, the head unit woken every 5 min, only some readings with a level; 53.5 % at the next drive
+        for (int i = 0; i < 20; i++) w[0].step(t += 5000, true, 59);
+        for (int i = 1; i < 300; i++) { String s = w[0].save(); if (s != null) keptWakes = s; w[0] = new Wakes(keptWakes); w[0].step(t + i * 300000L, false, i % 9 == 0 ? 59 - i / 60 * .5f : i % 2 == 0 ? 0 : Float.NaN); }
+        w[0].step(t + 26 * 3600000L, true, 53.5f);
+        check(w[0].open && w[0].drop == 5.5f, "woken: the battery's drop while parked (" + w[0].drop + ")");
+        for (int i = 0; i < 200; i++) w[0].step(t + 26 * 3600000L + i * 5000, true, 53.5f - i / 10 * .5f);
+        check(w[0].drop == 5.5f, "woken: driving isn't part of it");
+        w[0] = new Wakes(""); for (int i = 0; i < 20; i++) w[0].step(t0 + i * 5000, true, 40);
+        for (int i = 1; i < 200; i++) w[0].step(t0 + i * 300000L, false, i < 60 ? 40 : 80 - i / 60 * .5f);
+        check(w[0].open && w[0].drop <= 1.5f, "woken: a charge in between isn't a drop (" + w[0].drop + ")");
+        check(!new Wakes("x;y").open && !new Wakes("1;2;3;4;1;0;5;6;z").open, "woken: a broken note is no warning");
     }
 
     /** without the switch: asked once, in Park, and only about a change nobody made at the screen */

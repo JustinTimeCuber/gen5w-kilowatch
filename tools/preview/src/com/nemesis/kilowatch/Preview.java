@@ -152,9 +152,9 @@ public final class Preview {
             {   // the parked car woken again and again (Wakes)
                 long was = Monitor.latest.time; Monitor.latest.time = System.currentTimeMillis();
                 long n = Monitor.latest.time;
-                Monitor.wakes = new com.nemesis.kilowatch.core.Wakes((n - 9 * 3600000L) + ";" + n + ";0;58;1;1;");
+                Monitor.wakes = new com.nemesis.kilowatch.core.Wakes((n - 9 * 3600000L) + ";" + n + ";0;58;1;1;59.0;5.5;");
                 shot(v, out, "30-woken"); tapOn(v, "OK"); draw(v); say("woken: seen", Monitor.wakes != null && !Monitor.wakes.open);
-                Monitor.wakes = new com.nemesis.kilowatch.core.Wakes((n - 9 * 3600000L) + ";" + n + ";0;58;1;1;"); draw(v); tapOn(v, "Don't warn me again");
+                Monitor.wakes = new com.nemesis.kilowatch.core.Wakes((n - 9 * 3600000L) + ";" + n + ";0;58;1;1;NaN;0.0;"); shot(v, out, "30-woken-no-drop"); tapOn(v, "Don't warn me again");
                 say("woken: not again", Monitor.wakes == null && !ctx.getSharedPreferences("settings", 0).getBoolean("wakeWarn", true));
                 ctx.getSharedPreferences("settings", 0).edit().remove("wakeWarn").remove("wakes").apply(); Monitor.latest.time = was;
             }
