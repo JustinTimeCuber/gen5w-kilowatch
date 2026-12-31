@@ -330,7 +330,7 @@ public final class Monitor extends Service {
         }
         final Changes ch = Changes.between(ChargePlan.fromCar(s), want);
         if (ch.none()) {
-            notice(here + ": the car already has " + want.name + "'s settings");
+            notice(here + " \u00b7 nothing to change");
             return;
         }
         final Context ctx = this;

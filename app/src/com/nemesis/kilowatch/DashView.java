@@ -1284,7 +1284,7 @@ final class DashView extends View {
         } else {
             item(live ? "Time left" : st[5], st[6], L, R, y, under, Float.isNaN(per) || s.soc >= 99 ? null : new Runnable() { public void run() { askReady(); } }); y += step;
             item(live ? "Added" : st[7], st[8], L, R, y, under, null); y += step;
-            item("Range", range + (now1 != null && !at.isEmpty() ? " \u00b7 " + at.replace(" " + Format.unit(s) + " at ", " at ") : ""), L, R, y, under, null); y += step;
+            item("Range", now1 != null && Float.isNaN(s.rangeKm) ? at.isEmpty() ? Format.DASH : at : range + (now1 != null && !at.isEmpty() ? " \u00b7 " + at.replace(" " + Format.unit(s) + " at ", " at ") : ""), L, R, y, under, null); y += step;
             if (!at.isEmpty() && now1 == null) { item("Range at " + to + "%", at.substring(0, at.indexOf(" at ")), L, R, y, under, null); y += step; }
         }
         if (!held.isEmpty()) { item("In the battery", held, L, R, y, under, null); y += step; }
@@ -1923,6 +1923,7 @@ final class DashView extends View {
     static int energyView;
     private int chartView = -1;
     private float usualLine = Float.NaN;      // on the efficiency chart, in its unit
+    private float effTop;                     // that chart's top, which moves in steps, not with every reading
     private float curveAvg, curveX, curveY, peakX, peakY, peakKw;
     private final float[] dot = new float[2];
     private Snapshot flowOf, chartOf;         // the reading the paths were made for
@@ -2072,9 +2073,11 @@ final class DashView extends View {
         text(energyView == 2 ? Float.isNaN(usualLine) ? "" : "Dotted line: your usual " + Format.num(usualLine, 1)
             : "Average " + Format.num(curveAvg, curveAvg < 10 ? 1 : 0) + " kW" + (peakKw >= 5 ? " \u00b7 peak " + Format.num(peakKw, 0) : ""), R, low(500), 28, DIM, regular, Paint.Align.RIGHT);
         if (energyView == 2 && !Float.isNaN(usualLine)) {
-            float uy = zero - (zero - top) * usualLine / axis.get(0);
+            // on whole pixels of the screen: between two of them it's drawn thicker or thinner, and it shimmered whenever it moved (an owner, 2026-12-30)
+            float uy = zero - (zero - top) * usualLine / axis.get(0), thick = Math.max(1, Math.round(2 * scale));
+            float ut = (Math.round(oy + uy * scale - thick / 2) - oy) / scale, ub = ut + thick / scale;
             p.setStyle(Paint.Style.FILL); p.setColor(DIM);
-            for (float ux = l; ux < R - 10; ux += 14) c.drawRect(ux, uy - 1, ux + 5, uy + 1, p);
+            for (float ux = l; ux < R - 10; ux += 14) c.drawRect(ux, ut, ux + 5, ub, p);
         }
         half(l, R, top - 10, zero, true);
         if (axis.get(1) < 0) half(l, R, zero, bottom + 10, false);
@@ -2354,7 +2357,7 @@ final class DashView extends View {
             if (i < n - 1 && (peak < 0 || chartKw[i] > chartKw[peak])) peak = i;   // not the one still being averaged
         }
         if (energyView == 2 && !Float.isNaN(usualLine)) up = Math.max(up, usualLine * 1.2f);
-        float[] to = { up * 1.08f, 0, chartKw[n - 1] };
+        float[] to = { effTop = com.nemesis.kilowatch.core.Power.top(fresh || !had ? 0 : effTop, up * 1.08f, s.miles ? 0.5f : 2), 0, chartKw[n - 1] };
         if (energyView < 2) {
             int[] scale = energyView == 0 ? Monitor.power.steady(up, down, s.time) : com.nemesis.kilowatch.core.Power.scale(up, down);
             to[0] = scale[0]; to[1] = scale[1];

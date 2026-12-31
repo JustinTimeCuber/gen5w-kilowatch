@@ -1421,6 +1421,8 @@ public class CoreTest {
         float[][] v = pw.series(t0 + 300 * 5000L);
         check(v.length == 132 && v[12] != null && v[12][0] == 20000 && v[131][0] == -40000, "energy page: ten minutes, the last is now");
         check(v[31] != null && v[37] == null && v[51][0] == 20000 && v[121] != null, "energy page: a long gap stays empty, one missed reading doesn't");
+        check(Power.top(0, 4.3f, 0.5f) == 4.5f && Power.top(4.5f, 4.45f, 0.5f) == 4.5f && Power.top(4.5f, 4.1f, 0.5f) == 4.5f && Power.top(4.5f, 3.9f, 0.5f) == 4.5f
+            && Power.top(4.5f, 3.4f, 0.5f) == 3.5f && Power.top(4.5f, 4.6f, 0.5f) == 5, "energy page: the efficiency chart's top stays put for small changes");
         check(Power.scale(21, 39)[0] == 50 && Power.scale(21, 39)[1] == -50 && Power.scale(0, 0)[0] == 2 && Power.scale(0, 0)[1] == 0, "energy page: the chart's scale");
         {   // the chart's past stays as it was: only the point under way changes, and it all slides left
             Power q = new Power();
