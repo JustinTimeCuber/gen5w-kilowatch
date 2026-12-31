@@ -4423,12 +4423,14 @@ final class DashView extends View {
         boolean allow = sp.getBoolean("allowChanges", true);
         check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting the car's settings back first, then off"
             : allow ? "Each change is sent when you tap it, and read back" : "Off: Kilowatch only reads", allow, new Runnable() { public void run() { switchChanges(); } });
-        if (allow) check("Keep the Battery Conditioning setting on", "Bluelink or Kia Connect commands may turn it off by mistake",
+        if (allow) check("Keep the Battery Conditioning setting on", "Bluelink or Kia Connect may turn it off",
             sp.getBoolean("keepConditioning", false), new Runnable() { public void run() { Monitor.keepSwitch(getContext(), !prefs().getBoolean("keepConditioning", false)); } });
         heading("On screen");
         opens("Car color", paints()[com.nemesis.kilowatch.core.CarPaint.index(paints(), sp.getString("carColor", null))].name, sub(1));
-        check("Look like ccNC", "Full screen, with its bars, theme and font", CcncLook.wanted(ctx), new Runnable() { public void run() { switchLook(); } });
-        note("If you change off-peak hours in ccNC, Smart charging leaves them alone until you next plug in.", DIM);
+        if (CcncLook.present(ctx)) {   // without ccNC it did nothing, ticked as it came (an owner took it for a bug, 2026-12-30)
+            check("Look like ccNC", CcncLook.wanted(ctx) && CcncLook.now == null ? "ccNC's theme can't be read right now" : "Full screen, with its bars, theme and font", CcncLook.wanted(ctx), new Runnable() { public void run() { switchLook(); } });
+            note("If you change off-peak hours in ccNC, Smart charging leaves them alone until you next plug in.", DIM);
+        }
         endList();
         guide("Covers everything Kilowatch can send to the car: charge limits, AC current, off-peak hours, departures, full charges, Stop charging and preconditioning. "
             + "The car keeps what it was sent after you switch this off.", 108);
@@ -4793,6 +4795,7 @@ final class DashView extends View {
 
     private void switchLook() {
         CcncLook.want(getContext(), !CcncLook.wanted(getContext()));
+        CarWriter.log(getContext(), "look like ccNC: " + (CcncLook.wanted(getContext()) ? "on" : "off") + (CcncLook.now != null ? ", shown" : ", own look shown"));
         look();
         if (lookChanged != null) lookChanged.run();
     }

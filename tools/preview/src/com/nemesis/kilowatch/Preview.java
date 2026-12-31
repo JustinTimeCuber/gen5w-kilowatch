@@ -120,6 +120,21 @@ public final class Preview {
             { float km = Monitor.latest.rangeKm; Monitor.latest.rangeKm = Float.NaN; Monitor.notice("Away from your places \u00b7 nothing to change"); shot(v, out, "11c-fast-charging-no-range"); Monitor.notice = null; Monitor.latest.rangeKm = km; }
             { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); SmartCharge.showTonight(com.nemesis.kilowatch.core.Tonight.build("Home", now - 3600000L, 38, 80, 65, 77.4f, 10.3f, now + 9 * 3600000L, null, null, java.util.TimeZone.getDefault())); shot(v, out, "11j-charging-with-a-plan"); SmartCharge.showTonight(null); android.os.SystemClock.now = k; }
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 637; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            {   // the ccNC checkbox: only with ccNC there, and what a tap does
+                android.content.SharedPreferences lq = v.getContext().getSharedPreferences("settings", 0);
+                int pg = v.page, sc = v.section; v.page = 3; v.section = 0; v.listY = 0;
+                shot(v, out, "8a-settings-without-ccnc"); say("without ccNC: no checkbox", !shows(v, "Look like ccNC"));
+                android.content.pm.PackageManager pm = v.getContext().packages; v.getContext().packages = new android.content.pm.PackageManager();
+                android.content.pm.PackageManager.ccnc = true; android.os.SystemClock.now += 31000;
+                shot(v, out, "8a-settings-ccnc-unread"); say("ccNC there, its theme not read: it says so", shows(v, "ccNC's theme can't be read right now"));
+                lq.edit().putString("ccncTheme", "nebula").apply(); v.look(); final int[] told = { 0 }; v.lookChanged = new Runnable() { public void run() { told[0]++; } };
+                tapOn(v, "Look like ccNC"); say("unticked: Kilowatch's own look, the window made again", CcncLook.now == null && !CcncLook.wanted(v.getContext()) && told[0] == 1);
+                shot(v, out, "8a-settings-ccnc-off"); say("the box is still there to go back", shows(v, "Look like ccNC") && shows(v, "Full screen, with its bars, theme and font"));
+                tapOn(v, "Look like ccNC"); say("ticked: ccNC's look again", CcncLook.now != null && told[0] == 2);
+                lq.edit().remove("ccncTheme").remove("ccncLook").apply(); CcncLook.show(v.getContext()); v.restyle(); v.lookChanged = null; v.listY = 0; v.page = pg; v.section = sc;
+                v.getContext().packages = pm;
+                android.content.pm.PackageManager.ccnc = false; android.os.SystemClock.now += 31000;
+            }
             {   // the kinds of pop-up (core/Say), each as it comes
                 String[][] w = { { "Kilowatch: Charging started again after the stop." }, { "Charge limits set: AC 80%, DC 100%", "Off-peak hours set" }, { "Sent charge limits AC 87%, DC 80%; the car now shows AC 90%, DC 80%" }, { "The EV service isn't answering: nothing sent." } };
                 Monitor.said = new Object[] { com.nemesis.kilowatch.core.Say.INFO, w[0][0] }; shot(v, out, "29-pop-info"); say("said while Kilowatch is open: its own pop-up", "Charging started again after the stop.".equals(v.popupTitle) && Monitor.said == null); v.popupTitle = null;
@@ -783,6 +798,13 @@ public final class Preview {
     static void say(String what, boolean ok) { System.out.println((ok ? "TAP ok   " : "AUDIT TAP FAIL ") + what); }
 
     /** a tap on what has this text on it, wherever it is; in a settings list, scrolled to first */
+    /** is this text on the screen */
+    static boolean shows(DashView v, String text) {
+        android.graphics.Audit.start();
+        v.onDraw(new Canvas(new BufferedImage(v.width, v.height, BufferedImage.TYPE_INT_ARGB)));
+        return android.graphics.Audit.where(text) != null;
+    }
+
     static void tapOn(DashView v, String text) {
         draw(v);
         for (float y = v.listY = 0; ; y += 200) {
