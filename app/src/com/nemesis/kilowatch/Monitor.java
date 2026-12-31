@@ -358,31 +358,45 @@ public final class Monitor extends Service {
         for (int i = 0; i < 3; i++) StarKey.toast(this, "Kilowatch: " + msg);
     }
 
-    private com.nemesis.kilowatch.core.KeepConditioning keep;
-    private boolean keepOn;
+    /** the battery conditioning setting, watched (core/KeepConditioning); null: not yet, or changes are off */
+    static com.nemesis.kilowatch.core.KeepConditioning keep;
 
-    /** Settings > Changing settings: battery conditioning back on if it went off while nobody was in the car (core/KeepConditioning) */
+    /** found off with nobody there to turn it off: back on (Settings > Changing settings), or the owner is asked, in Park */
     private void keepConditioning(Snapshot s) {
         final SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
-        boolean on = p.getBoolean("keepConditioning", false) && CarWriter.allowed(this);
-        // switched on just now: that's asking for it, also if it's off at the moment
-        if (on && !keepOn) keep = new com.nemesis.kilowatch.core.KeepConditioning(p.getBoolean("keepWanted", true));
-        keepOn = on;
-        if (!on) { if (!p.getBoolean("keepConditioning", false) && p.contains("keepWanted")) p.edit().remove("keepWanted").apply(); return; }
+        if (!CarWriter.allowed(this)) { keep = null; return; }
+        boolean on = p.getBoolean("keepConditioning", false);
+        if (keep == null) keep = new com.nemesis.kilowatch.core.KeepConditioning(p.getBoolean("keepWanted", on));
         ChargePlan now = ChargePlan.fromCar(s), want = new ChargePlan();
-        boolean send = keep.step(now.conditioning, s.carOn, s.carOn || screenOn(this), android.os.SystemClock.elapsedRealtime());
-        if (keep.wanted != p.getBoolean("keepWanted", true) || !p.contains("keepWanted")) p.edit().putBoolean("keepWanted", keep.wanted).apply();
-        if (!send) return;
+        int what = keep.step(now.conditioning, s.carOn, s.carOn || screenOn(this), s.park, on, android.os.SystemClock.elapsedRealtime());
+        saveKeep(this);
+        if (what == com.nemesis.kilowatch.core.KeepConditioning.ASK) {
+            CarWriter.log(this, "battery conditioning went off with nobody at the screen: asking");
+            try { if (!fast && screenOn(this)) StarKey.open(this, true); } catch (Throwable t) { CarWriter.log(this, "asking about conditioning: " + HevSource.root(t)); }
+        } else if (what == com.nemesis.kilowatch.core.KeepConditioning.TELL)
+            StarKey.toast(this, "Kilowatch: Battery conditioning was turned off. You can turn it back on when you park.");
+        if (what != com.nemesis.kilowatch.core.KeepConditioning.SEND) return;
         want.conditioning = 1;
         final Changes ch = Changes.between(now, want);
         final Context ctx = this;
         new Thread(new Runnable() {
             public void run() {
-                CarWriter.log(ctx, "battery conditioning went off while the car was off: turning it back on");
+                CarWriter.log(ctx, "battery conditioning went off with nobody at the screen: turning it back on");
                 List<String> r = CarWriter.send(ctx, new HevSource(), ch);
                 if (r.contains("Battery conditioning on")) StarKey.toast(ctx, "Kilowatch: Battery conditioning was off. It's back on.");
             }
         }, "kilowatch-conditioning").start();
+    }
+
+    static void saveKeep(Context c) {
+        SharedPreferences p = c.getSharedPreferences("settings", MODE_PRIVATE);
+        if (keep != null && (!p.contains("keepWanted") || keep.wanted != p.getBoolean("keepWanted", false))) p.edit().putBoolean("keepWanted", keep.wanted).apply();
+    }
+
+    /** the switch: turned on, it's asking for it, also if it's off at the moment */
+    static void keepSwitch(Context c, boolean on) {
+        c.getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("keepConditioning", on).apply();
+        if (on && keep != null) { keep.wanted = true; saveKeep(c); }
     }
 
     /** every line of CarWriter.send's read-back says the car took it */

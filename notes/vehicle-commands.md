@@ -130,7 +130,9 @@ Added 2026-12-08 (owner's request: "settings the stock screen doesn't make easy"
   changes"): the same setter, only ever with 2 (on). Sent once READY for 10 s, if it went off with nobody there; three times
   a drive at most, 20 s apart; read back, logged, and the car's pop-up says so. Off as it's seen happening (two readings within
   15 s) with the car or the screen on is the owner's choice: left alone until it's on again. A change from the phone while the
-  screen is on is therefore left alone too. Not on a car yet; to see there: when Bluelink's change reaches the car.
+  screen is on is therefore left alone too. Without the switch (Nick, the same evening) the owner is asked instead: once a start, 10 s
+  after it reads off, in Park only (Kilowatch opens, as for the cost of a charge); set off sooner, one notice from the car and the
+  question at the next stop. "Yes, leave it off" ends it until it's on again. Not on a car yet; to see there: when Bluelink's change reaches the car.
 
 ## Conditioning status: reads only (BatteryInfo)
 

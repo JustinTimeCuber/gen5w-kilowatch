@@ -755,6 +755,7 @@ final class DashView extends View {
             costOf = ChargeCost.open(getContext());
         if (costOf != null && !parkedNow() && ChargeCost.ask(getContext()).asking == costOf.start) costOf = null;   // driving off: asked again at the next stop
         if (costOf != null && a == null) paidSheet(costOf);
+        else if (a == null && !(page == 0 && newsWanted()) && condAsked()) condSheet();
         unshift(E / 2);
         pressed(t);   // tap targets are kept in the view's own coordinates
         canvas.restore();
@@ -4362,7 +4363,7 @@ final class DashView extends View {
         check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting the car's settings back first, then off"
             : allow ? "Each change is sent when you tap it, and read back" : "Off: Kilowatch only reads", allow, new Runnable() { public void run() { switchChanges(); } });
         if (allow) check("Keep battery conditioning on", "Back on if Bluelink or Kia Connect turned it off",
-            sp.getBoolean("keepConditioning", false), flip("keepConditioning", false));
+            sp.getBoolean("keepConditioning", false), new Runnable() { public void run() { Monitor.keepSwitch(getContext(), !prefs().getBoolean("keepConditioning", false)); } });
         heading("On screen");
         opens("Car color", paints()[com.nemesis.kilowatch.core.CarPaint.index(paints(), sp.getString("carColor", null))].name, sub(1));
         check("Look like ccNC", "Full screen, with its bars, theme and font", CcncLook.wanted(ctx), new Runnable() { public void run() { switchLook(); } });
@@ -5093,6 +5094,38 @@ final class DashView extends View {
     float payRate, payTotal, payHour;
 
     /** what a charge costs: asked at a charger away from the owner's places (ChargeCost), or opened from the charge's page */
+    /** battery conditioning found off, and nothing else open: only in Park; driven off, it's asked again at the next start */
+    private boolean condAsked() {
+        return Monitor.keep != null && Monitor.keep.open && popupTitle == null && !editing && presetIdx < 0 && !tonightOpen && !powerOpen && !supportOpen
+            && Backups.found == null && race == null && parkedNow();
+    }
+
+    /** "Did you turn it off?" (Nick, 2026-12-30), with Keep battery conditioning on as the suggestion */
+    private void condSheet() {
+        final Context ctx = getContext();
+        final Runnable leave = new Runnable() { public void run() { if (Monitor.keep != null) { Monitor.keep.leaveOff(); Monitor.saveKeep(ctx); } } };
+        wayBack = leave;
+        dim(0xB8040A0E);
+        hit(-E / 2, 0, lw - E / 2, H, null);
+        r.set(440, 130, 1480, 590); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(440, 130, 1480, 590);
+        text("Did you turn off battery conditioning?", 490, 208, 38, TEXT, light, Paint.Align.LEFT);
+        float y = wrap("It was on the last time you used the car. Changing preconditioning in Bluelink or Kia Connect can turn it off.", 490, 268, 940, 28, TEXT);
+        wrap("While it's off, the car won't warm the battery for a fast charge.", 490, y + 14, 940, 28, DIM);
+        button("Yes, leave it off", 490, 490, 760, 554, false, true, leave);
+        button("Turn it on", 780, 490, 980, 554, false, true, new Runnable() { public void run() { condOn(); } });
+        button("Turn it on and keep it on", 1000, 490, 1430, 554, true, true, new Runnable() { public void run() { Monitor.keepSwitch(ctx, true); condOn(); } });
+    }
+
+    private void condOn() {
+        Snapshot s = Monitor.latest;
+        if (s == null) return;
+        if (Monitor.keep != null) Monitor.keep.open = false;   // the answer; if the car doesn't take it, it's asked again
+        ChargePlan w = new ChargePlan();
+        w.name = "Battery conditioning on"; w.conditioning = 1;
+        open(ChargePlan.fromCar(s), w);
+    }
+
     private void paidSheet(final Sessions.Session x) {
         final Context ctx = getContext();
         final boolean asked = ChargeCost.ask(ctx).asking == x.start, now = Monitor.sessions != null && Monitor.sessions.current() == x, keep = ChargeCost.remembers(ctx, x), dc = x.fast();
