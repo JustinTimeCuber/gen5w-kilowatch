@@ -5257,52 +5257,11 @@ final class DashView extends View {
         for (int i = 0; i < WhatsNew.LINES.length; i++) {
             String[] w = WhatsNew.LINES[i];
             float l = i % 2 == 0 ? 560 : 1210, y = 128 + i / 2 * 170;
-            newsPicture(w[0], l + 62, y);
-            text(w[1], l + 158, y - 4, 32, TEXT, regular, Paint.Align.LEFT);
-            text(w[2], l + 158, y + 34, 26, DIM, regular, Paint.Align.LEFT);
+            text(w[0], l, y - 4, 34, TEXT, regular, Paint.Align.LEFT);
+            text(w[1], l, y + 38, 28, DIM, regular, Paint.Align.LEFT);
             if (i / 2 < 2) hair(l, l + 580, y + 84);
         }
         button("OK", 1560, 588, 1790, 660, true, true, done);
-    }
-
-    /** a piece of the app itself for each thing that's new, about 124 wide, its middle at x, y */
-    private void newsPicture(String what, float x, float y) {
-        p.setShader(null); p.setStyle(Paint.Style.FILL);
-        if (what.equals("limit")) {   // the charging bar and its handle
-            p.setColor(0xFF1B2631); r.set(x - 62, y - 15, x + 62, y + 15); c.drawRoundRect(r, 8, 8, p);
-            p.setColor(CYAN); r.set(x - 62, y - 15, x + 8, y + 15); c.drawRoundRect(r, 8, 8, p); c.drawRect(x - 10, y - 15, x + 8, y + 15, p);
-            p.setColor(TEXT); r.set(x + 31, y - 25, x + 37, y + 25); c.drawRoundRect(r, 3, 3, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setStrokeCap(Paint.Cap.ROUND);
-            for (int k = -1; k <= 1; k += 2) { c.drawLine(x + 34 + k * 11, y - 5, x + 34 + k * 16, y, p); c.drawLine(x + 34 + k * 16, y, x + 34 + k * 11, y + 5, p); }
-        } else if (what.equals("price")) {   // the button under the car
-            p.setColor(0xFF1B2631); r.set(x - 62, y - 27, x + 62, y + 27); c.drawRoundRect(r, 27, 27, p);
-            text("$0.56", x, y + 10, 28, TEXT, medium, Paint.Align.CENTER);
-        } else if (what.equals("seasons")) {   // a sun and a snowflake
-            p.setColor(AMBER); c.drawCircle(x - 32, y, 10, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setStrokeCap(Paint.Cap.ROUND);
-            for (int k = 0; k < 8; k++) { float a = (float) Math.cos(Math.PI / 4 * k), b = (float) Math.sin(Math.PI / 4 * k); c.drawLine(x - 32 + a * 17, y + b * 17, x - 32 + a * 23, y + b * 23, p); }
-            p.setColor(BLUE);
-            for (int k = 0; k < 6; k++) {   // an arm, and a small branch each way near its end
-                double at = Math.PI / 3 * k - Math.PI / 2;
-                float a = (float) Math.cos(at), b = (float) Math.sin(at), mx = x + 32 + a * 13, my = y + b * 13;
-                c.drawLine(x + 32, y, x + 32 + a * 23, y + b * 23, p);
-                for (int m = -1; m <= 1; m += 2) c.drawLine(mx, my, mx + (float) Math.cos(at + m * 0.75) * 8, my + (float) Math.sin(at + m * 0.75) * 8, p);
-            }
-        } else if (what.equals("home")) {
-            p.setColor(TEXT); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
-            path.reset(); path.moveTo(x - 32, y - 1); path.lineTo(x, y - 28); path.lineTo(x + 32, y - 1); c.drawPath(path, p);
-            path.reset(); path.moveTo(x - 23, y - 6); path.lineTo(x - 23, y + 27); path.lineTo(x + 23, y + 27); path.lineTo(x + 23, y - 6); c.drawPath(path, p);
-            p.setStyle(Paint.Style.FILL); p.setColor(CYAN);
-            path.reset(); path.moveTo(x + 4, y - 11); path.lineTo(x - 10, y + 8); path.lineTo(x - 1, y + 8); path.lineTo(x - 4, y + 21); path.lineTo(x + 10, y + 2); path.lineTo(x + 1, y + 2); path.close(); c.drawPath(path, p);
-        } else if (what.equals("smart")) smartMark(x, y, 84, false);
-        else {   // a server: three units, a light on each
-            for (int k = -1; k <= 1; k++) {
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(TEXT);
-                r.set(x - 32, y + k * 20 - 8, x + 32, y + k * 20 + 8); c.drawRoundRect(r, 4, 4, p);
-                p.setStyle(Paint.Style.FILL); p.setColor(GREEN); c.drawCircle(x + 22, y + k * 20, 3, p);
-            }
-        }
-        p.setStyle(Paint.Style.FILL);
     }
 
     // ---------------------------------------------------------------- touch

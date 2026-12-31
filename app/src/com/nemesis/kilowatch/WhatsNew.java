@@ -11,15 +11,15 @@ import android.content.SharedPreferences;
 final class WhatsNew {
     private WhatsNew() { }
 
-    static final String ID = "0.2.3-7";
-    /** the six that most owners notice: a picture (DashView.newsPicture), what it is, and a few words. Everything is in the release notes, a scan away (Nick, 2026-12-30) */
+    static final String ID = "0.2.3-8";
+    /** the six that most owners notice: what it is, and a few words. No pictures: a new version is only new words. Everything is in the release notes, a scan away (Nick, 2026-12-30) */
     static final String[][] LINES = {
-        { "limit", "Tap your limits", "Change them where you see them" },
-        { "price", "Charging away", "Enter the price once, it's kept" },
-        { "seasons", "Summer and winter", "Prices for each, and holidays" },
-        { "home", "Open at home", "Settings > Keys and pop-ups" },
-        { "smart", "Smart charging", "Tries again if the car missed it" },
-        { "server", "Your own server", "Update it too: it's safer" },
+        { "Tap your limits", "Change them right where you see them" },
+        { "Charging away from home", "Enter a charger's price once" },
+        { "Summer and winter prices", "And holidays, for each place" },
+        { "Open at home", "Settings > Keys and pop-ups" },
+        { "Smart charging", "Tries again if the car missed its hours" },
+        { "Your own server", "Update it too: it's safer" },
     };
 
     /** "0.2.3" and "Test build 366" of "0.2.3-beta.366"; the second empty for a release */
