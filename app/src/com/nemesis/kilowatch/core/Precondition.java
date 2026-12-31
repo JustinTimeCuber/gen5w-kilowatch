@@ -142,7 +142,8 @@ public final class Precondition {
     /** follows the battery temperature while it warms, for the progress bar */
     public void track(Snapshot s, long now) {
         boolean warming = running(s) || phase == Phase.STARTING || phase == Phase.ON;
-        if (!warming) { learn(); startC = lastC = firstC = Integer.MIN_VALUE; return; }
+        // a fast charge warms it by itself, and much faster: nothing to learn a warm-up's pace from
+        if (!warming || s != null && s.charging && s.fast) { learn(); startC = lastC = firstC = Integer.MIN_VALUE; return; }
         seenAt = now;
         int t = s == null ? Integer.MIN_VALUE : s.battTempC;
         if (t == Integer.MIN_VALUE) return;
