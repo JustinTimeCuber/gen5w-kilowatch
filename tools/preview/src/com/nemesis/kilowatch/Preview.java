@@ -309,7 +309,8 @@ public final class Preview {
         Monitor.latest = Decoder.decode(ac().set("CHG_STS", 0).set("OBC_ACPWRDIS", 0).set("CHARGING_INTEGRATED_REM_TIME", 0).set("STD_CHA", 0)
             .set("MICOM_GEAR_P", 0).set("BCM_CDM_STATE", 1), now);
         shot(v, out, "14c-charge-port-open-not-in-park");
-        v.newsDue = true; shot(v, out, "15-whats-new"); v.newsDue = false;
+        say("release notes: this version's, or the list for a test build", WhatsNew.link("0.2.3").endsWith("/releases/tag/v0.2.3") && WhatsNew.link("0.2.3-beta.365").endsWith("/releases") && WhatsNew.link("?").endsWith("/releases"));
+        v.newsVersion = "0.2.3-beta.367"; v.newsDue = true; shot(v, out, "15b-whats-new-beta"); v.newsQr = null; v.newsVersion = "0.2.3"; shot(v, out, "15-whats-new"); v.newsDue = false; v.newsVersion = null; v.newsQr = null;
         Monitor.latest = Decoder.decode(ac(), now);
         Monitor.notice = keep;
         v.page = 1; shot(v, out, "2-plan");

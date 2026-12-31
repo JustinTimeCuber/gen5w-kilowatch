@@ -53,7 +53,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3, all of it on the branch `test-0.2.3` to try first (Nick, 2026-12-29; no hurry to release): the HMG-API review's follow-ups (`notes/hmg-api-review.md`), Smart charging's resend, the cost of a charge, seasonal prices, Open at Home, power with its direction (#88). Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3, on `main` since 2026-12-30 (#95), to be tried on Nick's car before he releases it: the HMG-API review's follow-ups (`notes/hmg-api-review.md`), Smart charging's resend, the cost of a charge, seasonal prices, Open at Home, power with its direction (#88). Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`, and the server's own in `server/kilowatch_cloud.py`: nodiaque's Unraid image is built from `main` only when that one changes, so a bump goes in with the last of a release's server changes; `server/test_cloud.py` checks it), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -103,7 +103,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   Settings > Keys and pop-ups, `chargeEndPopup`, on by default). `core/PlugReminder` +
   `Monitor.plugReminder`: on a geofence arrival at an own place (not "Anywhere else"), unplugged
   and below `plugBelow` (default 50 %), the car's toast says so; read-only; `plugReminder`, off
-  by default, same section. `WhatsNew`: a card over the Charging page once after an update
+  by default, same section. `WhatsNew`: a screen of its own once after an update: six things in a few words each (no icons: too much to keep up, Nick), and a code for that version's release notes on GitHub, which have the rest (Nick, 2026-12-30). Preview `15-*`
   (`seenNews` = `WhatsNew.ID`; not on a fresh install), again from Settings > Help; change `ID`
   with `LINES` for each beta. The battery card's energy line (`core/Energy`: level x pack size,
   "≈", hidden while warming).

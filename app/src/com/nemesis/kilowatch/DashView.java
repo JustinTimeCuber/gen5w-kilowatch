@@ -3216,13 +3216,14 @@ final class DashView extends View {
      */
     void smartMark(float cx, float cy, float size, boolean tile) {
         float k = size / 512f, ox = cx - 256 * k, oy = cy - 256 * k;
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFF000000);   // or its shades are as faint as whatever was drawn before
         plain = com.nemesis.kilowatch.core.Skin.light();   // its light moon needs the dark tile
         if (tile || plain) {
             r.set(ox, oy, ox + 512 * k, oy + 512 * k);
             p.setShader(cachedDiag("tile" + (int) ox + "," + (int) oy + "," + (int) size, r.left, r.top, r.right, r.bottom, 0xFF1F2E3B, 0xFF0A1118));
             c.drawRoundRect(r, 112 * k, 112 * k, p);
             p.setShader(null);
-            p.setColor(0x1A3DC4E6); c.drawCircle(cx, cy, 170 * k, p);
+            p.setColor(0x1A3DC4E6); c.drawCircle(cx, cy, 170 * k, p); p.setColor(0xFF000000);
         }
         // the crescent: the long way round the moon's circle, back along the circle cut out of it
         path.reset();
@@ -5235,27 +5236,32 @@ final class DashView extends View {
         return newsDue;
     }
 
+    boolean[][] newsQr;   // package-visible for the preview, with this
+    String newsVersion;
+
     private void news() {
         final Runnable done = new Runnable() { public void run() {
             newsDue = false;
             try { WhatsNew.seen(getContext()); } catch (Throwable ignored) { }
         } };
         wayBack = done;
-        dim(0xB8040A0E);
-        hit(-E / 2, 0, lw - E / 2, H, done);
-        float h = 0;
-        for (String line : WhatsNew.LINES) h += wrapHeight(line, 850, 26) + 8;
-        float top = Math.max(16, (H - (250 + h)) / 2), bottom = Math.min(H - 16, top + 250 + h);
-        r.set(480, top, 1440, bottom); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
-        card(480, top, 1440, bottom);
-        text("What's new", 520, top + 64, 34, TEXT, light, Paint.Align.LEFT);
-        text("Kilowatch " + Cloud.version(getContext()), 520, top + 100, 26, DIM, regular, Paint.Align.LEFT);
-        float y = top + 150;
-        for (String line : WhatsNew.LINES) {
-            p.setColor(CYAN); c.drawCircle(530, y - 7, 4, p);
-            y = wrap(line, 548, y, 850, 26, TEXT) + 8;
+        dim(0xFF080D12);   // a screen of its own, not a card over another one
+        hit(-E / 2, 0, lw - E / 2, H, null);
+        final String[] v = WhatsNew.parts(newsVersion != null ? newsVersion : Cloud.version(getContext()));
+        text("What's new", 130, 108, 34, DIM, light, Paint.Align.LEFT);
+        text(v[0], 124, 226, 120, TEXT, light, Paint.Align.LEFT);
+        if (!v[1].isEmpty()) text(v[1], 130, 268, 26, DIM, regular, Paint.Align.LEFT);
+        if (newsQr == null) newsQr = Qr.encode(WhatsNew.link(v[1].isEmpty() ? v[0] : "").getBytes(), -1);
+        if (words == null) qrCode(c, newsQr, 130, 310, 270);   // in pixel mode there's no reading it
+        text(words == null ? "Full release notes" : "More on GitHub", 130, 626, 28, TEXT, regular, Paint.Align.LEFT);
+        for (int i = 0; i < WhatsNew.LINES.length; i++) {
+            String[] w = WhatsNew.LINES[i];
+            float l = i % 2 == 0 ? 560 : 1210, y = 128 + i / 2 * 170;
+            text(w[0], l, y - 4, 34, TEXT, regular, Paint.Align.LEFT);
+            text(w[1], l, y + 38, 28, DIM, regular, Paint.Align.LEFT);
+            if (i / 2 < 2) hair(l, l + 580, y + 84);
         }
-        button("OK", 1230, bottom - 84, 1400, bottom - 20, true, true, done);
+        button("OK", 1560, 588, 1790, 660, true, true, done);
     }
 
     // ---------------------------------------------------------------- touch
