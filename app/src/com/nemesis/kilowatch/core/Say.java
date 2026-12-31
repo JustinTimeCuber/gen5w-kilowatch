@@ -22,7 +22,7 @@ public final class Say {
     public static int of(String l) {
         if (l.startsWith("Stopped: ") || has(l, "Couldn't send", "couldn't do that", "isn't answering", "Can't read")) return ERROR;
         if (has(l, "the car shows", "the car now shows", "The car now shows", "the car took ", "Not sent", "not sent", "nothing sent", "switched off", "settings is off", "Can't st", "can't:", "hasn't started", "didn't",
-            "Left out", "in Park first", "no reading", "is starting", "goes on")) return NOTICE;
+            "Left out", "in Park first", "no reading", "is starting", "goes on", "keeps waking")) return NOTICE;
         if (l.matches("(Charge limits|Charging current|Off-peak hours|Departures) set.*|Battery Conditioning setting (on|off)|Charging stopped at .*|Limit lowered .*|Limits back .*|Charging again.*"
             + "|(Charge port: )?(The charge port is |Sent\\. The car reports ).*")) return DONE;
         return INFO;

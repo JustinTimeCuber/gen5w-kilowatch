@@ -762,6 +762,7 @@ final class DashView extends View {
         if (costOf != null && !parkedNow() && ChargeCost.ask(getContext()).asking == costOf.start) costOf = null;   // driving off: asked again at the next stop
         if (costOf != null && a == null) paidSheet(costOf);
         else if (a == null && !(page == 0 && newsWanted()) && condAsked()) condSheet();
+        else if (a == null && !(page == 0 && newsWanted()) && wakesAsked()) wakeSheet();
         unshift(E / 2);
         pressed(t);   // tap targets are kept in the view's own coordinates
         canvas.restore();
@@ -5182,6 +5183,31 @@ final class DashView extends View {
         button("Yes, leave it off", 490, 436, 760, 500, false, true, leave);
         button("Turn it on", 780, 436, 990, 500, false, true, new Runnable() { public void run() { condOn(); } });
         button("Turn it on and keep it on", 1010, 436, 1430, 500, true, true, new Runnable() { public void run() { Monitor.keepSwitch(ctx, true); condOn(); } });
+    }
+
+    private boolean wakesAsked() {
+        return Monitor.wakes != null && Monitor.wakes.open && popupTitle == null && !editing && presetIdx < 0 && !tonightOpen && !powerOpen && !supportOpen
+            && Backups.found == null && race == null && parkedNow();
+    }
+
+    /** the parked car is woken again and again (Nick, 2026-12-31): what it can do, and what it usually is */
+    private void wakeSheet() {
+        final Context ctx = getContext();
+        final Runnable ok = new Runnable() { public void run() { if (Monitor.wakes != null) { Monitor.wakes.seen(System.currentTimeMillis()); Monitor.saveWakes(ctx); } } };
+        wayBack = ok;
+        dim(0xB8040A0E);
+        hit(-E / 2, 0, lw - E / 2, H, null);
+        r.set(440, 150, 1480, 582); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(440, 150, 1480, 582);
+        sign(com.nemesis.kilowatch.core.Say.NOTICE, 520, 216, 30);
+        text("Something keeps waking your car", 576, 210, 38, TEXT, light, Paint.Align.LEFT);
+        int drop = (int) Monitor.wakes.drop;
+        text(Monitor.wakes.count + " times in 24 hours while parked" + (drop >= com.nemesis.kilowatch.core.Wakes.MUCH ? " \u00b7 the main battery dropped " + drop + "%" : ""), 576, 250, 28, DIM, regular, Paint.Align.LEFT);
+        wrap("This could strain the 12V battery. It's often a home automation or app checking the car through Bluelink or Kia Connect: set it to check less often. It could also be another mod or package you installed.", 490, 318, 940, 28, TEXT);
+        text("Kilowatch doesn't wake the head unit.", 490, 446, 26, DIM, regular, Paint.Align.LEFT);
+        button("Don't warn me again", 490, 482, 830, 546, false, true, new Runnable() { public void run() {
+            ok.run(); prefs().edit().putBoolean("wakeWarn", false).apply(); Monitor.wakes = null; } });
+        button("OK", 1230, 482, 1430, 546, true, true, ok);
     }
 
     private void condOn() {

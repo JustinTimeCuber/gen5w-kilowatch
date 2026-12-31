@@ -161,6 +161,7 @@ public final class Monitor extends Service {
             int n = sessions.dropFromZero();
             if (n > 0) CarWriter.log(this, "history: " + n + " charge from 0% taken out (the car was asleep and read 0)");
         }
+        if (clock) wakes(s);   // before the return below: a head unit woken in a sleeping car reads nothing
         if (s.asleep) {   // no readings: nothing is logged, compared or sent to the car on zeros
             Awake.tick(this, s);
             status = "car asleep";
@@ -356,6 +357,25 @@ public final class Monitor extends Service {
         CarWriter.log(this, "plug-in reminder: " + msg);
         // a toast lasts about 3.5 s; three in a row keep it up about 10 s, long enough to see while parking
         StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: " + msg, 3);
+    }
+
+    /** how often the parked car is woken (core/Wakes); null: not yet, or the owner doesn't want to hear about it */
+    static com.nemesis.kilowatch.core.Wakes wakes;
+
+    private void wakes(Snapshot s) {
+        SharedPreferences p = getSharedPreferences("settings", MODE_PRIVATE);
+        if (!p.getBoolean("wakeWarn", true)) { wakes = null; return; }
+        if (wakes == null) wakes = new com.nemesis.kilowatch.core.Wakes(p.getString("wakes", ""));
+        boolean was = wakes.open;
+        boolean tell = wakes.step(s.time, s.carOn, s.asleep ? Float.NaN : s.soc);
+        if (wakes.open && !was) CarWriter.log(this, "the head unit was woken " + wakes.count + " times in 24 hours while parked");
+        saveWakes(this);
+        if (tell) StarKey.say(this, com.nemesis.kilowatch.core.Say.NOTICE, "Kilowatch: Something keeps waking your car while it's parked. Open Kilowatch to see more.", 2);
+    }
+
+    static void saveWakes(Context c) {
+        String v = wakes == null ? null : wakes.save();
+        if (v != null) c.getSharedPreferences("settings", MODE_PRIVATE).edit().putString("wakes", v).apply();
     }
 
     /** the battery conditioning setting, watched (core/KeepConditioning); null: not yet, or changes are off */
