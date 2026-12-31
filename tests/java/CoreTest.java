@@ -598,6 +598,38 @@ public class CoreTest {
         for (int i = 0; i < 20; i++) check(!keepOn(k, 0, true, true, t += 5000), "keep conditioning: the choice to have it off survives a restart");
     }
 
+    /** a fast charge of 20 min from t: the battery's temperature is known after a minute; what was said */
+    static String fastCharge(ColdCharge k, long t, int temp, float soc, int setting, long last, boolean fast, int late) {
+        String said = null;
+        for (int i = 0; i < 240; i++) {
+            Snapshot s = new Snapshot(); s.time = t + i * 5000; s.charging = true; s.fast = fast; s.soc = soc + i / 20f; s.raw.put("EV_BATTERYCONDITIONING", setting);
+            if (i >= late) s.battTempC = temp + i / 24;
+            String x = k.step(s, last, "43\u00b0F");
+            if (x != null) { check(said == null, "cold fast charge: said once"); said = x; }
+        }
+        return said;
+    }
+
+    static void coldCharge() {
+        long t = 1798000000000L, day = 86400000L;
+        String x = fastCharge(new ColdCharge(), t, 6, 33, 2, 0, true, 12);
+        check(x != null && x.contains("43\u00b0F") && !x.contains("setting"), "cold fast charge: said (" + x + ")");
+        x = fastCharge(new ColdCharge(), t, 6, 33, 1, 0, true, 12);
+        check(x != null && x.contains("turn on the Battery Conditioning setting"), "cold fast charge: with the setting off, that first");
+        check(fastCharge(new ColdCharge(), t, 6, 33, 2, 0, false, 12) == null, "cold fast charge: not on AC");
+        check(fastCharge(new ColdCharge(), t, 10, 33, 2, 0, true, 12) == null, "cold fast charge: not from 10 C");
+        check(fastCharge(new ColdCharge(), t, 6, 75, 2, 0, true, 12) == null, "cold fast charge: not on a nearly full battery");
+        check(fastCharge(new ColdCharge(), t, 6, 33, 2, 0, true, 90) == null, "cold fast charge: too late to tell how it began");
+        check(fastCharge(new ColdCharge(), t, 6, 33, 2, 0, true, 999) == null, "cold fast charge: temperature not known");
+        check(fastCharge(new ColdCharge(), t, 6, 33, 2, t - 3 * day, true, 12) == null && fastCharge(new ColdCharge(), t, 6, 33, 2, t - 15 * day, true, 12) != null, "cold fast charge: every two weeks at most");
+        ColdCharge k = new ColdCharge(); Snapshot s = new Snapshot(); s.time = t - 1200000; s.condActive = 1; k.step(s, 0, "");
+        check(fastCharge(k, t, 6, 33, 2, 0, true, 12) == null, "cold fast charge: not after preconditioning on the way");
+        k = new ColdCharge(); k.tried(t - 900000);
+        check(fastCharge(k, t, 6, 33, 2, 0, true, 12) == null, "cold fast charge: nor when the owner tried and the car didn't");
+        s.time = t + 3600000; s.condActive = 0; k.step(s, 0, "");
+        check(fastCharge(k, t + day, 6, 33, 2, 0, true, 12) != null, "cold fast charge: said for the next one");
+    }
+
     /** parked from t0 for so many hours, woken every so many minutes for 4 min each; says if a warning came */
     static boolean parked(Wakes[] w, long t0, double hours, int every, boolean restarts) {
         for (long t = t0 + 5000; t < t0 + (long) (hours * 3600000L); t += every * 60000L) {
@@ -683,7 +715,7 @@ public class CoreTest {
             "Unplug the charger first: nothing sent.", "The car doesn't report the door open: nothing sent.", "Sent. If the port didn't open, unlock the car's doors and try again.", "Left out: departure 1.",
             "Charging again, to 80%. The car now shows limits of AC 90%, DC 80%.", "Kilowatch is starting: press the star key again in a moment.", "Kilowatch: no reading from the car yet", "Kilowatch: changing charge settings is off", "Kilowatch: Something keeps waking your car while it's parked. Open Kilowatch to see more." };
         String[] error = { "Stopped: SecurityException", "Couldn't send: x", "Couldn't send it: x", "The EV service isn't answering: nothing sent.", "Can't read the gear: nothing sent.", "Kilowatch: couldn't do that (x)" };
-        String[] info = { "The car already has these settings.", "The charge has ended.", "Nothing to change.", "Nothing to put back.", "Your limits go back when you unplug, or with \u201cPut limits back\u201d.", "Settings > Rates and battery turns it back on." };
+        String[] info = { "Kilowatch: Cold battery (43\u00b0F): this charge may be slow. Next time, precondition 20 to 30 minutes before.", "The car already has these settings.", "The charge has ended.", "Nothing to change.", "Nothing to put back.", "Your limits go back when you unplug, or with \u201cPut limits back\u201d.", "Settings > Rates and battery turns it back on." };
         for (String x : done) check(Say.of(x) == Say.DONE, "pop-up, done: " + x);
         for (String x : notice) check(Say.of(x) == Say.NOTICE, "pop-up, notice: " + x);
         for (String x : error) check(Say.of(x) == Say.ERROR, "pop-up, error: " + x);
@@ -2551,6 +2583,7 @@ public class CoreTest {
         plugReminder();
         keepConditioning();
         wakes();
+        coldCharge();
         askConditioning();
         said();
         energy();
