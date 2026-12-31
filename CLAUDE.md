@@ -219,7 +219,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
 - Energy page's layout (0.2.2; Nick, 2026-12-28; `notes/energy-page.md`): this drive's mi/kWh is the big number (from 2 mi, `Ride.ENOUGH_KM`, also in ccNC's widget; before, the kWh it used), units are in the table's headings, a part with nothing now and all
   drive is grey. The chart: blue over its line, green under it, no gradient along it. A tap anywhere on it goes from the last 10 minutes to this drive (kW over its time) to its mi/kWh
   (over its distance, dotted: the usual), kept in `energyView`; beside each part's name its own last 10 minutes on its own scale (`trends`; back on 2026-12-28, Nick missed them); the last two from `core/Ride`, in memory. Range is the car's own; ours only as a warning (`Ride.atRate`: under 90 % of the
-  car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`.
+  car's at the rate of the last 24 km). Older notes on this page's `GLOW` line and right card mean the look before. Preview `16j`-`16m`; test `CoreTest.ride`. The efficiency chart's top moves in steps (`Power.top`) and its dotted line is on whole pixels: it shimmered (an owner, 2026-12-30).
   What it uses now is "Total power" and the drivetrain keeps its name; what comes back is a minus and green (JustinTimeCuber's #88, 2026-12-29; it was "Going back in" and "Regen"): `Format.signed`, never "-0.0".
 - Energy page's motion (`core/Glide`, 0.2.2; Nick, 2026-12-28): a new reading's ribbons, battery colour and chart (scale and newest point) glide there in 0.7 s,
   never past it, done before the next reading. The ribbons' thickness glides with its sign (`flows`), not the kW: that would swell the other three on the way through
@@ -430,6 +430,9 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   defaults (Caddy) refuses it: the guide's Caddyfile adds two (checked off-car with openssl).
   `HomeAssistant` sends nothing before the first reading (it replaced the kept values with
   "unknown", and miles read as km) and connects again when its settings change.
+- The server's safety (0.2.3; Nick, 2026-12-30, as people began to use it; test class `Safe`): tries are counted by address, never by a header a visitor can make up: `X-Forwarded-For`'s last entry, only from a peer at a home address (`Handler.ip`), and
+  `TRIES_PEER` for all through one proxy; `Fly-Client-IP` only when hosted (until 0.2.3 anyone could send it and guess on). The owner account is only made from home (`at_home`). What a car sends goes through `plain`; anything new in the page through `e`, `fmt` or `number`.
+  The page runs one script (`SCRIPT`, by its hash in `CSP`): no `on...=` attributes, no second script. The link code isn't in the address. Passwords: scrypt with p=5, older ones stored again at the next sign-in. Not done: a second factor, an encrypted database.
 - Keep the checks quick (Nick, 2026-12-26: a build had grown to 8 min): the Smart charging test shortens the car's read-back wait (`CarWriter.readBack`, 4 s on the car) and `settle()` waits for our threads, not a fixed time;
   frames nobody looks at are worked out, not painted (`Preview.draw`, `Canvas.dry`); pictures are saved beside the drawing, so never draw on an image after `save`.
 - A build keeps some 40 screens for 14 days (Nick, 2026-12-28: it was 1,000 pictures, 308 MB): the main ones (`Preview.SAVE`) and any that failed a check; all are still drawn and checked. A new page's main picture goes on that list; `KW_SAVE=all`, or a run outside GitHub, saves every one. An AUDIT line fails the build since then; GitHub's machine needs Roboto for that (it had none, and 101 checks failed there unseen).
@@ -495,8 +498,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   firmware since (`notes/dc-charging.md`): the telematics CAN service (`tm_hscan_service`) has the
   charger power the car's telematics app reports live (`ChargeInfo`, read only; `Decoder.dcPower`
   uses it first), and the body control service a derating flag ("power held back by the car").
-  Unit and whether an app may call the service: TO CHECK on AC at home (Help's "Charging
-  readings" line). The battery's own current and voltage may be in its diagnosis answers (the DC log stick). Range added (range now
+  An owner's photo (a US 2023 Ioniq 5 SEL, 2026-12-30): 234 kW at 34 %, 77 °F, without "Estimated", so read from the car, in kW, by the app. Which of the two readings, and against the charger's own screen: not known yet. The battery's own current and voltage may be in its diagnosis answers (the DC log stick). Range added (range now
   minus at plug-in, `Session.range0/range1`, in memory only) is shown with the energy added.
 - Lifetime AC/DC charge counts (a user's question, 2026-12-26): in the battery controller, `22 01 11`; no stock service has them and the car doesn't ask for them. Review in `notes/charge-counts.md`, the wider picture and next steps in `notes/diagnostic-reads-carryover.md`; asking ourselves isn't approved.
 - Long-term goal (Nick, 2026-12-27): suggestions from the owner's own history, `notes/suggestions.md`. Two rules come first: never leave the owner short of charge, never cost them more; unsure means
