@@ -5197,15 +5197,16 @@ final class DashView extends View {
         wayBack = ok;
         dim(0xB8040A0E);
         hit(-E / 2, 0, lw - E / 2, H, null);
-        r.set(440, 150, 1480, 526); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
-        card(440, 150, 1480, 526);
+        r.set(440, 150, 1480, 582); p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F171F); c.drawRoundRect(r, 18, 18, p);
+        card(440, 150, 1480, 582);
         sign(com.nemesis.kilowatch.core.Say.NOTICE, 520, 216, 30);
         text("Something keeps waking your car", 576, 210, 38, TEXT, light, Paint.Align.LEFT);
         text(Monitor.wakes.count + " times in 24 hours while parked", 576, 250, 28, DIM, regular, Paint.Align.LEFT);
-        wrap("This could strain the 12V battery. It's often a home automation or app checking the car through Bluelink or Kia Connect. Set it to check less often.", 490, 318, 940, 28, TEXT);
-        button("Don't warn me again", 490, 426, 830, 490, false, true, new Runnable() { public void run() {
+        wrap("This could strain the 12V battery. It's often a home automation or app checking the car through Bluelink or Kia Connect: set it to check less often. It could also be another mod or package you installed.", 490, 318, 940, 28, TEXT);
+        text("Kilowatch doesn't wake the head unit.", 490, 446, 26, DIM, regular, Paint.Align.LEFT);
+        button("Don't warn me again", 490, 482, 830, 546, false, true, new Runnable() { public void run() {
             ok.run(); prefs().edit().putBoolean("wakeWarn", false).apply(); Monitor.wakes = null; } });
-        button("OK", 1230, 426, 1430, 490, true, true, ok);
+        button("OK", 1230, 482, 1430, 546, true, true, ok);
     }
 
     private void condOn() {
