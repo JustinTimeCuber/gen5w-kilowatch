@@ -38,6 +38,7 @@
 **Preconditioning**
 - Warm the battery for a fast charge with one tap, no route needed
 - Shows the battery temperature and time left
+- Tells you if a fast charge starts on a cold battery, so you can warm it next time
 - Notices when the car's Battery Conditioning setting has turned itself off, which may be a bug when sending Bluelink or Kia Connect commands: asks you, or turns it back on by itself if you like
 
 ![Warming the battery](docs/mockups/conditioning.gif)
@@ -45,7 +46,7 @@
 **Limits and places**
 - Tap your limits to change them, in 1% steps, and the charging current with them
 - Off-peak hours and departures for each place; the cheapest hours can come straight from its prices
-- While it charges: drag the limit on the bar, tap the kW for the charging speed, or tap the time left to pick when it should be ready
+- While it charges: drag the limit on the bar, tap the kW for the charging speed, or tap the time left to pick when it should finish
 - One-tap presets, and *100% once* for a trip
 - Settings and prices for each place you charge, sent automatically when you arrive
 - Up to six time-of-use rates per place, with separate summer and winter prices and holidays if your plan has them
@@ -57,6 +58,7 @@
 **History**
 - Every charge with its energy, cost and power graph
 - Costs include AC charging losses, measured on your own car
+- Your battery's size measured from your drives, to compare with the car's figure
 - Monthly energy, cost, efficiency and battery care
 
 | Charge plan | Places |
@@ -67,7 +69,7 @@
 | **One drive** | **A regular trip** |
 | ![One drive: 22% more than usual, mostly climate](docs/mockups/drive.png) | ![A regular trip and its last drives](docs/mockups/trips.png) |
 | **Your driving** | |
-| ![Your driving: 17% more than usual, mostly by going faster](docs/mockups/driving.png) | |
+| ![Your driving: about 15% more than usual, mostly by going faster](docs/mockups/driving.png) | |
 
 **Works with [ccNC](https://github.com/JacobPantuso/ccnc-gen5w)**
 - Takes on ccNC's theme, font and wallpaper, full screen between its bars (switch it off in Settings > Changing settings)
@@ -77,6 +79,7 @@
 ![Kilowatch in ccNC's look](docs/mockups/ccnc.png)
 
 **More**
+- Warns you if something keeps waking the parked car, which could strain the 12V battery
 - ★ key shortcuts for preconditioning, the charge port or opening Kilowatch
 - Status page for your phone, behind a PIN
 - [Home Assistant](docs/home-assistant.md) over MQTT
@@ -90,7 +93,7 @@ The pictures are drawn off-car with made-up data.
 - Charge settings change only when you tap something, or through features you set up. For read-only, switch off *Let Kilowatch change charge settings* in Settings.
 - Commands go only through the car's own services, and [each one was reviewed](notes/vehicle-commands.md). The car's software isn't modified.
 - It never reads your VIN, serial numbers or Plug & Charge contract IDs.
-- Your position stays on the car and is never logged or sent.
+- Your position stays on the car and is never logged or sent. It remembers where your saved places are, and a charger once you give it a price; only a USB backup holds your places' positions.
 - The drive log stays on the head unit unless you export it, back it up, or set up your own server or Home Assistant. It keeps each drive's times, distance, energy, place names and how it was driven (average speed, hard starts and braking), not the route or a top speed. Switch it off or delete it in Settings > Help and privacy.
 
 ## Supported cars
@@ -133,7 +136,7 @@ Limits, hours and departures you chose yourself, or that a place set, stay as th
 ## Tips
 
 - **Save each place's spot while parked there:** Plan > *Edit*, tap the place, then *Save this spot*. Automatic settings and Smart charging need it.
-- **Preconditioning** needs the car on (READY), the car's *Battery Conditioning* setting on, and at least 20% battery.
+- **Preconditioning** needs the car on (READY), the car's *Battery Conditioning* setting on, and at least 20% battery. A cold battery can take 45 minutes or more, so start early.
 - **The phone page, Home Assistant and your server** need the head unit's Wi-Fi, which can make wireless CarPlay drop every minute or two.
 
 > [!CAUTION]
