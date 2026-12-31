@@ -565,6 +565,37 @@ public class CoreTest {
         check(Float.isNaN(r.kw(a, 77.4f)), "dc rate: nothing while AC charging (and it forgets)");
     }
 
+    /** the setting put back only when nobody was there to turn it off (KeepConditioning) */
+    static void keepConditioning() {
+        KeepConditioning k = new KeepConditioning(true);
+        long t = 0; int sent = 0;
+        for (int i = 0; i < 12; i++) if (k.step(1, true, true, t += 5000)) sent++;
+        check(sent == 0, "keep conditioning: on, nothing sent");
+        for (int i = 0; i < 12; i++) if (k.step(i < 6 ? 1 : 0, false, false, t += 5000)) sent++;
+        check(sent == 0 && k.wanted, "keep conditioning: off while the car is off: waits for the drive");
+        check(!k.step(0, false, true, t += 5000) && !k.step(0, true, true, t += 5000) && !k.step(0, true, true, t += 5000), "keep conditioning: not in the first 10 s of READY");
+        check(k.step(0, true, true, t += 5000), "keep conditioning: back on at the drive");
+        check(!k.step(1, true, true, t += 5000), "keep conditioning: once is enough");
+        check(!k.step(0, true, true, t += 5000) && !k.wanted, "keep conditioning: turned off by someone in the car: their choice");
+        for (int i = 0; i < 40; i++) if (k.step(0, i > 20, i > 18, t += 5000)) sent++;
+        check(sent == 0, "keep conditioning: and still is on the next drive");
+        k.step(1, true, true, t += 5000);
+        check(k.wanted, "keep conditioning: on again, kept again");
+        k = new KeepConditioning(true); t += 3600000;   // the head unit was off, and so was the setting when it came back
+        for (int i = 0; i < 700; i++) if (k.step(0, true, true, t += 5000)) sent++;
+        check(sent == 3, "keep conditioning: a car that doesn't take it gets it three times a drive (" + sent + ")");
+        k.step(0, false, false, t += 5000);
+        for (int i = 0; i < 5; i++) if (k.step(0, true, true, t += 5000)) sent++;
+        check(sent == 4, "keep conditioning: tried again the next drive");
+        t += 8 * 3600000L;   // the head unit slept from one drive to the next: no reading with the car off
+        for (int i = 0; i < 5; i++) if (k.step(0, true, true, t += 5000)) sent++;
+        check(sent == 5, "keep conditioning: a night asleep is a new drive too");
+        k = new KeepConditioning(true); k.step(1, true, true, t += 5000);
+        for (int i = 0; i < 20; i++) check(!k.step(-1, true, true, t += 5000), "keep conditioning: not read, nothing sent");
+        k = new KeepConditioning(false);
+        for (int i = 0; i < 20; i++) check(!k.step(0, true, true, t += 5000), "keep conditioning: the choice to have it off survives a restart");
+    }
+
     static void plugReminder() {
         check("At Home with 34% (below 50%): plug in?".equals(PlugReminder.message("Home", false, 34.4f, false, 50)), "plug reminder: below the level");
         check(PlugReminder.message("Home", false, 50f, false, 50) == null, "plug reminder: at the level, nothing");
@@ -2421,6 +2452,7 @@ public class CoreTest {
         chargeEnd();
         dcRate();
         plugReminder();
+        keepConditioning();
         energy();
         portDoor();
         habits();

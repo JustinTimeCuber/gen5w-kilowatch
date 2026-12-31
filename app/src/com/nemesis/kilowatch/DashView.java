@@ -4361,6 +4361,8 @@ final class DashView extends View {
         boolean allow = sp.getBoolean("allowChanges", true);
         check("Let Kilowatch change charge settings", allow && SmartCharge.offPending(ctx) ? "Putting the car's settings back first, then off"
             : allow ? "Each change is sent when you tap it, and read back" : "Off: Kilowatch only reads", allow, new Runnable() { public void run() { switchChanges(); } });
+        if (allow) check("Keep battery conditioning on", "Back on if Bluelink or Kia Connect turned it off",
+            sp.getBoolean("keepConditioning", false), flip("keepConditioning", false));
         heading("On screen");
         opens("Car color", paints()[com.nemesis.kilowatch.core.CarPaint.index(paints(), sp.getString("carColor", null))].name, sub(1));
         check("Look like ccNC", "Full screen, with its bars, theme and font", CcncLook.wanted(ctx), new Runnable() { public void run() { switchLook(); } });

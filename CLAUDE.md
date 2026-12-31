@@ -53,7 +53,7 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   serials. No manufacturer files in the repo. Image exceptions: `app/assets/car_top.png`
   (Ioniq 5, 2026-12-07) and `car_top_ev6.png` (EV6, 2026-12-26; shown when `ro.build.product` starts with `CVEV`, `DashView.carFile`; `car_top_ioniq6.png` for `CEEV`, with the charge port further forward), top-down renders
   the owner holds a license for; they aren't covered by the AGPL (`app/assets/NOTICE.md`). Another car's picture: 760 x 391, body spanning x 5-723 and y 28-318. No other manufacturer images.
-- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3, on `main` since 2026-12-30 (#95), to be tried on Nick's car before he releases it: the HMG-API review's follow-ups (`notes/hmg-api-review.md`), Smart charging's resend, the cost of a charge, seasonal prices, Open at Home, power with its direction (#88). Bump once per release, not per change (`VERSION`, the manifest,
+- Version: 0.2.2 released 2026-12-28 (star keys, car color, the Energy page; the charge port on an Ioniq 6: an owner confirmed on 0.2.2 that it opens and closes, so it's in 0.2.3's What's new); the next is 0.2.3, on `main` since 2026-12-30 (#95), to be tried on Nick's car before he releases it: the HMG-API review's follow-ups (`notes/hmg-api-review.md`), Smart charging's resend, the cost of a charge, seasonal prices, Open at Home, power with its direction (#88), Keep battery conditioning on (#99). Bump once per release, not per change (`VERSION`, the manifest,
   `kilowatch/mod.json`, and the server's own in `server/kilowatch_cloud.py`: nodiaque's Unraid image is built from `main` only when that one changes, so a bump goes in with the last of a release's server changes; `server/test_cloud.py` checks it), with `WhatsNew`'s `ID` and `LINES`. Builds come from GitHub Actions
   (`.github/workflows/build.yml`, owner's call 2026-12-15), not from a session: every push to
   `main` and every PR builds `<VERSION>-beta.<n>` with versionCode n = run number + 20 (above
@@ -175,6 +175,8 @@ Adding something is also the time to look for what it makes unnecessary. A reque
   (`tonightOpen`, `tonightSheet`: each night as the battery level, waiting flat, an eased rise while charging, flat at the end level; the night 9 PM-6 AM shaded; figures: time less waiting charged, tonight's limit, warm-up; gradients kept in `sheetShaders`) from the Charging page's headline chip and Settings > Smart
   charging. Test: `tests/test_smart.sh` (a week of nights against a stand-in car,
   `tests/smart`; CI).
+- Keep battery conditioning on (0.2.3; Nick, 2026-12-30; Settings > Changing settings, `keepConditioning`, off by default): Bluelink can leave the car's setting off; `core/KeepConditioning` puts it back at
+  the next drive, only if it went off with nobody at the screen (`keepWanted`). Never undoes the owner's own off. Rules in `notes/vehicle-commands.md`. Test: `CoreTest.keepConditioning`. Not on a car.
 - Battery size (`core/PackSize`, 2026-12-22, an EV6 owner's report: 43.3 kWh shown, 35.4 on OBD): `BMS_EVENERGYCAPA`
   is the size when new (77.4 whatever the wear). Every kWh uses `Snapshot.capacityKwh`: the owner's own size
   (`packOwn`, Settings > Rates and battery), else new x the car's battery health (`HS_BMS_SOH`, the telematics CAN

@@ -126,6 +126,11 @@ Added 2026-12-08 (owner's request: "settings the stock screen doesn't make easy"
   remote "warm the battery" would only reach a car that is on or charging. Ask first.
 - Coordination: the owner's HMG-API battery-conditioning mod turns the setting back on after
   Bluelink turns it off. With both, a Kilowatch "Off" can be undone by that mod.
+- "Keep battery conditioning on" (2026-12-30, 0.2.3; `core/KeepConditioning`; off by default, only with "allow
+  changes"): the same setter, only ever with 2 (on). Sent once READY for 10 s, if it went off with nobody there; three times
+  a drive at most, 20 s apart; read back, logged, and the car's pop-up says so. Off as it's seen happening (two readings within
+  15 s) with the car or the screen on is the owner's choice: left alone until it's on again. A change from the phone while the
+  screen is on is therefore left alone too. Not on a car yet; to see there: when Bluelink's change reaches the car.
 
 ## Conditioning status: reads only (BatteryInfo)
 

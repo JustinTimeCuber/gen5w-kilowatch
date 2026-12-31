@@ -38,6 +38,7 @@
 **Preconditioning**
 - Warm the battery for a fast charge with one tap, no route needed
 - Shows the battery temperature and time left
+- Can turn the car's Battery conditioning setting back on if Bluelink or Kia Connect turned it off (off until you turn it on)
 
 ![Warming the battery](docs/mockups/conditioning.gif)
 
