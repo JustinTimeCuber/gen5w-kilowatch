@@ -120,6 +120,14 @@ public final class Preview {
             { float km = Monitor.latest.rangeKm; Monitor.latest.rangeKm = Float.NaN; Monitor.notice("Away from your places \u00b7 nothing to change"); shot(v, out, "11c-fast-charging-no-range"); Monitor.notice = null; Monitor.latest.rangeKm = km; }
             { long k = android.os.SystemClock.now; android.os.SystemClock.now = k / 8000 * 8000 + 1000; shot(v, out, "11b-fast-charging-graph"); android.os.SystemClock.now += 4000; shot(v, out, "11i-range-added"); SmartCharge.showTonight(com.nemesis.kilowatch.core.Tonight.build("Home", now - 3600000L, 38, 80, 65, 77.4f, 10.3f, now + 9 * 3600000L, null, null, java.util.TimeZone.getDefault())); shot(v, out, "11j-charging-with-a-plan"); SmartCharge.showTonight(null); android.os.SystemClock.now = k; }
             if (System.getProperty("kw.anim") != null) { File fr = new File(out, "bar"); fr.mkdirs(); long t0 = android.os.SystemClock.now; for (int i = 0; i < 52; i++) { android.os.SystemClock.now = t0 + i * 50; shot(v, fr, String.format("f%02d", i)); } android.os.SystemClock.now = t0; } v.height = 637; shot(v, out, "tb-fast-charging-graph"); v.height = 720;
+            {   // battery conditioning found off at a start (KeepConditioning)
+                long was = Monitor.latest.time; Monitor.latest.time = System.currentTimeMillis();
+                Monitor.keep = new com.nemesis.kilowatch.core.KeepConditioning(true); Monitor.keep.open = true;
+                shot(v, out, "28-conditioning-off"); tapOn(v, "Yes, leave it off"); draw(v); say("left off: the question is gone", !Monitor.keep.open && !Monitor.keep.wanted);
+                Integer bc = Monitor.latest.raw.put("EV_BATTERYCONDITIONING", 2);   // on already: nothing goes out from here
+                Monitor.keep.open = true; draw(v); tapOn(v, "Turn it on and keep it on"); say("kept on: the switch is on", ctx.getSharedPreferences("settings", 0).getBoolean("keepConditioning", false) && Monitor.keep.wanted && !Monitor.keep.open);
+                ctx.getSharedPreferences("settings", 0).edit().remove("keepConditioning").remove("keepWanted").apply(); Monitor.keep = null; v.popupTitle = null; if (bc == null) Monitor.latest.raw.remove("EV_BATTERYCONDITIONING"); else Monitor.latest.raw.put("EV_BATTERYCONDITIONING", bc); Monitor.latest.time = was;
+            }
             {   // what this charge costs, asked at the charger: the running charge itself, as on a car, so the sheet and the page agree
                 Sessions.Session x = Monitor.sessions.current(); long was = Monitor.latest.time;
                 Monitor.latest.time = System.currentTimeMillis(); ChargeCost.reload();

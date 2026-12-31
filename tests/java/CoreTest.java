@@ -565,35 +565,61 @@ public class CoreTest {
         check(Float.isNaN(r.kw(a, 77.4f)), "dc rate: nothing while AC charging (and it forgets)");
     }
 
+    static boolean keepOn(KeepConditioning k, int setting, boolean ready, boolean there, long now) { return k.step(setting, ready, there, !ready, true, now) == KeepConditioning.SEND; }
+
     /** the setting put back only when nobody was there to turn it off (KeepConditioning) */
     static void keepConditioning() {
         KeepConditioning k = new KeepConditioning(true);
         long t = 0; int sent = 0;
-        for (int i = 0; i < 12; i++) if (k.step(1, true, true, t += 5000)) sent++;
+        for (int i = 0; i < 12; i++) if (keepOn(k, 1, true, true, t += 5000)) sent++;
         check(sent == 0, "keep conditioning: on, nothing sent");
-        for (int i = 0; i < 12; i++) if (k.step(i < 6 ? 1 : 0, false, false, t += 5000)) sent++;
+        for (int i = 0; i < 12; i++) if (keepOn(k, i < 6 ? 1 : 0, false, false, t += 5000)) sent++;
         check(sent == 0 && k.wanted, "keep conditioning: off while the car is off: waits for the drive");
-        check(!k.step(0, false, true, t += 5000) && !k.step(0, true, true, t += 5000) && !k.step(0, true, true, t += 5000), "keep conditioning: not in the first 10 s of READY");
-        check(k.step(0, true, true, t += 5000), "keep conditioning: back on at the drive");
-        check(!k.step(1, true, true, t += 5000), "keep conditioning: once is enough");
-        check(!k.step(0, true, true, t += 5000) && !k.wanted, "keep conditioning: turned off by someone in the car: their choice");
-        for (int i = 0; i < 40; i++) if (k.step(0, i > 20, i > 18, t += 5000)) sent++;
+        check(!keepOn(k, 0, false, true, t += 5000) && !keepOn(k, 0, true, true, t += 5000) && !keepOn(k, 0, true, true, t += 5000), "keep conditioning: not in the first 10 s of READY");
+        check(keepOn(k, 0, true, true, t += 5000), "keep conditioning: back on at the drive");
+        check(!keepOn(k, 1, true, true, t += 5000), "keep conditioning: once is enough");
+        check(!keepOn(k, 0, true, true, t += 5000) && !k.wanted, "keep conditioning: turned off by someone in the car: their choice");
+        for (int i = 0; i < 40; i++) if (keepOn(k, 0, i > 20, i > 18, t += 5000)) sent++;
         check(sent == 0, "keep conditioning: and still is on the next drive");
-        k.step(1, true, true, t += 5000);
+        keepOn(k, 1, true, true, t += 5000);
         check(k.wanted, "keep conditioning: on again, kept again");
         k = new KeepConditioning(true); t += 3600000;   // the head unit was off, and so was the setting when it came back
-        for (int i = 0; i < 700; i++) if (k.step(0, true, true, t += 5000)) sent++;
+        for (int i = 0; i < 700; i++) if (keepOn(k, 0, true, true, t += 5000)) sent++;
         check(sent == 3, "keep conditioning: a car that doesn't take it gets it three times a drive (" + sent + ")");
-        k.step(0, false, false, t += 5000);
-        for (int i = 0; i < 5; i++) if (k.step(0, true, true, t += 5000)) sent++;
+        keepOn(k, 0, false, false, t += 5000);
+        for (int i = 0; i < 5; i++) if (keepOn(k, 0, true, true, t += 5000)) sent++;
         check(sent == 4, "keep conditioning: tried again the next drive");
         t += 8 * 3600000L;   // the head unit slept from one drive to the next: no reading with the car off
-        for (int i = 0; i < 5; i++) if (k.step(0, true, true, t += 5000)) sent++;
+        for (int i = 0; i < 5; i++) if (keepOn(k, 0, true, true, t += 5000)) sent++;
         check(sent == 5, "keep conditioning: a night asleep is a new drive too");
-        k = new KeepConditioning(true); k.step(1, true, true, t += 5000);
-        for (int i = 0; i < 20; i++) check(!k.step(-1, true, true, t += 5000), "keep conditioning: not read, nothing sent");
+        k = new KeepConditioning(true); keepOn(k, 1, true, true, t += 5000);
+        for (int i = 0; i < 20; i++) check(!keepOn(k, -1, true, true, t += 5000), "keep conditioning: not read, nothing sent");
         k = new KeepConditioning(false);
-        for (int i = 0; i < 20; i++) check(!k.step(0, true, true, t += 5000), "keep conditioning: the choice to have it off survives a restart");
+        for (int i = 0; i < 20; i++) check(!keepOn(k, 0, true, true, t += 5000), "keep conditioning: the choice to have it off survives a restart");
+    }
+
+    /** without the switch: asked once, in Park, and only about a change nobody made at the screen */
+    static void askConditioning() {
+        KeepConditioning k = new KeepConditioning(false);
+        long t = 100000; int asks = 0, tells = 0;
+        for (int i = 0; i < 20; i++) check(k.step(0, true, true, true, false, t += 5000) == 0 && !k.open, "ask conditioning: never seen on: no question");
+        k.step(1, true, true, true, false, t += 5000); k.step(1, false, false, true, false, t += 5000);
+        t += 9 * 3600000L;   // overnight; off the next morning
+        check(k.step(0, false, true, true, false, t += 5000) == 0 && k.step(0, true, true, true, false, t += 5000) == 0 && !k.open, "ask conditioning: not on the first readings");
+        check(k.step(0, true, true, true, false, t += 5000) == KeepConditioning.ASK && k.open, "ask conditioning: asked in Park at the start");
+        for (int i = 0; i < 50; i++) { int w = k.step(0, true, true, i > 20, false, t += 5000); if (w != 0) asks++; }
+        check(asks == 0 && k.open, "ask conditioning: opened once a start, driving or not; still open");
+        k.leaveOff();
+        t += 9 * 3600000L;
+        for (int i = 0; i < 20; i++) if (k.step(0, true, true, true, false, t += 5000) != 0 || k.open) asks++;
+        check(asks == 0, "ask conditioning: left off: not asked again");
+        k.step(1, true, true, true, false, t += 5000); t += 9 * 3600000L;
+        for (int i = 0; i < 20; i++) { int w = k.step(0, true, true, i > 10, false, t += 5000); if (w == KeepConditioning.TELL) { tells++; check(i < 11, "ask conditioning: told while driving"); } if (w == KeepConditioning.ASK) { asks++; check(i == 11, "ask conditioning: asked on parking"); } }
+        check(tells == 1 && asks == 1, "ask conditioning: set off before it could be asked: said once, asked at the stop");
+        check(k.step(1, true, true, true, false, t += 5000) == 0 && !k.open, "ask conditioning: on again: the question is gone");
+        k.step(0, true, true, true, false, t += 5000);
+        for (int i = 0; i < 20; i++) if (k.step(0, true, true, true, false, t += 5000) != 0 || k.open) asks++;
+        check(asks == 1, "ask conditioning: turned off by someone in the car: no question");
     }
 
     static void plugReminder() {
@@ -2453,6 +2479,7 @@ public class CoreTest {
         dcRate();
         plugReminder();
         keepConditioning();
+        askConditioning();
         energy();
         portDoor();
         habits();
