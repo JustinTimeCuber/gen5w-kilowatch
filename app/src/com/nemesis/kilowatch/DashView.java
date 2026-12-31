@@ -5161,7 +5161,6 @@ final class DashView extends View {
     int payKind;                    // package-visible for the preview
     float payRate, payTotal, payHour;
 
-    /** what a charge costs: asked at a charger away from the owner's places (ChargeCost), or opened from the charge's page */
     /** battery conditioning found off, and nothing else open: only in Park; driven off, it's asked again at the next start */
     private boolean condAsked() {
         return Monitor.keep != null && Monitor.keep.open && popupTitle == null && !editing && presetIdx < 0 && !tonightOpen && !powerOpen && !supportOpen
@@ -5220,6 +5219,7 @@ final class DashView extends View {
         open(ChargePlan.fromCar(s), w);
     }
 
+    /** what a charge costs: asked at a charger away from the owner's places (ChargeCost), or opened from the charge's page */
     private void paidSheet(final Sessions.Session x) {
         final Context ctx = getContext();
         final boolean asked = ChargeCost.ask(ctx).asking == x.start, now = Monitor.sessions != null && Monitor.sessions.current() == x, keep = ChargeCost.remembers(ctx, x), dc = x.fast();

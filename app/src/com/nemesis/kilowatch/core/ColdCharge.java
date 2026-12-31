@@ -27,6 +27,6 @@ public final class ColdCharge {
         if (last > 0 && s.time >= last && s.time - last < AGAIN) return null;
         Integer set = s.raw.get("EV_BATTERYCONDITIONING");
         return "Cold battery (" + temp + "): this charge may be slow. Next time, " + (set != null && set == 1
-            ? "turn on the Battery Conditioning setting and precondition first." : "precondition 20 to 30 minutes before.");
+            ? "turn on the Battery Conditioning setting and precondition first." : "start preconditioning about 45 minutes before.");
     }
 }

@@ -557,11 +557,7 @@ public final class Monitor extends Service {
 
     private final com.nemesis.kilowatch.core.ChargeEnd chargeEnd = new com.nemesis.kilowatch.core.ChargeEnd();
 
-    /**
-     * The car's own pop-up (over any screen) when a charge ends while still plugged in:
-     * complete, or stopped short of the limit. Not after a stop asked for from Kilowatch, which
-     * says so itself; off with Settings > Keys and pop-ups.
-     */
+    /** a fast charge begun on a cold battery (core/ColdCharge) */
     private final com.nemesis.kilowatch.core.ColdCharge cold = new com.nemesis.kilowatch.core.ColdCharge();
 
     private void coldCharge(Snapshot s) {
@@ -574,6 +570,11 @@ public final class Monitor extends Service {
         StarKey.say(this, com.nemesis.kilowatch.core.Say.INFO, "Kilowatch: " + msg, 3);
     }
 
+    /**
+     * The car's own pop-up (over any screen) when a charge ends while still plugged in:
+     * complete, or stopped short of the limit. Not after a stop asked for from Kilowatch, which
+     * says so itself; off with Settings > Keys and pop-ups.
+     */
     private void chargeEnded(Snapshot s) {
         String msg = chargeEnd.step(s);
         if (msg == null) return;

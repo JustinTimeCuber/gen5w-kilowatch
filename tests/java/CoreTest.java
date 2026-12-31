@@ -448,6 +448,12 @@ public class CoreTest {
         }
         Precondition pc = new Precondition(); warmed(pc, 18, 5, 9, false);
         check(pc.perC == 2.5f, "warming: a short one teaches nothing");
+        for (int m = 0; m < 14; m++) {   // the indicator still on at the charger
+            Snapshot s = new Snapshot();
+            s.carOn = s.conditioning = s.charging = s.fast = true; s.condActive = m < 13 ? 1 : 0; s.battTempC = 8 + m; s.time = m * 60000L;
+            pc.track(s, s.time);
+        }
+        check(pc.perC == 2.5f, "warming: a fast charge's own heat teaches nothing");
     }
 
     static void mqtt() {
@@ -745,7 +751,7 @@ public class CoreTest {
             "Unplug the charger first: nothing sent.", "The car doesn't report the door open: nothing sent.", "Sent. If the port didn't open, unlock the car's doors and try again.", "Left out: departure 1.",
             "Charging again, to 80%. The car now shows limits of AC 90%, DC 80%.", "Kilowatch is starting: press the star key again in a moment.", "Kilowatch: no reading from the car yet", "Kilowatch: changing charge settings is off", "Kilowatch: Something keeps waking your car while it's parked. Open Kilowatch to see more." };
         String[] error = { "Stopped: SecurityException", "Couldn't send: x", "Couldn't send it: x", "The EV service isn't answering: nothing sent.", "Can't read the gear: nothing sent.", "Kilowatch: couldn't do that (x)" };
-        String[] info = { "Kilowatch: Cold battery (43\u00b0F): this charge may be slow. Next time, precondition 20 to 30 minutes before.", "The car already has these settings.", "The charge has ended.", "Nothing to change.", "Nothing to put back.", "Your limits go back when you unplug, or with \u201cPut limits back\u201d.", "Settings > Rates and battery turns it back on." };
+        String[] info = { "Kilowatch: Cold battery (43\u00b0F): this charge may be slow. Next time, start preconditioning about 45 minutes before.", "The car already has these settings.", "The charge has ended.", "Nothing to change.", "Nothing to put back.", "Your limits go back when you unplug, or with \u201cPut limits back\u201d.", "Settings > Rates and battery turns it back on." };
         for (String x : done) check(Say.of(x) == Say.DONE, "pop-up, done: " + x);
         for (String x : notice) check(Say.of(x) == Say.NOTICE, "pop-up, notice: " + x);
         for (String x : error) check(Say.of(x) == Say.ERROR, "pop-up, error: " + x);

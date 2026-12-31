@@ -470,13 +470,13 @@ public final class StarKey extends BroadcastReceiver {
         }
     }
 
-    /** the car's own toast (automotive-service shows it over whatever is on the screen) */
     /** something to say, wherever the owner is: Kilowatch's own pop-up when it's on screen, else the car's (plain, 3.5 s; more in a row stay up longer) */
     static void say(Context c, int kind, String text, int times) {
         if (Monitor.fast) { Monitor.said = new Object[] { kind, text }; return; }
         for (int i = 0; i < times; i++) toast(c, text);
     }
 
+    /** the car's own toast (automotive-service shows it over whatever is on the screen) */
     static void toast(Context c, String text) {
         c.sendBroadcast(new Intent("com.hkmc.intent.action.TOAST")
             .putExtra("com.hkmc.intent.extra.TOAST_MESSAGE", text)
