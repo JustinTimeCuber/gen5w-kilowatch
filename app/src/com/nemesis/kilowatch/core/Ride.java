@@ -22,6 +22,7 @@ public final class Ride {
     private boolean low;
     /** the range at this rate, km, only while it's clearly less than the car says (a tenth); else NaN */
     public float atRate = Float.NaN;
+    private float peakW = Float.NaN;   // the highest single reading of the four this drive: the chart's stretches are averages
 
     /** with every reading, after Drives has put the losses in; leftKwh: what's in the battery */
     public synchronized void update(Snapshot s, float leftKwh) {
@@ -29,8 +30,10 @@ public final class Ride {
         float m = s.driveWh[1] + s.driveWh[2];   // these only go up during a drive
         double[] last = p.isEmpty() ? null : p.get(p.size() - 1);
         if (last == null || m < mark - 1 || s.odoKm < odo0 + last[1] - 0.2 || s.time < t0 + (long) (last[0] * 1000)) {
-            p.clear(); t0 = s.time; odo0 = s.odoKm; step = 15; low = false; last = null;
+            p.clear(); t0 = s.time; odo0 = s.odoKm; step = 15; low = false; last = null; peakW = Float.NaN;
         }
+        float using = s.usingW();
+        if (!(using <= peakW)) peakW = Float.isNaN(using) ? peakW : using;
         mark = m;
         double four = 0;
         for (int i = 0; i < 4; i++) four += s.driveWh[i];
@@ -64,6 +67,16 @@ public final class Ride {
             return b[by] <= a[by] ? a[c] : a[c] + (b[c] - a[c]) * Math.max(0, Math.min(1, (v - a[by]) / (b[by] - a[by])));
         }
         return p.isEmpty() ? 0 : p.get(p.size() - 1)[c];
+    }
+
+    /** the highest reading this drive, kW (NaN before one) */
+    public synchronized float peakKw() { return peakW / 1000; }
+
+    /** how far the drive has gone: {seconds, km}; the charts' stretches divide these up evenly */
+    public synchronized float[] span() {
+        if (p.isEmpty()) return new float[] { 0, 0 };
+        double[] last = p.get(p.size() - 1);
+        return new float[] { (float) last[0], (float) last[1] };
     }
 
     /** average kW from the start to now, in at most 60 equal stretches of a quarter minute or more; null under a minute */

@@ -14,6 +14,7 @@ public final class Power {
     private final float[][] sum = new float[STEPS][4];
     private final int[] n = new int[STEPS];
     private final long[] slot = new long[STEPS];
+    private final float[] most = new float[STEPS];   // the highest single reading in each step, W: the chart's points are averages
 
     /** watts now, or null when the car doesn't give all four */
     public static float[] now(Snapshot s) {
@@ -27,7 +28,9 @@ public final class Power {
             long at = s.time / STEP_MS;
             int i = (int) (at % STEPS);
             if (slot[i] != at) { slot[i] = at; n[i] = 0; java.util.Arrays.fill(sum[i], 0); }
-            for (int k = 0; k < 4; k++) sum[i][k] += w[k];
+            float all = 0;
+            for (int k = 0; k < 4; k++) { sum[i][k] += w[k]; all += w[k]; }
+            most[i] = n[i] == 0 ? all : Math.max(most[i], all);
             n[i]++;
         }
     }
@@ -57,6 +60,20 @@ public final class Power {
     }
 
     public static final long WINDOW_MS = 600000, POINT_MS = 15000;
+
+    /**
+     * The highest single reading of all four together in the last ten minutes, kW; NaN with none. Not the chart's highest point:
+     * that is a quarter minute's average, and a short burst onto the highway read half of what it was (JustinTimeCuber, 2027-01-02)
+     */
+    public float peak(long now) {
+        float top = Float.NaN;
+        long last = now / STEP_MS;
+        for (long at = last; at >= 0 && at > last - WINDOW_MS / STEP_MS; at--) {
+            int i = (int) (at % STEPS);
+            if (slot[i] == at && n[i] > 0 && !(most[i] <= top)) top = most[i];
+        }
+        return top / 1000;
+    }
 
     /**
      * The chart's points, oldest first: {ms before now, the four in kW, all of it}, one per quarter minute by the

@@ -1646,6 +1646,20 @@ public class CoreTest {
             check(bad == 0, "energy page: past points never change, they only slide (" + bad + ")");
             check(flips < 20, "energy page: the chart's scale holds still (" + flips + " changes in 25 minutes)");
         }
+        {   // the peak is the highest single reading, not the highest quarter-minute average (JustinTimeCuber, 2027-01-02)
+            Power q = new Power();
+            Snapshot high = null;
+            for (int i = 0; i < 120; i++) {
+                Snapshot r = Decoder.decode(d.set("MCU_MG2PWRAVNKWVAL", i == 40 ? 90 : 20), t0 + i * 1000L);
+                if (i == 40) high = r;
+                q.add(r);
+            }
+            float most = 0;
+            for (float[] a : q.points(t0 + 119000L)) most = Math.max(most, a[5]);
+            check(Math.abs(q.peak(t0 + 119000L) - high.usingW() / 1000) < 0.01f && most < 60, "energy page: peak is the highest reading (" + q.peak(t0 + 119000L) + " kW, chart " + most + ")");
+            check(q.peak(t0 + 40000L + Power.WINDOW_MS + 5000) < 60, "energy page: a peak older than ten minutes is gone");
+            check(Float.isNaN(new Power().peak(t0)), "energy page: no peak without readings");
+        }
         s = Decoder.decode(d, t0);
         check(s.driveWh[0] == 6000 && s.driveWh[1] == 300 && s.driveWh[2] == 300 && s.driveWh[3] == 120 && Power.total(s.driveWh) == 6720, "energy page: this drive's totals");
         check(Decoder.decode(d.set("MCU_MG2MOTPOWER_WH", 65536 - 250), t0).driveWh[0] == -250, "energy page: a downhill drive can give back more than it used");

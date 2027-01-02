@@ -1923,7 +1923,6 @@ final class DashView extends View {
     private final Path[] trend = new Path[4];
     private final float[] trendLo = new float[4], trendHi = new float[4];
     private boolean trendSet;
-    private int chartPeak;
     private Path curve = new Path(), under = new Path();
     private Shader overShade, underShade;
     private static final int OUT = 0xFF48C4E8;   // energy out; back in is GREEN
@@ -1932,7 +1931,8 @@ final class DashView extends View {
     private int chartView = -1;
     private float usualLine = Float.NaN;      // on the efficiency chart, in its unit
     private float effTop;                     // that chart's top, which moves in steps, not with every reading
-    private float curveAvg, curveX, curveY, peakX, peakY, peakKw;
+    private float curveAvg, curveX, curveY, peakKw;
+    private float chartSpan, chartStretch;    // a drive's charts: how long or far (s, km), and one stretch of it
     private final float[] dot = new float[2];
     private Snapshot flowOf, chartOf;         // the reading the paths were made for
     private float flowE = -1, chartE = -1;
@@ -1973,7 +1973,8 @@ final class DashView extends View {
      */
     private void energy(Snapshot s) {
         float[] w = com.nemesis.kilowatch.core.Power.now(s), wh = s.driveWh;
-        float key = E + 10000, l = 44, R = 1876 + E, L = 1420 + E, x1 = (roomy ? 748 : 690) + E / 2, top = low(520), bottom = low(616) + (roomy ? 0 : 34);
+        // the chart leaves room for its scale on the left and its times or distances under it (JustinTimeCuber, 2027-01-02)
+        float key = E + 10000, l = 44, R = 1876 + E, L = 1420 + E, x1 = (roomy ? 748 : 690) + E / 2, top = low(520), bottom = low(590) + (roomy ? 0 : 34), gl = l + GUTTER;
         flowing = false;
         long now = SystemClock.uptimeMillis();
         boolean back = w != null && s.usingW() < 0, fresh = !animations || now - flowAt > 3000;   // the page just opened: as it is, at once
@@ -1982,13 +1983,15 @@ final class DashView extends View {
         if (axis.step(now)) { read = true; flowing = true; }   // still gliding: the next frame soon, whatever else stands still
         float a = x1 + (roomy ? 452 : 436), b = x1 + (roomy ? 634 : 598), tl = x1 + (roomy ? 268 : 252), tr = a - 82;
         if (anew || chartE != key) trends(s, tl, tr, fresh);
-        if (read || chartE != key) { chartPaths(l, R - 8, top, bottom); chartE = key; }
+        if (read || chartE != key) { chartPaths(gl, R - 8, top, bottom); chartE = key; }
 
         // left: what it uses now, over the car
         text("Total power", l, 112, 42, TEXT, medium, Paint.Align.LEFT);
         if (w != null) {
-            boolean gives = back && !Format.zero(s.usingW() / 1000f, 1);
-            float bw = text(Format.signed(s.usingW() / 1000f, 1), l - 6, 226, 120, gives ? GREEN : TEXT, light, Paint.Align.LEFT);
+            // whole kW while the motors run, as they come in whole kW: 25 + 0.7 + 0.4 isn't 26.1 (JustinTimeCuber, 2027-01-02)
+            int dec = Math.abs(w[0]) >= 10 ? 0 : 1;
+            boolean gives = back && !Format.zero(s.usingW() / 1000f, dec);
+            float bw = text(Format.signed(s.usingW() / 1000f, dec), l - 6, 226, 120, gives ? GREEN : TEXT, light, Paint.Align.LEFT);
             text("kW", l + bw + 8, 226, 42, gives ? GREEN : DIM, regular, Paint.Align.LEFT);
         } else text("Shows while the car is on", l, 154, 28, DIM, regular, Paint.Align.LEFT);
         final float k = 0.84f, cx = l - 6, cy = roomy ? 238 : 258;   // the car as on the page of its own, moved and smaller
@@ -2072,25 +2075,81 @@ final class DashView extends View {
         // the chart, on the wallpaper; all of it is its button (in halves: one that wide is taken for a sheet's shade)
         Runnable next = new Runnable() { public void run() { energyView = (energyView + 1) % 3; getContext().getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("energyView", energyView).apply(); invalidate(); } };
         hit(l, low(474), (l + R) / 2, bottom + 14, next); hit((l + R) / 2, low(474), R, bottom + 14, next);
-        text(energyView == 0 ? "Last 10 minutes" : energyView == 1 ? "This drive" : s.miles ? "mi/kWh, this drive" : "kWh/100 km, this drive", l, low(500), 28, DIM, regular, Paint.Align.LEFT);
+        text(energyView == 0 ? "kW, last 10 minutes" : energyView == 1 ? "kW, this drive" : s.miles ? "mi/kWh, this drive" : "kWh/100 km, this drive", l, low(500), 28, DIM, regular, Paint.Align.LEFT);
         // which of the three: over the middle of the chart, where no title's length moves them (Nick, 2026-12-29)
         for (int i = 0; i < 3; i++) { p.setStyle(Paint.Style.FILL); p.setColor(i == energyView ? CYAN : 0xFF5A6872); c.drawCircle((l + R) / 2 + 24 * (i - 1), low(491), i == energyView ? 6 : 5, p); }
         if (!chartAny) { text(energyView == 0 ? "Fills in while the car is on" : "Fills in as you drive", (l + R) / 2, low(578), 28, DIM, regular, Paint.Align.CENTER); return; }
         float zero = top + (bottom - top) * axis.get(0) / (axis.get(0) - axis.get(1));
-        hair(l, R - 8, zero);
-        text(energyView == 2 ? Float.isNaN(usualLine) ? "" : "Dotted line: your usual " + Format.num(usualLine, 1)
-            : "Average " + Format.num(curveAvg, curveAvg < 10 ? 1 : 0) + " kW" + (peakKw >= 5 ? " \u00b7 peak " + Format.num(peakKw, 0) : ""), R, low(500), 28, DIM, regular, Paint.Align.RIGHT);
+        grid(s, gl, R - 8, top, bottom, zero);
+        hair(gl, R - 8, zero);
+        // the efficiency's usual is in the list above; its dotted line stays
+        if (energyView < 2) text("Average " + Format.num(curveAvg, curveAvg < 10 ? 1 : 0) + " kW" + (peakKw >= 5 ? " \u00b7 peak " + Format.num(peakKw, 0) : ""), R, low(500), 28, DIM, regular, Paint.Align.RIGHT);
         if (energyView == 2 && !Float.isNaN(usualLine)) {
             // on whole pixels of the screen: between two of them it's drawn thicker or thinner, and it shimmered whenever it moved (an owner, 2026-12-30)
             float uy = zero - (zero - top) * usualLine / axis.get(0), thick = Math.max(1, Math.round(2 * scale));
             float ut = (Math.round(oy + uy * scale - thick / 2) - oy) / scale, ub = ut + thick / scale;
             p.setStyle(Paint.Style.FILL); p.setColor(DIM);
-            for (float ux = l; ux < R - 10; ux += 14) c.drawRect(ux, ut, ux + 5, ub, p);
+            for (float ux = gl; ux < R - 10; ux += 14) c.drawRect(ux, ut, ux + 5, ub, p);
         }
-        half(l, R, top - 10, zero, true);
-        if (axis.get(1) < 0) half(l, R, zero, bottom + 10, false);
+        half(gl, R, top - 10, zero, true);
+        if (axis.get(1) < 0) half(gl, R, zero, bottom + 10, false);
         end(curveX, curveY, 6, axis.get(2) < 0 ? GREEN : OUT);
-        if (energyView < 2 && peakKw >= 5 && peakX < R - 68) end(peakX, peakY, 4, OUT);
+    }
+
+    private static final float GUTTER = 64;   // the chart's scale, left of it
+
+    /**
+     * The chart's grid: faint lines at round values with the value beside each, and under it the time (minutes ago, or into the
+     * drive) or distance. Lines at least 32 px apart, so the labels never touch; they glide with the scale.
+     */
+    private void grid(Snapshot s, float l, float end, float top, float bottom, float zero) {
+        int faint = com.nemesis.kilowatch.core.Skin.light() ? 0x1A203040 : 0x1AFFFFFF;
+        float hi = axis.get(0), lo = axis.get(1), k = (bottom - top) / (hi - lo);
+        if (!(k > 0)) return;
+        float step = nice(32 / k, energyView == 2 && s.miles ? 0.5f : 1);
+        int dec = step < 1 ? 1 : 0;
+        for (long i = (long) Math.ceil(lo / step - 0.001f); i * step <= hi + step * 0.001f; i++) {
+            float v = i * step, y = zero - v * k;
+            if (i != 0) { plain = true; p.setStyle(Paint.Style.FILL); p.setColor(faint); plain = false; thin(l, y, end, y + 1.5f); }
+            text(Format.signed(v, dec), l - 12, y + 9, 24, GREY, regular, Paint.Align.RIGHT);
+        }
+        // along the bottom
+        float y = bottom + 26;
+        if (energyView == 0) {
+            for (int m = 0; m <= 10; m += 2) {
+                float x = end - (end - l) * m / 10f;
+                if (m > 0 && m < 10) { plain = true; p.setStyle(Paint.Style.FILL); p.setColor(faint); plain = false; thin(x, top, x + 1.5f, bottom); }
+                text(m == 0 ? "now" : "\u2212" + m + " min", x, y, 24, GREY, regular, m == 0 ? Paint.Align.RIGHT : m == 10 ? Paint.Align.LEFT : Paint.Align.CENTER);
+            }
+            return;
+        }
+        // a drive's: its stretches are drawn at their ends, the first at the left edge
+        float span = energyView == 1 ? chartSpan / 60 : s.miles ? chartSpan / 1.609344f : chartSpan, first = chartSpan <= 0 ? 0 : span * chartStretch / chartSpan;
+        if (!(span > first)) return;
+        float st = nice(span / 6, 1);
+        String unit = energyView == 1 ? "" : " " + Format.unit(s);
+        for (long i = (long) Math.ceil(first / st - 0.001f); i * st <= span + st * 0.001f; i++) {
+            float v = i * st, x = l + (end - l) * (v - first) / (span - first);
+            if (x > end - 90 && v < span - st * 0.001f) continue;   // too close to the end's own label
+            if (x > l + 1 && x < end - 1) { plain = true; p.setStyle(Paint.Style.FILL); p.setColor(faint); plain = false; thin(x, top, x + 1.5f, bottom); }
+            text(energyView == 1 ? minutes(Math.round(v)) : Format.num(v, st < 1 ? 1 : 0) + unit, x, y, 24, GREY, regular,
+                x < l + 40 ? Paint.Align.LEFT : x > end - 40 ? Paint.Align.RIGHT : Paint.Align.CENTER);
+        }
+    }
+
+    /** a round step (1, 2 or 5 times a power of ten) of at least this much, and at least least */
+    private static float nice(float atLeast, float least) {
+        float step = least;
+        while (step < atLeast) {
+            float d = (float) Math.pow(10, Math.floor(Math.log10(step)) ), f = step / d;
+            step = (f < 1.5f ? 2 : f < 3.5f ? 5 : 10) * d;
+        }
+        return step;
+    }
+
+    /** minutes into a drive: 25 min, 1 h, 1:30 h */
+    private static String minutes(int m) {
+        return m < 60 ? m + " min" : m % 60 == 0 ? m / 60 + " h" : m / 60 + ":" + (m % 60 < 10 ? "0" : "") + m % 60 + " h";
     }
 
     /** the chart above its line (energy out) or below it (back in), each in its colour (Nick, 2026-12-28: a gradient along it meant nothing) */
@@ -2342,7 +2401,7 @@ final class DashView extends View {
     /** the chart's points. The last ten minutes only slide left, the past never changes; a drive's stretches get longer as it goes on */
     private void history(Snapshot s, long now, boolean fresh) {
         boolean had = chartAny;
-        float up = 0, down = 0, all = 0; int peak = -1, in = 0, n;
+        float up = 0, down = 0, all = 0; int in = 0, n;
         usualLine = Float.NaN;
         if (energyView == 0) {
             List<float[]> q = Monitor.power.points(s.time);
@@ -2351,6 +2410,8 @@ final class DashView extends View {
             for (int i = 0; i < n; i++) { chartX[i] = q.get(i)[0] / com.nemesis.kilowatch.core.Power.WINDOW_MS; chartKw[i] = q.get(i)[5]; }
         } else {
             float[] v = energyView == 1 ? Monitor.ride.kw() : Monitor.ride.per100(), usual = energyView == 2 ? usualKm() : null;
+            chartSpan = Monitor.ride.span()[energyView == 1 ? 0 : 1];
+            chartStretch = v == null || v.length == 0 ? 0 : chartSpan / v.length;
             if (usual != null) usualLine = efficiency(s, usual[1] / usual[0] * 100);
             float most = usual == null ? 1000 : 2 * usualLine;   // one hill down, or a cold start in the other unit, would squash the rest
             n = v == null ? 0 : v.length;
@@ -2362,7 +2423,6 @@ final class DashView extends View {
         for (int i = 0; i < n; i++) {
             if (chartX[i] > 1) continue;
             up = Math.max(up, chartKw[i]); down = Math.max(down, -chartKw[i]); all += chartKw[i]; in++;
-            if (i < n - 1 && (peak < 0 || chartKw[i] > chartKw[peak])) peak = i;   // not the one still being averaged
         }
         if (energyView == 2 && !Float.isNaN(usualLine)) up = Math.max(up, usualLine * 1.2f);
         float[] to = { effTop = com.nemesis.kilowatch.core.Power.top(fresh || !had ? 0 : effTop, up * 1.08f, s.miles ? 0.5f : 2), 0, chartKw[n - 1] };
@@ -2371,8 +2431,9 @@ final class DashView extends View {
             to[0] = scale[0]; to[1] = scale[1];
         }
         curveAvg = in == 0 ? 0 : all / in;
-        chartPeak = peak;
-        peakKw = peak < 0 ? 0 : chartKw[peak];
+        // the highest single reading, not the chart's highest average
+        float most = energyView == 0 ? Monitor.power.peak(s.time) : energyView == 1 ? Monitor.ride.peakKw() : 0;
+        peakKw = Float.isNaN(most) ? 0 : most;
         axis.set(to, now, fresh || !had);
     }
 
@@ -2412,7 +2473,6 @@ final class DashView extends View {
         under = smooth(new Path(), xs, ys);
         under.lineTo(xs[n - 1], zero); under.lineTo(xs[0], zero); under.close();
         curveX = xs[n - 1]; curveY = ys[n - 1];
-        if (chartPeak >= 0) { peakX = xs[chartPeak]; peakY = ys[chartPeak]; }
         // each fades towards the line
         overShade = new LinearGradient(0, top, 0, zero + 1, tint(sk(OUT), energyView == 2 ? 0x48 : 0x80), tint(sk(OUT), 0x10), Shader.TileMode.CLAMP);
         underShade = new LinearGradient(0, zero, 0, bottom + 1, tint(sk(GREEN), 0x10), tint(sk(GREEN), 0x80), Shader.TileMode.CLAMP);
