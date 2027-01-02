@@ -79,7 +79,7 @@ mkdir -p "$ROOT/dist"
 cp "$Z" "$ROOT/dist/"
 sh "$S/bin/mknemesismod.sh" "$Z" "$ROOT/dist" >/dev/null
 # the signed package must verify as this mod's UUID (a wrong private key fails here)
-UUID=334060c0-79ea-8420-8fec-9cd56190e9f0
+UUID=43e2b48b-5858-80ae-b85c-fca4d3250c15
 V1=$(mktemp -d); unzip -q "$Z" -d "$V1"
 java -cp "$S/lib/hmgapi-engine.jar" hmgapi.engine.Signing verify "$V1" "$UUID" || { rm -rf "$V1"; echo "package doesn't verify as $UUID"; exit 1; }
 rm -rf "$V1"
